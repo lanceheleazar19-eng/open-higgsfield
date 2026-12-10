@@ -1,0 +1,4 @@
+std = "tests/roblox_min"
+[rules]
+shadowing = "allow"
+multiple_statements = "allow"

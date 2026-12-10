@@ -1,6 +1,8 @@
-# Lost Pair
-Open LostPair.rbxlx in Roblox Studio and press Play. The shop opens in English. Use Español in the upper right to switch immediately; select English to switch back. Language selection is local to the current session.
+# LOST PAIR · v0.2 (“the first visit”)
+Open `LostPair.rbxlx` in Roblox Studio and press Play. The game opens in English; the **Español** button (top right) switches language at any time, even mid-visit.
 
-The English text is the source language. src/Locales.lua contains the ordered languages and their dictionaries. To add a language, append an entry following the Spanish example. Use the language's native name for the selector. Keep English keys and preserve the order and types of format placeholders (%s, %d). Missing entries fall back to English. Server messages carry source keys and arguments so they can be translated even after the player changes languages. Keep internal navigation identifiers independent of screen text.
+A customer walks in, sets an orange box on the counter, the lid opens (skippable), and you turn the sneaker with your finger or mouse under the loupe to find clues on the 3D model. Photograph the Half Moon’s copper stitches with the phone, post it to the DISTRICT FEED, and Inés comments “I have the right shoe.” before walking in with her own box. Keeping the left shoe ends with the pair reunited on the pedestal; selling it leaves a SOLD tag on the empty shelf and Inés arrives too late.
 
-After editing, run python3 generar.py and reopen the generated place. In Studio check the tutorial, reveal, loupe, news, photo, shop upgrade, share trades and shop sign in both languages; switch in the middle of a customer visit.
+Sources live in `src/` (see LEEME.md for the table). After editing, run `python3 generar.py` to rebuild the place file. `tests/ejecutar.sh` compiles every script with the real Luau compiler, runs selene, rule and locale tests, and full-game simulations against a mock of the Roblox API. `arte/vista_previa/` holds approximate previews rendered outside Roblox (not Studio screenshots).
+
+To add a language, append an entry to `src/Locales.lua` following the Spanish one; English strings are the keys and placeholders (`%s`, `%d`) must keep their order. Missing entries fall back to English.
