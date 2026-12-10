@@ -297,7 +297,7 @@ class GuiPainter:
             mask = Image.new("L", vp.size, 0)
             ImageDraw.Draw(mask).rounded_rectangle([0, 0, vp.size[0] - 1, vp.size[1] - 1], radius=int((radius or 0) * self.s), fill=255)
             self.img.paste(vp, (int(nx), int(ny)), mask)
-        if node.get("text"):
+        if node.get("text") and node.get("ttrans", 0) < 0.99:
             pad = child(node, "UIPadding")
             p = [v * self.s for v in pad["pad"]] if pad else [0, 0, 0, 0]
             tw, th = nw - p[2] - p[3], nh - p[0] - p[1]
@@ -383,6 +383,12 @@ def render(dump, out, device):
     r = Raster(w, h, dump["camera"]["cf"], dump["camera"]["fov"], bg=(0.08, 0.07, 0.1))
     r.draw(dump["parts"], dump["lights"])
     img = r.image().convert("RGBA")
+    # Corrección de color del juego (la apertura exclusiva atenúa el taller y lo tiñe de azul).
+    grade = dump.get("grade")
+    if grade and (abs(grade["brightness"]) > 0.005 or min(grade["tint"]) < 0.995):
+        a = np.asarray(img).astype(np.float32) / 255
+        a[..., :3] = np.clip(a[..., :3] * np.array(grade["tint"], np.float32) + grade["brightness"], 0, 1)
+        img = Image.fromarray((a * 255).astype(np.uint8), "RGBA")
     # SurfaceGui sobre las piezas (cara del cliente, letrero, etiquetas)
     for surf in dump["surfaces"]:
         corners, normal = face_corners(surf["part"], surf["face"])
@@ -412,10 +418,12 @@ def render(dump, out, device):
         p = r.project(at[None, :])[0]
         if p[2] <= 0.2:
             continue
-        bw = bb["size"][0] * r.f / p[2]
-        bh = bb["size"][2] * r.f / p[2]
+        # Tamaño en studs (Scale) o en píxeles de pantalla (Offset, constante con la distancia).
+        bw = bb["size"][0] * r.f / p[2] + bb["size"][1] * S
+        bh = bb["size"][2] * r.f / p[2] + bb["size"][3] * S
         painter.layout_children(bb["gui"], (p[0] - bw / 2, p[1] - bh / 2, bw, bh))
-    painter.layout_children(dump["gui"], gui_rect)
+    if dump["gui"].get("enabled", True):
+        painter.layout_children(dump["gui"], gui_rect)
     d = ImageDraw.Draw(img, "RGBA")
     for i in range(2):
         d.rounded_rectangle([(il + 12 + i * 48) * S, 12 * S, (il + 52 + i * 48) * S, 52 * S], radius=12 * S, fill=(20, 20, 20, 170))

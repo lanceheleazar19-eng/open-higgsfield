@@ -7,14 +7,15 @@ return function(C, random)
 
 	function R.create()
 		return {
-			cash = 2800, tier = 1, turn = 1, id = 1, opened = false,
+			cash = 2800, tier = 1, turn = 1, id = C.opening[1], opened = false,
 			inventory = {}, completed = 0, owed = 0,
 			shares = {0, 0, 0}, prices = {80, 60, 95}, previous = {80, 60, 95}, history = {{80}, {60}, {95}},
 			feed = {}, sales = {}, case = "none", lead = false,
-			visit = {who = "Uma", line = "Uma", kind = "normal"},
+			visit = {who = C.pairs[C.opening[1]].customer, line = C.pairs[C.opening[1]].customer, kind = "normal"},
 			featured = nil, exhibition = false, event = nil, income = 0,
-			message = "Uma brings in a box from the new collection.",
+			message = "Nilo brings in a box from his grandpa's attic.",
 			version = 0,
+			studio = false, -- lo activa el servidor sólo en Roblox Studio (modo de prueba)
 		}
 	end
 
@@ -65,16 +66,18 @@ return function(C, random)
 			nextId = C.halfMoon.right
 			s.lead = false
 			if s.case == "posted" then s.case = "arrived" end
-		elseif s.turn <= 4 then
-			nextId = s.turn
+		elseif s.turn <= #C.opening then
+			nextId = C.opening[s.turn]
 		else
 			if s.tier >= 2 and s.featured and random(100) <= 35 then
 				nextId = C.attracts[s.featured]
+			elseif random(100) <= C.exclusiveChance then
+				nextId = C.exclusiveId
 			else
 				local draw = random(100)
 				nextId = draw <= 4 and 7 or draw <= 20 and 6 or random(1, 5)
 			end
-			if nextId == s.id and nextId ~= 7 then nextId = nextId % 6 + 1 end
+			if nextId == s.id and nextId < 7 then nextId = nextId % 6 + 1 end
 		end
 		s.id = nextId
 		s.visit = visitFor(s, nextId, lead)
@@ -107,7 +110,7 @@ return function(C, random)
 				s.message = {"Inés agrees: pay the remaining %s after the exhibition.", s.owed}
 			else
 				s.cash -= p.asking
-				s.message = "Sneaker purchased. Find it in your display."
+				s.message = "Sneaker purchased. Find it in your collection."
 			end
 			add(s, bought, 1)
 			if bought == C.halfMoon.left and (s.case == "none" or s.case == "soldLeft") then s.case = "kept" end
@@ -116,6 +119,13 @@ return function(C, random)
 		elseif a == "pass" and s.opened then
 			advance(s)
 			s.message = "Your next customer is at the counter."
+		elseif a == "test" and s.studio and (n == C.exclusiveId or n == C.halfMoon.left) then
+			-- Modo de prueba (sólo Studio): el siguiente cliente trae la pieza pedida, sin cobrar ni dar nada.
+			s.turn += 1
+			s.id = n
+			s.visit = visitFor(s, n, false)
+			s.opened = false
+			s.message = n == C.exclusiveId and "Test: Rhea brings the Midnight Arc." or "Test: Nilo is back with the Half Moon."
 		elseif a == "sell" and owns(s, n) then
 			add(s, n, -1)
 			local value = C.pairs[n].value

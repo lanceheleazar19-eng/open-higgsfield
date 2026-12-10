@@ -18,22 +18,54 @@ local function fresh(seq)
 	return R, R.create()
 end
 
--- Primeros turnos fijos y economía básica
+-- Primeros turnos fijos y economía básica: Nilo abre la partida con la Half Moon
 do
 	local R, s = fresh()
-	check(s.id == 1 and s.visit.who == "Uma", "turno 1: Uma")
+	check(s.id == 3 and s.visit.who == "Nilo", "turno 1: Nilo con la Half Moon izquierda")
 	R.act(s, "buy", nil)
-	check(s.cash == 2800 and s.id == 1, "no se puede comprar con la caja cerrada")
+	check(s.cash == 2800 and s.id == 3, "no se puede comprar con la caja cerrada")
 	R.act(s, "open")
-	R.act(s, "appraise", true)
-	check(s.cash == 3350 and s.turn == 2 and s.id == 2, "tasación correcta +550 y pasa Teo")
+	local v = s.version
 	R.act(s, "open")
-	R.act(s, "appraise", true)
-	check(s.cash == 3425 and s.id == 3, "tasación errónea +75 y pasa Nilo")
-	R.act(s, "open")
+	check(s.opened and s.version == v and s.cash == 2800, "abrir dos veces no repite nada (saltar la animación es seguro)")
 	R.act(s, "buy")
-	check(s.cash == 2845 and R.owns(s, 3) and s.case == "kept", "comprar la izquierda")
+	check(s.cash == 2220 and R.owns(s, 3) and s.inventory["3"] == 1 and s.case == "kept", "comprar la izquierda por 580 €")
 	check(s.event.kind == "bought" and s.event.id == 3, "evento de compra")
+	R.act(s, "buy")
+	check(s.cash == 2220 and s.inventory["3"] == 1, "no se cobra ni se duplica una segunda compra")
+	check(s.turn == 2 and s.id == 1 and s.visit.who == "Uma", "turno 2: Uma")
+	R.act(s, "open")
+	R.act(s, "appraise", true)
+	check(s.cash == 2770 and s.turn == 3 and s.id == 2, "tasación correcta +550 y pasa Teo")
+	R.act(s, "open")
+	R.act(s, "appraise", true)
+	check(s.cash == 2845 and s.id == 4, "tasación errónea +75 y pasa Ada")
+end
+
+-- Modo de prueba: sólo con s.studio (el servidor lo activa en Roblox Studio)
+do
+	local R, s = fresh()
+	R.act(s, "test", C.exclusiveId)
+	check(s.id == 3 and s.turn == 1, "fuera de Studio el modo de prueba no hace nada")
+	s.studio = true
+	R.act(s, "test", 2)
+	check(s.id == 3, "el modo de prueba sólo admite la exclusiva y la Half Moon")
+	R.act(s, "test", C.exclusiveId)
+	check(s.id == 8 and s.turn == 2 and s.visit.who == "Rhea" and not s.opened and s.cash == 2800, "prueba: Rhea trae la Midnight Arc")
+	check(C.pairs[s.id].exclusive and C.rarityLabel(s.id) == "Legendary Exclusive", "la Midnight Arc es Legendaria Exclusiva")
+	R.act(s, "open")
+	R.act(s, "pass")
+	R.act(s, "test", C.halfMoon.left)
+	check(s.id == 3 and s.visit.who == "Nilo", "prueba: vuelve Nilo con la Half Moon")
+end
+
+-- La exclusiva aparece de vez en cuando tras la apertura fija
+do
+	local R, s = fresh({0, 0, 0, 1})
+	s.turn = #C.opening
+	s.opened = true
+	R.act(s, "pass")
+	check(s.id == C.exclusiveId and s.visit.who == "Rhea", "sorteo: la Midnight Arc llega con su coleccionista")
 end
 
 -- Foto: sólo un primer plano del lateral con las puntadas atrae a Inés
@@ -144,7 +176,7 @@ end
 do
 	local R = fresh()
 	check(R.validArg(nil) and R.validArg(true) and R.validArg(3), "argumentos válidos")
-	check(not R.validArg(0) and not R.validArg(8) and not R.validArg(1.5) and not R.validArg("x") and not R.validArg({}), "argumentos inválidos")
+	check(not R.validArg(0) and not R.validArg(#C.pairs + 1) and not R.validArg(1.5) and not R.validArg("x") and not R.validArg({}), "argumentos inválidos")
 	check(R.sanitizeShot({yaw = 0 / 0, pitch = 0, dist = 3}) == nil, "foto con NaN rechazada")
 	check(R.sanitizeShot("x") == nil, "foto no tabla rechazada")
 	local shot = R.sanitizeShot({yaw = 1, pitch = 9, dist = 0})
@@ -164,7 +196,7 @@ do
 	local actions = {"open", "appraise", "buy", "pass", "sell", "post", "join", "upgrade", "feature", "exhibit", "invest", "divest"}
 	for _ = 1, 5000 do
 		local a = actions[math.random(#actions)]
-		local n = a == "appraise" and (math.random(2) == 1) or math.random(1, 7)
+		local n = a == "appraise" and (math.random(2) == 1) or math.random(1, #C.pairs)
 		R.act(s, a, n, R.sanitizeShot({yaw = math.random() * 7, pitch = math.random(), dist = 2 + math.random() * 4}))
 		assert(s.cash >= 0 and s.owed >= 0, "dinero negativo")
 		for k, v in pairs(s.inventory) do assert(v > 0 and C.pairs[tonumber(k)], "inventario incoherente") end

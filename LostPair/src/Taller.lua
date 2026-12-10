@@ -54,9 +54,10 @@ function T.shoe(parent, base, id)
 	local function piece(holder, n, x, y, z, w, h, d, c, tilt, props)
 		return part(holder, n, Vector3.new(w, h, d), base * CFrame.new(x, y, z) * CFrame.Angles(0, 0, math.rad(tilt or 0)), c, nil, props)
 	end
+	local accent = info.accent
 	local sole = id == 4 and "E2A345" or "EFE4CC"
 	piece(model, "Suela", 0, 0.12, 0, 2.4, 0.24, 0.89, sole)
-	piece(model, "Franja suela", 0, 0.27, 0, 2.42, 0.05, 0.91, id == 4 and "C9822E" or "D8C8A6")
+	piece(model, "Franja suela", 0, 0.27, 0, 2.42, 0.05, 0.91, accent or (id == 4 and "C9822E" or "D8C8A6"))
 	piece(model, "Puntera", -0.74, 0.36, 0, 0.92, 0.3, 0.84, color)
 	piece(model, "Empeine", -0.14, 0.52, 0, 1.08, 0.44, 0.79, color, 12)
 	piece(model, "Talón", 0.65, 0.62, 0, 0.83, 0.97, 0.79, color)
@@ -64,6 +65,11 @@ function T.shoe(parent, base, id)
 	piece(model, "Lengüeta", 0.17, 0.92, 0, 0.32, 0.49, 0.61, id == 7 and "E4AF51" or color, 18)
 	for i = 0, 3 do
 		piece(model, "Cordón", -0.48 + i * 0.16, 0.6 + i * 0.068, 0, 0.074, 0.07, 0.83, "FCEDCB", 12)
+		if accent then
+			for _, side in ipairs({-1, 1}) do
+				piece(model, "Ojal", -0.48 + i * 0.16, 0.6 + i * 0.068, side * 0.42, 0.07, 0.07, 0.03, accent, 12, {Reflectance = 0.25})
+			end
+		end
 	end
 	-- Plantilla: se levanta con la lupa.
 	local insole = piece(model, "Plantilla", 0.65, 1.16, 0, 0.6, 0.03, 0.55, "D9CDB4")
@@ -83,6 +89,9 @@ function T.shoe(parent, base, id)
 			for k = 0, 1 do
 				piece(clue, "Banda ámbar", 0.05, 0.47 + k * 0.14, z, 1.6, 0.06, 0.035, "E2A345", 0)
 			end
+		elseif accent then
+			-- Pestaña del talón dorada y numerada en ambos lados.
+			piece(model, "Pestaña dorada", 1.0, 0.82, z, 0.16, 0.42, 0.035, accent, 0, {Reflectance = 0.25})
 		else
 			for i = 1, 2 do
 				piece(model, "Panel lateral", 0.06 + i * 0.18, 0.51 + i * 0.055, z, 0.1, 0.41, 0.035, "D8C8A6", -32)
@@ -100,6 +109,24 @@ function T.shoe(parent, base, id)
 				p.Reflectance = 0.15
 			end
 		end
+	end
+
+	-- Luna dorada de la Midnight Arc: un creciente de segmentos en el lateral exterior.
+	-- "Brillo" es la franja de luz que recorre la luna en la apertura exclusiva (invisible el resto del tiempo).
+	if info.clue == "moon" then
+		local z = info.normal[3] * 0.425
+		local cx, cy, r = 0.12, 0.64, 0.25
+		for k = 0, 8 do
+			local a = math.rad(95 + k * 21.25)
+			local thick = 0.05 + 0.05 * math.sin(k / 8 * math.pi)
+			local p = part(clue, "Luna dorada", Vector3.new(0.1, thick, 0.03),
+				base * CFrame.new(cx + math.cos(a) * r, cy + math.sin(a) * r, z) * CFrame.Angles(0, 0, a + math.pi / 2), accent or "D9A441")
+			p.Reflectance = 0.3
+		end
+		local glint = part(model, "Brillo", Vector3.new(0.06, 0.75, 0.02),
+			base * CFrame.new(cx - 0.45, cy, z + info.normal[3] * 0.015) * CFrame.Angles(0, 0, math.rad(-18)), "FFF6D8", Enum.Material.Neon,
+			{Transparency = 1})
+		light(glint, "PointLight", {Brightness = 0, Range = 2.2, Color = col("FFE3A0"), Shadows = false})
 	end
 
 	-- Bajo la plantilla: estrella (auténtica), rombo (réplica) o sello del taller.
@@ -124,6 +151,15 @@ function T.shoe(parent, base, id)
 
 	model.WorldPivot = base * T.SHOE_CENTER
 	return model, insole
+end
+
+-- Giro de la zapatilla dentro de la caja: la cara con la pista queda de tres cuartos hacia la cámara
+-- del mostrador, para que la silueta y el detalle se vean nada más abrir.
+function T.boxYaw(id)
+	local n = C.pairs[id].normal
+	if n[3] < -0.5 then return math.pi - 0.42 end
+	if n[3] > 0.5 then return -0.42 end
+	return 0.5
 end
 
 ------------------------------------------------------------------ Caja
@@ -327,6 +363,10 @@ T.points = {
 	camera = CFrame.lookAt(Vector3.new(0, 5.2, 5.6), Vector3.new(0, 3.7, -1.0)),
 	fov = 48,
 	inspectCamera = CFrame.lookAt(Vector3.new(0, 5.15, 4.6), Vector3.new(0, 4.35, 1.0)),
+	-- Tras abrir: la cámara baja hacia la caja para ver la silueta entera.
+	revealCamera = CFrame.lookAt(Vector3.new(0, 5.05, 4.5), Vector3.new(0, 4.05, 0.2)),
+	-- Apertura exclusiva: más cerca y más baja, la pieza en el centro (cabe en un recorte vertical 9:16).
+	exclusiveCamera = CFrame.lookAt(Vector3.new(-0.12, 5.3, 5.45), Vector3.new(-0.12, 4.5, 0.45)),
 	hold = Vector3.new(0, 4.35, 1.0),
 	boxSpot = CFrame.new(0, 3.0, 0.45),
 	spot = CFrame.lookAt(Vector3.new(-0.3, 0, -1.85), Vector3.new(-0.3, 0, 10)),

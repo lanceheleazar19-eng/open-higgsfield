@@ -174,7 +174,9 @@ local udim = valueType("UDim", function(s, o) return {Scale = s or 0, Offset = o
 local udim2 = valueType("UDim2", function(a, b, c, d) return {X = udim(a, b), Y = udim(c, d), Width = udim(a, b), Height = udim(c, d)} end)
 M.UDim = {new = udim}
 M.UDim2 = {new = udim2, fromScale = function(x, y) return udim2(x, 0, y, 0) end, fromOffset = function(x, y) return udim2(0, x, 0, y) end}
-local color = valueType("Color3", function(r, g, b) return {R = r, G = g, B = b} end)
+local color
+local function colorLerp(a, b, t) return color(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t) end
+color = valueType("Color3", function(r, g, b) return {R = r, G = g, B = b, Lerp = colorLerp} end)
 M.Color3 = {
 	new = function(r, g, b) return color(r or 0, g or 0, b or 0) end,
 	fromRGB = function(r, g, b) return color(r / 255, g / 255, b / 255) end,
@@ -380,10 +382,27 @@ Inst.__newindex = function(self, key, value)
 		local r = math.rad
 		rawget(self, "__props").CFrame = M.CFrame.new(pos.X, pos.Y, pos.Z) * M.CFrame.fromOrientation(r(value.X), r(value.Y), r(value.Z))
 	end
-	rawget(self, "__props")[key] = value
+	local props = rawget(self, "__props")
+	local changed = props[key] ~= value
+	props[key] = value
+	local watchers = rawget(self, "__watch")
+	if changed and watchers and watchers[key] then watchers[key]:Fire() end
 end
 Inst.__tostring = function(self) return rawget(self, "__props").Name end
 
+function impl.GetPropertyChangedSignal(self, key)
+	assert(rawget(self, "__info").props[key], "GetPropertyChangedSignal: propiedad inexistente " .. tostring(key))
+	local watchers = rawget(self, "__watch") or {}
+	rawset(self, "__watch", watchers)
+	watchers[key] = watchers[key] or Signal.new()
+	return watchers[key]
+end
+-- Cambia una propiedad de sólo lectura como lo haría el motor (p. ej. ViewportSize al girar el móvil).
+function M.setEngineProperty(o, key, value)
+	rawset(o, "__mockWritable", true)
+	o[key] = value
+	rawset(o, "__mockWritable", nil)
+end
 function impl.IsA(self, name)
 	return table.find(rawget(self, "__info").chain, name) ~= nil
 end
@@ -461,6 +480,26 @@ function impl.BindToRenderStep(_, name, prio, fn)
 	assert(type(name) == "string" and type(prio) == "number" and type(fn) == "function", "BindToRenderStep")
 	table.insert(M.renderSteps, fn)
 end
+-- Sonidos: se registran en M.sounds para comprobar cuándo suenan.
+M.sounds = {}
+function impl.Play(self)
+	table.insert(M.sounds, {name = self.Name, id = self.SoundId, time = M.time})
+	rawget(self, "__props").IsPlaying = true
+end
+function impl.Stop(self) rawget(self, "__props").IsPlaying = false end
+M.isStudio = true
+function impl.IsStudio() return M.isStudio end
+-- Proyección de la cámara (pantalla de móvil apaisado de 844×390 puntos).
+function impl.WorldToViewportPoint(self, world)
+	local vp = self.ViewportSize
+	local rel = self.CFrame:PointToObjectSpace(world)
+	local depth = -rel.Z
+	local th = math.tan(math.rad(self.FieldOfView) / 2)
+	local aspect = vp.X / vp.Y
+	local x = (rel.X / math.max(depth, 1e-3)) / (th * aspect)
+	local y = (rel.Y / math.max(depth, 1e-3)) / th
+	return M.Vector3.new((x + 1) / 2 * vp.X, (1 - y) / 2 * vp.Y, depth), depth > 0
+end
 function impl.GetService(self, name)
 	local svc = self:FindFirstChild(name)
 	assert(svc, "Servicio no simulado: " .. name)
@@ -518,10 +557,14 @@ function M.boot(sources)
 	service("UserInputService")
 	service("StarterGui")
 	service("Lighting")
+	service("SoundService")
+	service("GuiService")
+	M.sounds = {}
 	local workspace = service("Workspace")
 	local cam = new("Camera", {Name = "Camera"})
 	cam.Parent = workspace
 	rawget(workspace, "__props").CurrentCamera = cam
+	rawget(cam, "__props").ViewportSize = M.Vector2.new(844, 390)
 	local player = new("Player", {Name = "Tester"})
 	player.Parent = players
 	new("PlayerGui", {Name = "PlayerGui"}).Parent = player
@@ -543,7 +586,9 @@ function M.boot(sources)
 	}
 	local loaded = {}
 	local function run(path, scriptInstance)
-		local fn = loadstring(readfile(path), path)
+		local source = readfile(path)
+		if M.sourceFilter then source = M.sourceFilter(path, source) end
+		local fn = loadstring(source, path)
 		local scope = setmetatable({script = scriptInstance}, {__index = function(_, k)
 			if env[k] ~= nil then return env[k] end
 			return _G[k]
@@ -572,6 +617,7 @@ function M.frames(n, dt)
 	local rs = M.game:GetService("RunService")
 	for _ = 1, n do
 		M.time += dt
+		if M.onFrame then M.onFrame() end
 		for _, fn in ipairs(M.renderSteps) do
 			resume(coroutine.create(fn), dt)
 		end
@@ -633,6 +679,7 @@ local function partsOf(root)
 end
 guiNode = function(o)
 	local n = {class = o.ClassName, name = o.Name, children = {}}
+	if o:IsA("LayerCollector") then n.enabled = o.Enabled end
 	if o:IsA("GuiObject") then
 		n.pos, n.size = udim2Data(o.Position), udim2Data(o.Size)
 		local a = rawget(o, "__props").AnchorPoint
@@ -689,7 +736,9 @@ function M.dump(path)
 		end
 	end
 	local cam = ws.CurrentCamera
-	local data = {camera = {cf = cfData(cam.CFrame), fov = cam.FieldOfView}, parts = parts, lights = lights, surfaces = surfaces,
+	local cc = M.game.Lighting:FindFirstChild("LostPairColorCorrectionEffect")
+	local grade = cc and {brightness = cc.Brightness, tint = colorData(cc.TintColor)} or nil
+	local data = {camera = {cf = cfData(cam.CFrame), fov = cam.FieldOfView}, parts = parts, lights = lights, surfaces = surfaces, grade = grade,
 		billboards = billboards, gui = guiNode(M.localPlayer.PlayerGui.LostPair)}
 	writefile(path, json(data))
 end

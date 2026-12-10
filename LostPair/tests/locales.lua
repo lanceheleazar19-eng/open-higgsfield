@@ -16,10 +16,10 @@ for a, b in client:gmatch('local verdict = [^\n]- and "(.-)" or "(.-)"\n') do ad
 -- Mensajes del servidor
 local rules = readfile("src/Reglas.lua")
 for k in rules:gmatch('message = {?"(.-)"') do add(k, "Reglas") end
-for a, b in rules:gmatch('message = ok and "(.-)" or "(.-)"\n') do add(a, "Reglas") add(b, "Reglas") end
+for a, b in rules:gmatch('message = [^\n]- and "(.-)" or "(.-)"\n') do add(a, "Reglas") add(b, "Reglas") end
 for k in rules:gmatch('text = "(.-)"') do add(k, "Reglas") end
 -- Catálogo
-for _, p in ipairs(C.pairs) do add(p.name, "Catalogo") add(p.hint, "Catalogo") add(p.rarity, "Catalogo") end
+for i, p in ipairs(C.pairs) do add(p.name, "Catalogo") add(p.hint, "Catalogo") add(p.rarity, "Catalogo") add(C.rarityLabel(i), "Catalogo") add(p.edition, "Catalogo") end
 for _, k in ipairs(C.stores) do add(k, "Catalogo") end
 for _, k in ipairs(C.news) do add(k, "Catalogo") end
 for _, k in pairs(C.lines) do add(k, "Catalogo") end
