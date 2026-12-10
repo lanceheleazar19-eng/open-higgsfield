@@ -1,6 +1,6 @@
 -- Vuelca fotogramas (10 por segundo) de dos tramos de la partida simulada:
 --   1. los primeros 30 s: Nilo entra, la caja, la Half Moon, la lupa, el archivo y la compra;
---   2. la apertura exclusiva de la Midnight Arc lanzada desde el modo de prueba.
+--   2. la apertura exclusiva de la Midnight Arc lanzada desde el modo de prueba (llegada de Rhea incluida, 14 s).
 -- Uso: lrun run tests/video.lua  (escribe en VOLCADOS o tests/volcados/video) y después
 --      python3 tests/vista_previa.py <carpeta> <salida> movil  y ffmpeg para unirlos.
 -- Es una simulación aproximada (sin físicas, luces ni materiales reales de Roblox).
@@ -15,7 +15,7 @@ VIDEO = function(M)
 		local record = M.time <= 30
 		if s and s.id == 8 then
 			exclusiveFrom = exclusiveFrom or M.time
-			record = record or M.time - exclusiveFrom <= 11
+			record = record or M.time - exclusiveFrom <= 14.2
 		end
 		if record then
 			count += 1
