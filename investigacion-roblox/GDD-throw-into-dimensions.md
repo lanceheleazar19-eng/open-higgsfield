@@ -1,6 +1,10 @@
-# THROW INTO DIMENSIONS: Game Design Document v1.1
+# THROW INTO DIMENSIONS: Game Design Document v1.2
 
-> **Estado:** el propietario aprobó la **dirección general** de la v1.0. Esta **v1.1** incorpora sus cambios. **El código sigue bloqueado hasta que se apruebe la estética definitiva** (Puerta P0). No se ha escrito código ni se ha generado ninguna imagen.
+> **Estado:**
+> - Dirección general aprobada (v1.0), con los cambios de la v1.1.
+> - **v1.2:** dirección artística elegida («Faceted Vinyl»), presupuesto actual de 0 € y promoción orgánica.
+> - **La estética definitiva se aprueba con la Prueba de Conversión 3D (§18.7).**
+> - No se ha escrito código del juego. Claude no genera imágenes.
 > **Fecha:** 14 de diciembre de 2026 · **Autor del documento:** Claude Code (desarrollador principal) · **Aprueba:** el propietario y director del proyecto · **Dirección de arte:** ChatGPT
 > **Documentos relacionados:** `INFORME.md` (mercado y 24 competidores), `INFORME-2-tres-conceptos.md` (estudio de los tres conceptos) y **`RECURSOS-VISUALES-chatgpt.md`** (lista definitiva de imágenes para ChatGPT).
 >
@@ -11,6 +15,14 @@
 > - Nombre, logo y marca en inglés.
 > - ChatGPT genera **todas** las referencias visuales.
 > - Economía recalculada para 6 dimensiones (§3.5 y §10); plan y alcance actualizados (§19 y §20).
+>
+> **Cambios de la v1.2 (decididos por el propietario):**
+> - Estilo **híbrido de *low-poly* y vinilo**: análisis de la ronda A, biblia de estilo y técnicas de reproducción en Roblox (§18).
+> - **Prueba de Conversión 3D** (cápsula, Chomplet y Aurelion) antes de producir las 65 criaturas (§18.7).
+> - **Presupuesto actual: 0 €**, solo con herramientas gratuitas (§22).
+> - Plan de diciembre para llegar a un prototipo jugable (§19).
+> - Promoción **orgánica** en TikTok y Shorts, primero en inglés (§21).
+> - L1 y L2 aprobadas.
 
 ## Leyenda de fiabilidad
 
@@ -44,31 +56,35 @@
 | Criaturas | 30 y 3 Anomalías | **60 y 5 Anomalías = 65 criaturas originales**, sin contar tamaños ni mutaciones |
 | Idiomas | Inglés y español desde el primer día (sistema centralizado) | **Inglés (principal y por defecto) y español completo**; preparado para añadir más |
 | Arte | ChatGPT genera **todas** las referencias visuales originales; Claude las implementa | — |
-| Plazo 🔶 | ~6-7,5 semanas desde que se apruebe la estética | **~12-15,5 semanas** desde que se apruebe la estética |
+| Plazo 🔶 | Greybox jugable a finales de diciembre de 2026; prototipo de 3 dimensiones hacia febrero | **Finales de marzo-mediados de abril de 2027** (§19) |
+| Presupuesto | **0 €** (solo herramientas gratuitas) | Se decidirá según las necesidades reales cuando haya presupuesto (§22) |
 | Futuras actualizaciones | — | Neon Grid, Toxic Fallout Fields, Glacier Realm (evento) y dimensiones nuevas por diseñar |
 
 **Terminología:** en este documento, **«MVP» = el lanzamiento público** (6 dimensiones). El «prototipo interno» es el hito previo de 3 dimensiones (§20).
 
-**Bloqueo:** **no se programa nada hasta aprobar la estética definitiva** (Puerta P0 del documento de recursos visuales).
+**Bloqueo:** **no se producen en serie las 65 criaturas hasta aprobar la Prueba de Conversión 3D** (§18.7). Para programar en diciembre los sistemas que no dependen del arte necesito el permiso **G1**.
 
-### Estado de las decisiones
+### Estado de las decisiones (v1.2)
 
 | # | Decisión | Estado |
 |---|---|---|
-| D1 | Ancla + Sobrecarga | ✅ Aprobada (dirección general) |
-| D2 | Dimensiones | ✅ **Cambiada por el propietario:** 3 en el prototipo y 6 en el lanzamiento (§5) |
-| D3 | La «Dimensión Desconocida» pasa a ser Anomalías | ✅ Aprobada; ahora son **5 Anomalías** (§6.6) |
-| D4 | Renombrar dimensiones | ✅ Aprobada, con el nombre del propietario **Pharaoh's Curse** |
+| D1 | Ancla + Sobrecarga | ✅ Aprobada |
+| D2 | 3 dimensiones en el prototipo y 6 en el lanzamiento | ✅ Aprobada (§5) |
+| D3 | 5 Anomalías transversales | ✅ Aprobada (§6.6) |
+| D4 | Renombrar dimensiones (con **Pharaoh's Curse**) | ✅ Aprobada |
 | D5 | Mutaciones propias | ✅ Aprobada |
 | D6 | Sin intercambio en el lanzamiento | ✅ Aprobada |
-| D7 | Estilo artístico | ⏳ **Pendiente: Puerta P0** (ChatGPT propone y el propietario elige) |
-| D8 | Título | ✅ Nombre, logo y marca **en inglés**: «Throw into Dimensions!». El subtítulo «RIFT» sigue siendo una propuesta |
-| D9 | No vender Éter | ✅ Aprobada |
-| D10 | Repositorio privado solo para el juego | ✅ Aprobada (dirección general) |
-| D11 | Rewarded Video para el Éter de vuelo | ⏳ Pendiente (se decide antes de la Fase 4; no bloquea) |
-| **L1** | **Nombres propios** (dimensiones, criaturas, Anomalías, cápsulas, la NPC) **en inglés en todos los idiomas**; se traduce todo lo demás | ⏳ **Nueva, recomendada** (§13.4) |
-| **L2** | Español **neutro** («tú», sin regionalismos) para España y Latinoamérica | ⏳ **Nueva, recomendada** (§13.4) |
-| **S1** | Plan B de plazo: si las dimensiones 4-6 se retrasan más de 2 semanas, lanzar con 4 y publicar la 5 y la 6 en las 2-3 semanas siguientes | ⏳ **Nueva, recomendada** (§19) |
+| D7 | Estilo artístico | 🟢 **Dirección elegida: híbrido de *low-poly* estilizado y juguete de vinilo («Faceted Vinyl», §18.2).** La aprobación **definitiva** depende de la **Prueba de Conversión 3D** (§18.7) |
+| D8 | Nombre, logo y marca en inglés: «Throw into Dimensions!» | ✅ Aprobada (el subtítulo «RIFT» sigue siendo opcional) |
+| D9 | No vender Éter; sin suerte de pago ni *pay-to-win* | ✅ Aprobada |
+| D10 | Repositorio privado solo para el juego | ✅ Aprobada (se crea al empezar a programar) |
+| D11 | Rewarded Video para el Éter de vuelo | ⏳ Pendiente (no bloquea; se decide antes de la Fase 4) |
+| L1 | Nombres propios de criaturas y dimensiones en inglés | ✅ **Aprobada** (§13.4) |
+| L2 | Español neutro | ✅ **Aprobada** (§13.4) |
+| S1 | Plan B: lanzar con 4 dimensiones si las 4-6 se retrasan más de 2 semanas | ⏳ Pendiente (no bloquea) |
+| **B0** | **Presupuesto actual: 0 €.** Solo herramientas y recursos gratuitos, sin publicidad y sin comprar modelos, animaciones, sonidos ni plugins. Cuando haya presupuesto, se decidirá en qué invertir según las necesidades reales (§22) | ✅ **Nueva condición del propietario** |
+| **P1** | **Promoción orgánica** en TikTok y YouTube Shorts, primero en inglés (§21) | ✅ **Nueva condición del propietario** |
+| **G1** | **Permiso para programar en diciembre** lo que no depende del arte (sistemas base, greybox) mientras se hace la Prueba de Conversión 3D (§19) | ⏳ **Pendiente: lo necesito para aprovechar diciembre** |
 
 ## 1. Visión, pilares y público
 
@@ -270,7 +286,7 @@ Datos de la simulación v1.1:
 
 ### 5.1 Plan aprobado
 
-| Orden | Dimensión (nombre oficial EN) | ES (solo si se rechaza L1) | Prototipo | Lanzamiento | Temática |
+| Orden | Dimensión (nombre oficial EN) | Traducción descriptiva (solo referencia; L1 aprobada: en el juego se usa el nombre en inglés) | Prototipo | Lanzamiento | Temática |
 |---|---|---|---|---|---|
 | D1 | **Primordial Isle** | Isla Primordial | ✅ | ✅ | Dinosaurios y prehistoria |
 | D2 | **Buccaneer Seas** | Mares Corsarios | ✅ | ✅ | Piratas y monstruos marinos |
@@ -508,12 +524,20 @@ Los nombres son **provisionales**. Antes de cerrarlos los buscaré uno por uno e
 
 **Variedad de arquetipos en el lanzamiento** 🔶: 27 cuadrúpedos, 7 bípedos, 14 voladores, 7 serpientes o tentáculos y 10 flotantes, contando las Anomalías. **Los 5 rigs compartidos cubren todo el catálogo**, salvo dos casos especiales que se harán por código: las varias cabezas (Cerbepup, Hydralet) y las criaturas de piezas (Astraeon, Glitchmaw).
 
-### 6.8 Animación por arquetipos (cómo hacer 65 criaturas sin un animador)
-- **5 arquetipos de rig**, con piezas rígidas unidas por Motor6D: Cuadrúpedo, Bípedo, Volador, Serpiente/Tentáculo y Flotante.
-- **Animación procedural** en Luau, con ondas senoidales, *spring* y ruido: respirar, caminar, aletear, ondular y flotar. Cada criatura lleva parámetros propios (amplitud, frecuencia, peso, «rebote»).
-- **Un movimiento firma por criatura** (por ejemplo, Volcanorex ruge escupiendo humo y Globobala se infla), hecho con el Animation Editor sobre el rig compartido o por código.
-- **Una pose de revelación** por arquetipo, más el movimiento firma en la revelación.
-- **Estimación de coste:** 1 h por arquetipo como base y unos 30-45 min por criatura 🔶.
+### 6.8 Animación por arquetipos (cómo animar 65 criaturas sin un animador)
+- **Estilo híbrido = mallas con piel y huesos.** Las criaturas son **MeshParts con esqueleto** (*skinned meshes* con objetos Bone en Roblox ✅ [Roblox Docs](https://create.roblox.com/docs/art/modeling/rigging)), no piezas rígidas. Las partes duras (cuernos, gemas, armadura) van pegadas a un hueso sin deformarse, como en un juguete articulado.
+- **5 esqueletos plantilla:** Cuadrúpedo, Bípedo, Volador, Serpiente/Tentáculo y Flotante. Los creo yo en Blender y cada criatura **reutiliza su plantilla**, ajustada a sus proporciones. El pesado de la malla (*weights*) es automático, con retoques por código.
+- **Animación procedural en Luau** (`Bone.Transform`): respirar, caminar, aletear, ondular, flotar, parpadear y mover la cola o el cuello con muelles (*springs*). Cada criatura lleva parámetros propios (amplitud, frecuencia, peso, «rebote»).
+- **Movimiento firma y pose de revelación:** animaciones con fotogramas clave que creo en Blender mediante código, a partir de las hojas de poses de ChatGPT. Se importan en Studio con el editor de animación.
+- **Presupuesto de huesos:**
+  - Común o Poco común: ≤ 20.
+  - Raro o Épico: ≤ 30.
+  - Legendario, Mítico o Anomalía: ≤ 45.
+- **Rendimiento:**
+  - Solo se animan las criaturas **visibles y cercanas** (unos 30 m).
+  - Las lejanas se quedan en pose estática o con un movimiento mínimo de respiración a baja frecuencia.
+  - La revelación siempre usa la animación completa.
+- **Coste estimado** 🔶: unas 4 h por esqueleto plantilla y de 1 a 3 h de animación por criatura. Se medirá en la Prueba de Conversión 3D.
 
 ### 6.9 Bestiario, sets y récords
 - **Cada especie tiene una página** con:
@@ -642,7 +666,7 @@ Los nombres son **provisionales**. Antes de cerrarlos los buscaré uno por uno e
 - **Aprendizaje de la simulación:** en v1.0, la curva del motor (×1,65 por nivel) hacía casi imposible pasar de D4 (más de 40 h). En v1.1, el motor crece más por nivel (×1,18 de distancia) y sus costes crecen más despacio (×1,55), y las llaves marcan el ritmo de las dimensiones tardías.
 - **El tope de suerte ×50** evita que el Mítico se vuelva trivial: con el tope, sigue siendo 1 en 500.
 - **Sin inflación por intercambio**, porque no hay intercambio.
-- **Herramienta:** en la Fase 0 pasaré el simulador a **Luau** (ejecutado con Lune). Las mismas tablas de configuración alimentarán el juego y el simulador, y cada cambio de balance se comprobará antes de publicarse.
+- **Herramienta:** en el sprint de diciembre pasaré el simulador a **Luau** (ejecutado con Lune). Las mismas tablas de configuración alimentarán el juego y el simulador, y cada cambio de balance se comprobará antes de publicarse.
 
 ### 10.4 Retención diaria y semanal (sin trampas de diseño)
 - **Recompensa por conectarse:** 7 días con un cosmético el día 7. Perder la racha **no castiga**: se reinicia al día 1 y se conserva lo ganado.
@@ -765,7 +789,7 @@ Igual o mejor que los tres vídeos de referencia ✅: revelación escalonada, ta
 
 ### 13.1 Sistema visual
 - **Estilo:** paneles redondeados con borde grueso (UIStroke de 3-4 px), cabeceras con degradado (UIGradient), sombras planas, botones que se aplastan al pulsarlos con TweenService, e iconos grandes.
-- **Tipografía:** fuentes de Roblox redondeadas y gruesas (por ejemplo, Fredoka One o Luckiest Guy para los títulos y Gotham/Builder Sans para el texto). En la Fase 0 comprobaré que están disponibles y que **incluyen los caracteres del español** (á é í ó ú ü ñ ¿ ¡).
+- **Tipografía:** fuentes de Roblox redondeadas y gruesas (por ejemplo, Fredoka One o Luckiest Guy para los títulos y Gotham/Builder Sans para el texto). En el sprint de diciembre comprobaré que están disponibles y que **incluyen los caracteres del español** (á é í ó ú ü ñ ¿ ¡).
 - **Colores:** uno de marca (violeta dimensional `#7B5CFF`) más cian (`#29E0FF`) para la energía. Las rarezas usan la tabla de la §6.2 y cada dimensión tiñe su panel.
 - **Escala:** UIScale según el tamaño de pantalla, UIAspectRatioConstraint y respeto a las zonas seguras (notch y barra superior de Roblox).
 - **Animaciones de UI:** entradas de 0,15-0,25 s y números que «cuentan». Respetan el ajuste de reducir movimiento.
@@ -844,16 +868,13 @@ Además: modo edición de la base, ventana de visita, panel de probabilidades, n
 | Texto escrito por los jugadores (nombre de la Estación) | ❌ | Solo pasa por el filtro de TextService |
 | Voces | No hay voces en el lanzamiento | **Decisión deliberada:** evita doblar y deja todo el juego localizable con texto, efectos de sonido y música |
 
-#### 13.4.4 Decisiones que te propongo
-- **L1. Nombres propios en inglés en todos los idiomas (recomendado).**
-  - **Por qué:** la comunidad hispanohablante de Roblox ve los mismos TikTok en inglés que el resto, busca «Volcanorex» y comenta «I got Aurelion». Un nombre único por criatura une a la comunidad, ayuda en la búsqueda y en las wikis, y refuerza la marca en inglés.
-  - **Se traduce todo lo demás,** incluida la descripción («Volcanorex · Legendario · Un depredador de roca y lava…»).
-  - **Alternativa:** traducir también los nombres (los nombres en español de v1.0 se conservan en el §5.1 por si acaso), pero la comunidad se divide.
-- **L2. Español neutro (recomendado).** Tuteo («tú»), sin «vosotros» ni regionalismos («genial» en lugar de «guay» o «chévere»). Cubre España y Latinoamérica con un único texto; si los datos lo piden, se puede añadir una variante después.
+#### 13.4.4 Decisiones aprobadas (v1.2)
+- **L1 ✅. Nombres propios en inglés en todos los idiomas:** dimensiones, criaturas, Anomalías, Dr. Vex y cápsulas. Se traduce todo lo demás, incluidas descripciones, lore, rarezas, tamaños y mutaciones. Así la comunidad comparte los mismos nombres en TikTok, en las búsquedas y en las wikis.
+- **L2 ✅. Español neutro:** tuteo, sin «vosotros» y sin regionalismos. Un único texto para España y Latinoamérica.
 
 #### 13.4.5 Reglas de diseño para que quepa el español
 - **El español ocupa un 20-30 % más** que el inglés 🔶. Todos los botones y paneles usan `AutomaticSize` y `TextScaled` con un tamaño mínimo legible, o un ancho reservado para el texto más largo.
-- **Tipografías:** deben incluir **á é í ó ú ü ñ ¿ ¡**. Lo verificaré en la Fase 0 con las fuentes candidatas; si alguna de títulos falla, se cambia.
+- **Tipografías:** deben incluir **á é í ó ú ü ñ ¿ ¡**. Lo verificaré en el sprint de diciembre con las fuentes candidatas; si alguna de títulos falla, se cambia.
 - **Probabilidades y números exactos con el formato de cada idioma:** «1 in 75,000,000» en inglés y «1 en 75.000.000» en español. La economía usa K/M/B/T en los dos (§10.2).
 - **Ninguna imagen de la UI lleva texto incrustado** (regla para ChatGPT). Todo el texto es TextLabel y se traduce.
 
@@ -865,6 +886,7 @@ Además: modo edición de la base, ventana de visita, panel de probabilidades, n
 ---
 
 ## 14. Audio
+- **Presupuesto 0 €:** solo audio con licencia de uso gratuito de la Creator Store de Roblox (revisando cada licencia) y efectos de sonido sintetizados por mí con Python. No se compran sonidos.
 - **Música:** un tema por dimensión (≈60-90 s en bucle) más estratos de tensión para las revelaciones.
   - Fuentes: la **biblioteca de audio de Roblox** (con licencia para usar en Roblox) y, si el presupuesto lo permite, composiciones propias del propietario con herramientas gratuitas.
 - **SFX propios:**
@@ -939,7 +961,7 @@ src/
     LeaderboardService     → OrderedDataStore con caché
     ShopService            → MarketplaceService y ProcessReceipt idempotente
     EventService           → Tormenta de la Grieta, dimensión destacada
-    AnalyticsService       → embudo y eventos personalizados (API por verificar en la Fase 0)
+    AnalyticsService       → embudo y eventos personalizados (API por verificar en el sprint de diciembre)
   client/                  (StarterPlayerScripts)
     InputController, LaunchController (barra), FlightDirector (trayectoria + cinta + cámara),
     RevealDirector (líneas de tiempo), UIController, BaseController, SettingsController,
@@ -979,15 +1001,18 @@ tools/  (simulador de economía y validadores de Config con Lune; script de vóx
 - **Feed global:** MessagingService con MemoryStore como respaldo de los últimos N.
 - **Compras:** `ProcessReceipt` idempotente (no se entrega dos veces) y la propiedad del cosmético se guarda en el perfil.
 
-### 17.6 Rendimiento
+### 17.6 Rendimiento (estilo híbrido)
 
 | Objetivo | Valor 🔶 |
 |---|---|
 | FPS | 60 en PC y ≥ 30 en móviles de gama baja |
-| Criatura (triángulos) | ≤ 2 K (Común/Raro), ≤ 6 K (Épico/Legendario), ≤ 10 K (Mítico/Anomalía) |
-| Texturas | Atlas de paleta de 256-1024 px |
-| Bases de otros jugadores | StreamingEnabled y versiones simplificadas de las criaturas lejanas |
-| Memoria del cliente | Probar en el emulador; presupuesto definido en la Fase 1 |
+| Triángulos por criatura | Común ≤ 3.000 · Raro/Épico ≤ 5.000 · Legendario ≤ 8.000 · Mítico/Anomalía ≤ 10.000 (Roblox admite hasta unos 20.000 por malla ✅ [Roblox Docs](https://create.roblox.com/docs/onboarding/artists)) |
+| Cápsula | ≤ 1.500 triángulos |
+| Texturas | **Un atlas de paleta compartido por dimensión** (512×512 de color y 256×256 de rugosidad) para sus 10 criaturas. Así se ahorra mucha memoria y se mantiene coherente la paleta. Roblox sirve automáticamente una resolución menor en dispositivos con poca memoria ✅ ([Roblox Docs](https://create.roblox.com/docs/art/modeling/texture-specifications)) |
+| Brillos y emisión | Material Neon y Bloom en las piezas separadas (gemas, grietas de lava, núcleo de la cápsula) |
+| Bases de otros jugadores | StreamingEnabled y animación solo de lo cercano (§6.8) |
+| Escenario de vuelo | Local de cada cliente, con un *pool* de 6 módulos por dimensión y vegetación instanciada de pocos triángulos |
+| Memoria del cliente | Se medirá en el móvil del propietario en la Prueba de Conversión 3D y en la Fase 1 |
 
 ### 17.7 Captura y compartir ✅ (requiere verificarlo en directo)
 - CaptureService permite:
@@ -999,41 +1024,174 @@ tools/  (simulador de economía y validadores de Config con Lune; script de vóx
 
 ---
 
-## 18. Proceso de arte: de las imágenes de ChatGPT a Roblox
+## 18. Dirección artística híbrida y conversión de imágenes 2D a modelos 3D (v1.2)
 
-**Problema real:** ChatGPT genera imágenes 2D y Roblox necesita modelos 3D. Es el **mayor riesgo técnico** del proyecto, así que se valida primero (Fase 0).
+### 18.1 Análisis de la ronda A de ChatGPT (3 estilos)
 
-**Proceso propuesto (estilo vóxel «juguete», el que usan los vídeos de referencia ✅):**
-1. ChatGPT entrega **vistas ortográficas** de la criatura (frente, espalda, lados y arriba) sobre una **rejilla de píxeles** (32×32 o 64×64 según el tamaño), con fondo plano y paleta cerrada (§25).
-2. Yo escribo un **script de tallado de vóxeles** (*visual hull*): cruza las siluetas de las vistas y colorea cada vóxel con la vista correspondiente. Genera un modelo de vóxeles y lo exporta a OBJ.
-3. Limpieza: en MagicaVoxel (gratuito; lo haría el propietario en su PC) o automática en el script. Con *greedy meshing*, la malla queda en pocos triángulos con una textura de paleta.
-4. **Piezas separadas** (cabeza, cuerpo, patas, alas, cola), según la hoja de despiece de ChatGPT → MeshParts → rig del arquetipo (Motor6D).
-5. **Accesorios y escenario:** **Cube 3D** (`/generate` en el asistente de Studio, en beta ✅ [DevForum](https://devforum.roblox.com/t/beta-cube-3d-generation-tools-and-apis-for-creators/3558947)), piezas de Studio y modelado por bloques.
-
-**Plan B:** si el tallado no da una calidad suficiente con 2 criaturas de prueba, se pasa a **criaturas construidas con piezas** (por bloques, que es el estilo de TFFA ✅) o a *low-poly* hecho a mano con Blender (gratuito). Cuesta más tiempo, pero es fiable. **Esta decisión (D7) se toma al final de la Fase 0, con los resultados delante.**
-
----
-
-## 19. Plan de desarrollo por fases (v1.1)
-
-| Fase | Duración 🔶 | Entregables | Hito de aprobación |
+| Estilo | Lo que funciona | Problemas | Decisión |
 |---|---|---|---|
-| **A. Aprobación estética** (sin código) | 1-2 semanas (depende de ChatGPT) | ChatGPT entrega la **Puerta P0** (ronda A de estilos y ronda B en el estilo elegido). Yo reviso la **viabilidad técnica** de cada propuesta (polígonos, piezas, legibilidad en móvil) y te mando un informe | **Apruebas la estética definitiva (D7).** Hasta entonces **no se programa** |
-| **0. Cimientos** | 1-1,5 semanas | Repositorio con Rojo; Config de datos; **sistema de localización EN/ES desde el primer día**; Odds y Formulas con pruebas; simulador en Luau; greybox jugable (barra, vuelo, portal, revelación Rara y Legendaria); prueba de arte con 2 criaturas | Tú pruebas la sensación de juego y validas el proceso de arte |
-| **1. Vertical slice: Primordial Isle** | 2-3 semanas | 10 criaturas completas, todas las revelaciones, tamaños, mutaciones, guardado, base, mejoras y la UI principal, en PC y móvil y en **EN y ES** | Prueba con 5-10 personas: ¿juegan 20 minutos o más por su cuenta? 3 clips de prueba en TikTok (EN) |
-| **2. Prototipo interno: 3 dimensiones** | 3 semanas | Buccaneer Seas y Dragonhold, Anomalías A1-A3, Ancla + Sobrecarga, Barrera, bestiario, sets, récords, primeros descubrimientos, clasificaciones, Ajustes (con selector de idioma), mando, personalización y visitas en la base, y eventos | **Prueba interna** de una partida de 4 h en los dos idiomas. Se decide si se avanza a las dimensiones 4-6 |
-| **3. Dimensiones de lanzamiento 4-6** | 3-4 semanas | Pharaoh's Curse, Olympus Heights y Starfall Void (30 criaturas), Anomalías A4-A5 y rebalanceo con el simulador | Una partida de 6 dimensiones sin bloqueos. **Si se retrasa más de 2 semanas, se activa el plan B S1** |
-| **4. Monetización, pulido y lanzamiento suave** | 2 semanas | Tienda y 20-25 cosméticos, Paquete Fundador, Estudio de Creador, servidores privados, analítica, optimización para móviles de gama baja, **revisión completa del español por el propietario**, modo cine y captura, icono y miniaturas | Lanzamiento suave: público, sin anuncios y durante 7-10 días, midiendo los KPI (§23) |
-| **5. Lanzamiento y operación** | Continua | Campaña en TikTok (EN primero), anuncios si los KPI lo justifican, *admin events*, actualizaciones cada 2-3 semanas (§5.2) y el Pase Dimensional | Decisiones semanales con datos |
+| 1. Vóxel | Fácil de producir | Parece Minecraft y muy cuadriculado: es lo que el propietario quiere evitar | ❌ Descartado |
+| 2. *Low-poly* estilizado | Aspecto imponente y «premium» en el dragón; las facetas dan carácter a cuernos, garras y alas | En las criaturas monas, las facetas en la cara se ven duras | ✅ Para lo **imponente** |
+| 3. Juguete de vinilo | Chomplet queda adorable y coleccionable; ojos grandes con brillo | Si todo fuera liso, los legendarios perderían fuerza | ✅ Para lo **adorable** |
 
-**Plazos 🔶** (a tiempo parcial, desde que apruebes la estética):
-- **~6-7,5 semanas** hasta el prototipo interno.
-- **~12-15,5 semanas** hasta el lanzamiento público.
-- Si la estética se aprueba a finales de diciembre de 2026, el lanzamiento público caería entre **finales de marzo y mediados de abril de 2027**.
+**Observaciones al detalle (las tendrá en cuenta ChatGPT en la siguiente ronda):**
+1. **Aurelion es casi idéntico en las filas 2 y 3:** ChatGPT ya lo dibujó facetado incluso en el estilo «vinilo», y solo Chomplet cambió. **El híbrido surge de forma natural:** vinilo para lo adorable, facetas para lo imponente. Lo convierto en regla (§18.2).
+2. **Los tres escenarios conservan bloques cúbicos** (suelo de hierba y tierra en cubos, colinas escalonadas). Contradice la dirección «nada de cuadrícula». Hay que pedirlo explícitamente: «no voxels, no cubes, no stepped terraces».
+3. **La cápsula es coherente en las tres versiones** y se lee bien: carcasa gris, aletas violetas, núcleo de cristal cian y propulsor azul. Se parece algo a un misil. **Propuesta opcional:** morro más redondeado y un anillo dimensional para que se lea como «cápsula» y no como «arma».
+4. **El portal-cráneo con vórtice de lava** es espectacular y encaja con Primordial Isle. Es reproducible (§18.3).
+5. **Iluminación:** los renders de ChatGPT simulan iluminación global, oclusión suave y brillos tipo estudio. **Roblox es tiempo real** y no lo iguala del todo, sobre todo en móvil. Ver la fidelidad esperable (§18.4).
 
-**Plan B (S1):** si las dimensiones 4-6 se retrasan más de 2 semanas, se lanza con 4 (añadiendo Pharaoh's Curse) y se publican Olympus Heights y Starfall Void en las 2-3 semanas siguientes. Es una red de seguridad, no el plan principal.
+### 18.2 Biblia de estilo «Faceted Vinyl» (reglas)
+1. **Superficies orgánicas y monas = vinilo:** volúmenes redondeados, biseles suaves, sombreado suave y brillo satinado (rugosidad 0,3-0,4).
+2. **Elementos duros = facetas limpias:** cuernos, garras, dientes, púas, cristales, gemas, placas de armadura, huesos del ala, rocas.
+3. **Escala por rareza (jerarquía visual):**
 
-**Riesgo de plazo:** el ritmo de entrega de las imágenes. La Puerta P0 bloquea todo, y luego cada fase necesita su lote (ver el calendario de entregas del documento de recursos visuales).
+| Rareza | Vinilo / facetas | Proporciones | Detalle |
+|---|---|---|---|
+| Común y Poco común | ~80 / 20 | Chibi: la cabeza ocupa un 40-50 % de la altura y los ojos son grandes y redondos | Pocas piezas, colores amables |
+| Raro y Épico | ~50 / 50 | Intermedias | Accesorios naturales (cresta, placas) y un color de acento |
+| Legendario y Mítico | ~30 / 70 | Imponentes, más grandes y con mirada intensa | Armadura, gemas y **piezas brillantes** (Neon); silueta compleja |
+| Anomalías | Rompen las reglas | — | *Glitch*, blanco plano, cromo |
+
+4. **Color:** zonas de color plano con como máximo un degradado suave, **sin ruido de textura**. Paleta de ≤ 12-16 colores por criatura, extraídos del atlas de su dimensión.
+5. **Ojos:** pieza separada con un brillo fijo pintado. Las criaturas comunes llevan ojos de «juguete»; las legendarias, ojos más estrechos y fieros.
+6. **Escenarios:** rocas y acantilados facetados; vegetación estilizada de hojas grandes y suaves; agua estilizada; **sin cubos ni terrazas**; profundidad mediante capas de niebla atmosférica.
+7. **Portales:** marco grueso facetado temático, con un vórtice animado y emisivo.
+
+### 18.3 Cómo se reproduce cada elemento en Roblox (0 €)
+
+| Elemento de la imagen | Técnica en Blender | Técnica en Roblox Studio y Luau |
+|---|---|---|
+| Cuerpo de vinilo liso | Volúmenes primitivos unidos y remallados, con sombreado suave y biseles | MeshPart, SurfaceAppearance (atlas de color y rugosidad 0,3-0,4), iluminación Future y reflejos del cielo (EnvironmentSpecularScale) |
+| Facetas | Diezmado controlado y sombreado plano en las piezas duras | Las normales exportadas conservan las facetas |
+| Oclusión y degradados suaves | **Horneo** (*bake*) de la oclusión ambiental y los degradados en el atlas | La textura aporta la sombra suave que el tiempo real no calcula |
+| Ojos con brillo | Esfera separada con textura de iris y brillo | MeshPart con un hueso propio para el parpadeo |
+| Gemas, lava y núcleo brillantes | Piezas separadas | Material **Neon**, Bloom y PointLight |
+| Cristal del núcleo de la cápsula | Tubo separado | Material Glass o transparencia, con un cilindro Neon dentro |
+| Propulsión y estelas | — | Beams con textura que se desplaza y ParticleEmitter con *flipbook* |
+| Vórtice del portal | Disco con espiral | Disco que gira por script; Beams en espiral; partículas; luz; borde Neon. **Texturas de VFX generadas por mí con Python** (originales y gratis) o pedidas a ChatGPT |
+| Rocas, palmeras, helechos, volcán | **Kit modular procedural en Blender** (rocas facetadas, hojas, troncos) | MeshParts reutilizables, sin Terrain cuadriculado |
+| Agua estilizada | Malla del plano y de la línea de espuma | Malla con textura que se desplaza y transparencia (el agua del Terrain de Roblox es realista y no encaja) |
+| Cielo y nubes | Nubes *low-poly* como mallas | Sky con texturas propias (degradado), Atmosphere y nubes en malla |
+| Iluminación por dimensión | — | Ajustes de Lighting, Atmosphere, ColorCorrection, Bloom y SunRays guardados como datos y transiciones en cada portal |
+
+### 18.4 Fidelidad esperable frente a las imágenes de ChatGPT 🔶
+
+| Aspecto | PC | Móvil |
+|---|---|---|
+| Silueta y proporciones | ~90 % (se mide, §18.7) | Igual |
+| Paleta de colores | Alta | Alta |
+| Patrón de facetas | Mismo estilo, no idéntico faceta a faceta | Igual |
+| Iluminación, sombras suaves y brillos | ~70-80 % (oclusión horneada y reflejos) | ~50-60 % (Roblox simplifica la iluminación en móvil) |
+| Brillos, emisión y VFX | Alta (Neon y Bloom) | Media-alta |
+| **Impresión general** | «Es el mismo juego que el concepto» | «Es el mismo juego, más sencillo» |
+
+Lo honesto: **ningún juego de Roblox iguala un render de concepto con iluminación global.** El objetivo es que el jugador reconozca exactamente la misma criatura, con el mismo encanto, y que el juego se vea igual o mejor que los competidores en movimiento, con cámara, partículas y luces. **Los renders de ChatGPT son la referencia del diseño, no una promesa de píxeles.**
+
+### 18.5 Proceso de producción a 0 € (quién hace qué)
+1. **ChatGPT:**
+   - concepto aprobado;
+   - hoja de vistas ortográficas (frente, lateral, espalda y arriba);
+   - hoja de piezas y materiales con la paleta;
+   - hoja de poses y expresiones.
+2. **Claude, con Blender en Python y sin pantalla, en el entorno de desarrollo en la nube.** **Verificado hoy:** Blender 5.3.1 se instala gratis, renderiza con Cycles en la CPU y exporta FBX, glTF y OBJ ✅ (prueba propia).
+   1. Carga las vistas ortográficas como planos de referencia y construye la forma con volúmenes ajustados a las siluetas.
+   2. Une y remalla el cuerpo de vinilo; modela las piezas facetadas por separado; reduce los triángulos al presupuesto.
+   3. Crea el UV hacia el atlas de paleta de la dimensión y hornea la oclusión y los degradados.
+   4. Ajusta el esqueleto plantilla y pesa la malla automáticamente.
+   5. **Genera una hoja de comparación**: la referencia y su render, lado a lado, desde los mismos ángulos. Además, **mide automáticamente cuánto coinciden las siluetas** (porcentaje de superposición), para que la fidelidad no dependa solo de mi opinión.
+   6. Exporta el FBX o glTF con sus texturas.
+3. **El propietario, en Roblox Studio** (yo no puedo ejecutar Studio, que solo funciona en Windows o Mac):
+   - importa el modelo (3D Importer) y las texturas;
+   - sincroniza los scripts con Rojo;
+   - hace capturas en el **«Estudio fotográfico»**, una escena de prueba que preparo con cámaras e iluminación fijas;
+   - prueba en su móvil con un lugar de pruebas privado (gratis).
+4. **Claude:** animación procedural en Luau, VFX y ajustes de material a partir de las capturas.
+
+**Aceleradores opcionales (gratuitos), solo si la prueba los necesita:**
+- **Modelos abiertos de imagen a 3D con licencia permisiva** (por ejemplo, TripoSR, de licencia MIT). Darían una malla base para limpiar en Blender.
+  - Se evitan las licencias que excluyen la UE o prohíben el uso comercial; por ejemplo, la licencia comunitaria de Hunyuan3D excluye la UE.
+  - En este entorno no hay GPU, así que sería un proceso lento en la CPU.
+- **Cube 3D de Roblox** (gratuito): **solo genera a partir de texto**, no de imágenes ✅ ([DevForum](https://devforum.roblox.com/t/beta-cube-3d-generation-tools-and-apis-for-creators/3558947)). Útil para objetos sueltos del escenario, no para reproducir criaturas concretas.
+
+### 18.6 Dificultades técnicas identificadas
+
+| # | Dificultad | Riesgo | Solución |
+|---|---|---|---|
+| 1 | Las vistas de ChatGPT pueden no coincidir entre sí | Medio-alto | Pedir las 4 vistas en una sola imagen; la medición de siluetas lo detecta; regenerar la vista concreta |
+| 2 | El patrón exacto de facetas no se puede copiar «a mano» | Medio | Estilo equivalente; cortes manuales en las zonas clave (cara, pecho, alas) |
+| 3 | Membranas de ala finas (se ven por un lado y por el otro no) | Medio | Modelarlas con grosor mínimo |
+| 4 | Diferencia de iluminación entre el render y el tiempo real, sobre todo en móvil | Alto | Oclusión y degradados horneados, color de borde aclarado en la textura y ajustes de iluminación por dimensión. Se acepta parte de la diferencia (§18.4) |
+| 5 | Coste de las mallas con huesos en móvil cuando hay muchas criaturas en las bases | Medio-alto | Animar solo lo cercano y visible; límite de huesos; pose estática a distancia |
+| 6 | Memoria de texturas con 65 criaturas | Medio | Un atlas compartido por dimensión |
+| 7 | Importar muchos modelos y texturas a Studio | Medio | Paquetes glTF con varias piezas; lista de importación; más adelante, importación automática con Open Cloud (gratis, pero necesita una clave API y permitir ese dominio en la red) |
+| 8 | **Yo no puedo ejecutar Roblox Studio** | Seguro | Estudio fotográfico con protocolo fijo; rondas cortas de 15-30 min de capturas por parte del propietario |
+| 9 | Facetas en caras monas que dan aspecto duro | Bajo | Regla: las caras siempre en vinilo |
+| 10 | Escenarios grandes con mucha vegetación en móvil | Medio | Mallas reutilizadas, follaje de pocos triángulos, *pool* de módulos, streaming |
+| 11 | Coherencia de estilo entre 65 criaturas generadas en distintas sesiones de ChatGPT | Medio | La biblia de estilo y las criaturas aprobadas se adjuntan en cada sesión; mis atlas de paleta por dimensión unifican el color en 3D |
+
+### 18.7 Prueba de Conversión 3D (PC3D): requisito antes de producir las 65 criaturas
+- **Objetivo:** demostrar que puedo reproducir fielmente en Roblox **una criatura común, una de alto nivel y la cápsula**, y medir cuánto tiempo cuesta, **antes** de pedir cientos de imágenes.
+- **Sujetos y orden:**
+  1. **Cápsula dimensional** (superficie dura; la más fácil; valida el proceso de principio a fin).
+  2. **Chomplet** (Común; vinilo).
+  3. **Aurelion** (el dragón del concepto; facetado, con alas, cuernos y gemas). Es Mítico, un nivel por encima de Legendario, y **es el caso más difícil**. Lo propongo porque ya tiene concepto y porque, si sale bien, cualquier Legendario saldrá. Si prefieres un Legendario estricto, la misma prueba sirve con Volcanorex.
+- **Entregables por modelo:**
+  - hoja de comparación (referencia frente a render) con la medida de silueta;
+  - triángulos, texturas y huesos;
+  - FBX o glTF listo para importar;
+  - escena «Estudio fotográfico» con animación procedural (reposo y movimiento firma);
+  - registro de horas invertidas.
+- **Criterios de aprobación:**
+
+| Criterio | Umbral |
+|---|---|
+| Coincidencia de silueta, vistas frontal y lateral | ≥ 85 % (medida automática) |
+| Triángulos | Cápsula ≤ 1.500 · Chomplet ≤ 3.000 · Aurelion ≤ 10.000 |
+| Texturas | Atlas de 512×512 (color) y 256×256 (rugosidad) |
+| Huesos | Chomplet ≤ 20 · Aurelion ≤ 45 |
+| Studio | Se importa sin errores y se ve bien en el Estudio fotográfico |
+| Valoración del propietario | ≥ 8/10 en **fidelidad** y ≥ 8/10 en **belleza** |
+| Móvil del propietario | 20 Chomplets y 1 Aurelion animados en pantalla a ≥ 30 FPS |
+| Tiempo de producción (extrapolado) | Común ≤ 3 h y Legendario/Mítico ≤ 8 h de mi trabajo 🔶. Si es más, se replantea el plan |
+
+- **Si no se aprueba**, alternativas en orden:
+  1. pedir más vistas o detalle a ChatGPT;
+  2. probar una malla base de imagen a 3D con licencia MIT;
+  3. simplificar el estilo (más vinilo y menos facetas);
+  4. con el presupuesto del mes que viene, valorar un artista 3D **solo** para los 6 Míticos y las 5 Anomalías.
+
+## 19. Plan de desarrollo por fases (v1.2: 0 € y aprovechando diciembre)
+
+### 19.1 Condiciones
+- **0 €** hasta que haya presupuesto. Herramientas: Roblox Studio, Blender, Luau, Python, Rojo y Lune (todas gratuitas) y Claude Code. ChatGPT genera todas las referencias visuales.
+- No se compran modelos, animaciones, sonidos ni plugins, y no hay publicidad.
+- **No se producen las 65 criaturas hasta aprobar la PC3D.**
+
+### 19.2 Plan de diciembre (sprint a 0 €)
+Para aprovechar diciembre propongo **dos líneas en paralelo**. La línea B necesita tu permiso (**G1**), porque la regla anterior era no programar hasta aprobar la estética. Esos sistemas no dependen del arte, así que no se pierde nada si luego cambia el estilo.
+
+| Semana | Línea A: Prueba de Conversión 3D (arte) | Línea B: sistemas base y greybox (código, si apruebas G1) | Tareas del propietario |
+|---|---|---|---|
+| **15-21 dic** | ChatGPT entrega el **paquete PC3D** (14 imágenes, ver el documento de recursos visuales). Yo preparo el kit de Blender (materiales, ojos, comparador de siluetas, exportación) y modelo la **cápsula** y **Chomplet** | Repositorio privado con Rojo; datos de configuración; probabilidades y economía con pruebas automáticas; **sistema de localización EN/ES**; barra de lanzamiento con validación en el servidor | Instalar Roblox Studio y el plugin de Rojo; crear un lugar de pruebas privado; importar la cápsula y hacer las primeras capturas |
+| **22-28 dic** | **Aurelion**; Estudio fotográfico; animación procedural; primeras pruebas en móvil | Greybox del bucle: lanzar → vuelo con cinta → portal → aterrizaje → revelación (Común y Legendaria) con la cápsula y Chomplet reales | Capturas del Estudio fotográfico; probar en el móvil; valorar la fidelidad |
+| **29 dic-4 ene** | **Informe de la PC3D** y **aprobación de la estética definitiva (D7)** | **Prototipo jugable a 0 €:** bucle completo en Primordial Isle (greybox) con base, mejoras, guardado, inglés y español, y las criaturas de la prueba | Jugar el prototipo y dar opiniones; publicar los primeros clips |
+
+**Objetivo de diciembre:** un **prototipo jugable** con el bucle principal y los tres modelos de la prueba, y la estética definitiva aprobada o con la corrección necesaria identificada.
+**Riesgo:** las fiestas. Tus pruebas en Studio son el cuello de botella; con 2-3 sesiones de 30 minutos por semana es suficiente.
+
+### 19.3 Fases después de diciembre
+
+| Fase | Duración 🔶 | Contenido | Hito |
+|---|---|---|---|
+| **1. Vertical slice: Primordial Isle** | 2-3 semanas (enero) | ChatGPT produce el lote de D1. Las 10 criaturas reales, el entorno de D1, todas las revelaciones, la UI principal, EN y ES | Prueba con 5-10 personas y clips en TikTok |
+| **2. Prototipo interno: 3 dimensiones** | 3 semanas | Buccaneer Seas, Dragonhold, Anomalías A1-A3 y los sistemas completos (§20) | Prueba interna de 4 h en los dos idiomas |
+| **3. Dimensiones de lanzamiento 4-6** | 3-4 semanas | Pharaoh's Curse, Olympus Heights, Starfall Void y A4-A5 | Partida de 6 dimensiones; plan B S1 si hay retraso |
+| **4. Pulido, tienda y lanzamiento suave** | 2 semanas | Tienda cosmética, optimización, revisión del español, icono y miniaturas | KPI del lanzamiento suave (§23) |
+| **5. Lanzamiento y operación** | Continua | Promoción orgánica, actualizaciones cada 2-3 semanas y anuncios solo si hay presupuesto y los KPI lo justifican | Decisiones con datos |
+
+**Plazo** 🔶: si la PC3D se aprueba a principios de enero, el lanzamiento público caería entre **finales de marzo y mediados de abril de 2027**.
+**Lo que cambiaría el presupuesto del mes que viene:** no cambia el plan por defecto. Solo se invierte donde la PC3D o las métricas demuestren una necesidad (§22).
 
 ## 20. Alcance: prototipo interno frente a lanzamiento público
 
@@ -1054,59 +1212,81 @@ tools/  (simulador de economía y validadores de Config con Lune; script de vóx
 | Modo cine y compartir clips | Básico | Completo |
 | **No entra en el lanzamiento** | — | Intercambio, cooperativo, visitas entre servidores, clanes, mutaciones combinadas, suscripción, Rewarded Video (pendiente de D11), Pase Dimensional (llega en la primera actualización), Glacier Realm y otros idiomas (la estructura ya está preparada) |
 
-## 21. Estrategia de lanzamiento en TikTok
+## 21. Promoción orgánica (0 €): TikTok y YouTube Shorts, primero en inglés
 
-### 21.1 Cuentas e idioma (prioridad del inglés)
-- **Cuenta principal en inglés.** Recibe el primer y mejor contenido: tráileres, revelaciones y anuncios de actualizaciones.
-- **Cuenta secundaria en español.** Reutiliza los mismos clips con los textos superpuestos y la voz (si la hay) en español, y añade el *devlog* personal («hago un juego con 50 €»), que conecta mejor en español.
-- **Miniaturas, icono, tráilers y promoción internacional, en inglés.** Las imágenes promocionales se piden a ChatGPT **sin texto** (salvo el logo), para que sirvan en todos los idiomas. Los textos se añaden después en el editor de vídeo, en cada idioma.
-- **YouTube Shorts:** las mismas piezas en inglés, más las del canal en español.
-- Formato vertical 9:16, grabado con el modo cine. **El juego se graba en inglés para la cuenta principal y en español para la secundaria**, gracias al selector de idioma.
+### 21.1 Principios
+- **Sin publicidad de pago** hasta que haya presupuesto **y** el lanzamiento suave demuestre retención (D1 ≥ 25 %).
+- **El inglés primero:** cuenta principal en inglés, título, miniaturas y tráileres en inglés. El español es secundario y reutiliza los clips.
+- **Construir en público desde diciembre:** cuando se lance el juego ya habrá audiencia, en lugar de empezar de cero.
+- **Medir:** retención de los vídeos, guardados, comentarios que preguntan por el juego y visitas al juego. **Las visualizaciones por sí solas no son éxito.**
 
-### 21.2 Fases
+### 21.2 Cuentas (gratuitas)
 
-| Momento | Contenido | Frecuencia |
+| Plataforma | Idioma | Uso | Cuándo |
+|---|---|---|---|
+| TikTok principal | Inglés | Devlog, revelaciones, actualizaciones y eventos | **Diciembre** |
+| YouTube (Shorts) | Inglés | Las mismas piezas que en TikTok, con título y descripción en inglés | **Diciembre** |
+| TikTok secundario | Español | Devlog personal en español y clips con textos en español | Enero (cuando haya juego que mostrar) |
+| Página del juego en Roblox | EN y ES | Descripción traducida, icono y miniaturas sin texto | Lanzamiento suave |
+
+**Notas:**
+- Hay que comprobar que el nombre de usuario «throwintodimensions» o similar está libre en todas las plataformas, y usar el mismo en todas.
+- **Un grupo de Roblox podría costar Robux** 🟡 (por confirmar). Mientras el presupuesto sea 0 €, el lugar de pruebas se publica en tu cuenta personal. Antes del lanzamiento público decidimos si se crea un grupo.
+- **Discord:** no lo recomiendo antes del lanzamiento. Exige moderación y tiene edad mínima de 13 años, mientras que buena parte del público de Roblox es más joven.
+
+### 21.3 Calendario
+
+| Etapa | Contenido (EN) | Frecuencia |
 |---|---|---|
-| **3-4 semanas antes** | *Devlog* «Hago un juego de Roblox con 50 €» (en español funciona la historia personal): la barra, el primer portal, la primera criatura en 3D, «¿qué dimensión añado?» (encuesta en comentarios) | 3-4 a la semana |
-| **Lanzamiento suave** | Pruebas de *hooks* con clips reales del juego; medir el % de visualización completa, los guardados y los comentarios «¿cómo se llama el juego?» | 1 al día |
-| **Lanzamiento** (viernes o sábado) | 2-3 piezas al día durante 10 días; *admin event* en directo; códigos reales de cosméticos (sin suerte) anunciados en TikTok | Diario |
-| **Operación** | Cada actualización: tráiler de 15 s del mundo nuevo; Tormenta de la Grieta cada sábado (cuenta atrás) | 4-7 a la semana |
+| **Diciembre-enero: devlog** | (1) **«AI concept → real 3D Roblox model»**: el concepto de ChatGPT y el modelo en Roblox lado a lado, girando. Es la transformación más «enganchante» que tenemos. (2) **«Which style should I use?»**: la comparación de 3 estilos que ya tenemos, como encuesta en comentarios. (3) **«Making a Roblox game with $0, day X»**. (4) **«Name this creature»** con siluetas. (5) **El primer lanzamiento en el greybox** | 3-4 vídeos a la semana |
+| **Fase 1-3: expectación** | Revelaciones reales («1 in 75,000,000»), un tráiler de 15 s de cada dimensión, primer vistazo a cada Mítico y la Barrera rompiéndose | 4-5 a la semana |
+| **Lanzamiento suave** | Clips de juego real; *hooks* probados; ver qué formatos traen visitas | 1 al día |
+| **Lanzamiento** | 2-3 piezas al día durante 10 días; *admin events* en directo; códigos de cosméticos gratuitos (nunca suerte) para pequeños creadores, que no cuestan dinero | Diario |
+| **Operación** | Tráiler de cada actualización y cuenta atrás de la Tormenta de la Grieta cada sábado | 4-7 a la semana |
 
-### 21.3 Pilares de contenido (con *hook* en el primer segundo)
-1. **«First throw btw»:** primer lanzamiento en un mundo y revelación Legendaria o Mítica. Es el formato que ya funciona en la tendencia ✅ (vídeo 2 de referencia).
-2. **«1 in 75,000,000»:** el número exacto en pantalla, con el contador subiendo.
-3. **«Guess the creature»:** la silueta y los glifos sin descifrar; la respuesta en los comentarios.
-4. **«I was the FIRST in the world to find…»:** primeros descubrimientos (los jugadores lo graban por su cuenta).
-5. **Comparativas de tamaño:** Normal a Titánico con la regla holográfica.
-6. **«Can this capsule break the barrier?»:** choque con la Barrera y vistazo al mundo siguiente.
-7. **Desarrollo y transparencia:** «Este juego no vende suerte; estas son las probabilidades reales». Diferencia el juego y da confianza a los padres.
+### 21.4 Banco de *hooks* (inglés, para el primer segundo)
+- «I turned this AI drawing into a real Roblox monster.»
+- «This capsule can travel through 6 dimensions.»
+- «1 in 75,000,000… on my first throw?!»
+- «Can you guess this creature from its shadow?»
+- «I'm making a Roblox game with $0. Day 1.»
+- «This game will never sell you luck.» (la diferencia frente a los juegos que venden suerte)
 
-### 21.4 Apoyos dentro del juego
-- Modo cine gratuito, compartir clips, marca de agua sutil con el nombre del juego y botón «Copiar código de amigo».
-- **Códigos de creador** para microcreadores: un cosmético exclusivo por creador (sin suerte) y un enlace del grupo.
-- **Lucha contra la estafa de los «códigos falsos»** que sufre TFFA 🟡: publicar siempre los códigos oficiales en el grupo y en el propio juego.
+### 21.5 Producción gratuita
+- **Grabación:** el modo cine del juego (cuando exista); en PC, **OBS Studio** (gratis y de código abierto); en móvil, el grabador de pantalla del sistema.
+- **Edición:** un editor gratuito a tu elección (por ejemplo, DaVinci Resolve o CapCut en su versión gratuita).
+- **Mi parte:** te preparo el guion, los *hooks* y los textos en pantalla de cada vídeo en inglés y en español, y las tomas de cámara del Estudio fotográfico (giros de 360° de cada modelo).
+- **Música:** las bibliotecas de sonidos comerciales de TikTok y YouTube, o el audio original del juego. **Nunca música con derechos fuera de esas bibliotecas.**
 
-### 21.5 Qué medir
-- Además de las visualizaciones: **% de visualización completa, guardados, comentarios que preguntan por el juego, seguidores por vídeo y, sobre todo, las visitas al juego** el mismo día (en las estadísticas de Roblox).
-- **Las visualizaciones no son rentabilidad.** Lo que manda es la retención D1/D7 del juego.
+### 21.6 Riesgos y reglas de la promoción
+- **Arte generado con IA:** parte de la comunidad lo critica. Los mensajes van a ser honestos: «concepto con IA, modelo y juego hechos a mano». Hay que **cumplir las normas de etiquetado de contenido de IA** de cada plataforma.
+- No mostrar juegos ni personajes de terceros, ni usar sus nombres como gancho de forma engañosa.
+- **Público infantil:** contenido apto, sin pedir datos y sin sorteos que requieran información personal.
+- **Promoción gratuita dentro de Roblox** (a partir del lanzamiento): pruebas A/B de icono y miniaturas, y la función de eventos de experiencia 🟡 (comprobar su disponibilidad y sus requisitos).
 
----
+## 22. Presupuesto (0 € ahora) y escenarios de ingresos
 
-## 22. Presupuesto (0-50 €) y escenarios de ingresos
+### 22.1 Presupuesto: 0 € ahora; la inversión futura se decide según las necesidades reales
 
-### 22.1 Presupuesto
-
-| Partida | Coste | Comentario |
+| Partida | Coste ahora | Comentario |
 |---|---|---|
-| Roblox Studio, Rojo, Wally, Lune, Git, VS Code, Blender, MagicaVoxel, Audacity y Python | 0 € | Todo gratuito |
-| Cube 3D | 0 € | Beta |
-| Audio (biblioteca de Roblox y SFX sintetizados) | 0 € | Verificar la cuenta para el límite de 2.000 subidas cada 30 días ✅ |
-| ChatGPT y Claude Code | Fuera del presupuesto | Suscripciones que ya tienes (confírmalo) |
-| **Robux para pruebas** (comprar tus propios productos en pruebas reales y crear un grupo si hace falta) | ~5-10 € | Las compras en Studio son simuladas y gratuitas; en el servidor real, conviene una prueba de extremo a extremo |
-| **Ads Manager** (anuncios de Roblox) | **~30-40 €** | **Solo si** el lanzamiento suave da D1 ≥ 25 %. Mínimo oficial: 10 créditos (5 al día durante 2 días); evaluar a los 7-10 días ✅ ([DevForum](https://devforum.roblox.com/t/leveling-up-ads-manager-with-new-features/3587640)) |
-| Reserva | ~0-5 € | Imprevistos |
-| Traducción al español | 0 € | La escribe Claude y la revisa el propietario |
-| **Total** | **≤ 50 €** | Sin pagar nada antes de validar |
+| Roblox Studio, Blender, Rojo, Wally, Lune, Python, Git, VS Code y OBS Studio | 0 € | Gratuitos. Blender (GPL) no impone condiciones sobre los modelos creados con él |
+| ChatGPT y Claude Code | Fuera del presupuesto | Suscripciones que ya tienes |
+| Modelos 3D, animaciones y VFX | 0 € | Los hago yo a partir de las referencias de ChatGPT; texturas de VFX generadas por código |
+| Audio | 0 € | Audio con licencia de uso gratuito de la Creator Store de Roblox (revisando cada licencia) y efectos sintetizados por mí con Python |
+| Subida de mallas, imágenes y audio a Roblox | 0 € | Gratis, dentro de los límites de subida (§14) |
+| Lugar de pruebas privado y servidores de prueba | 0 € | — |
+| Publicidad | 0 € | **No se invierte** todavía |
+| Grupo de Roblox | Aplazado | Puede costar Robux 🟡; se decide antes del lanzamiento |
+
+**Cuando haya presupuesto, en qué se podría invertir** (se decide con datos, no por adelantado):
+
+| Necesidad posible | Cuándo se justificaría |
+|---|---|
+| Artista 3D para los Míticos y las Anomalías | Si la PC3D demuestra que no llego a la calidad o al ritmo en las criaturas más complejas |
+| Publicidad (Ads Manager) | Solo tras el lanzamiento suave con D1 ≥ 25 % (mínimo oficial: 10 créditos ✅) |
+| Robux para pruebas de compra reales y para crear el grupo | Antes del lanzamiento suave |
+| Música original o efectos de sonido | Si el audio gratuito no alcanza la calidad del resto |
 
 ### 22.2 Escenarios mensuales de ingresos (todos 🔶; **no son predicciones**)
 
@@ -1131,7 +1311,7 @@ tools/  (simulador de economía y validadores de Config con Lune; script de vóx
 
 | Momento | KPI | Umbral para seguir 🔶 | Si no se cumple |
 |---|---|---|---|
-| Fase 0 | Tu valoración de la sensación | «Me apetece lanzar otra vez» | Iterar barra, cámara y revelación antes de producir contenido |
+| Sprint de diciembre | Tu valoración de la sensación | «Me apetece lanzar otra vez» | Iterar barra, cámara y revelación antes de producir contenido |
 | Fase 1 | Testers que juegan 20 min o más sin que se les pida | ≥ 60 % | Revisar el ritmo y la revelación |
 | Fase 1 | Clips de prueba en TikTok | Comentarios preguntando por el juego | Cambiar los *hooks* y el encuadre |
 | Lanzamiento suave | D1 / D7 | ≥ 25 % / ≥ 8 % | Si D1 < 15 %: **no se gasta en anuncios**; se rediseña el FTUE y el ritmo |
@@ -1147,11 +1327,16 @@ tools/  (simulador de economía y validadores de Config con Lune; script de vóx
 | Riesgo | Probabilidad 🔶 | Impacto | Mitigación |
 |---|---|---|---|
 | **La ola «Throw…» se agota** antes del lanzamiento (finales de marzo-abril de 2027, por las 6 dimensiones) | Media-alta | Alto | La identidad no depende de la ola (mundos, colección); plan B S1 (lanzar con 4 dimensiones si hay retraso); clips de TikTok desde el prototipo para crear expectación |
-| **El contenido (65 criaturas y 6 mundos) retrasa el lanzamiento** | Media | Alto | Proceso de arte validado en la Fase 0; fichas de criatura en dos etapas; arquetipos compartidos; plan B S1 |
+| **El contenido (65 criaturas y 6 mundos) retrasa el lanzamiento** | Media | Alto | Proceso de arte validado con la PC3D (§18.7); fichas de criatura en dos etapas; arquetipos compartidos; plan B S1 |
 | **Ritmo de entrega de las imágenes de ChatGPT** (unas 620 imágenes) | Media | Alto | Entregas por lotes ligadas a cada fase; hojas de vistas combinadas (4 vistas en 1 imagen); prioridades P0 > P1 > P2 |
 | **Textos cortados o mal traducidos** en español | Media | Medio | Pseudolocalización, pruebas automáticas de claves y revisión del propietario en la Fase 4 |
+| **Diferencia de fidelidad entre el concepto 2D y el modelo 3D** | Media | Alto | Prueba de Conversión 3D antes de producir en serie; medición automática de siluetas; alternativas de la §18.7 |
+| **Diferencia de iluminación** entre los renders de ChatGPT y Roblox en móvil | Alta | Medio | Oclusión horneada, Neon y Bloom; expectativas claras (§18.4) |
+| **Disponibilidad del propietario en Studio durante las fiestas** | Media | Medio | Rondas cortas de capturas; el código y Blender avanzan en paralelo |
+| **Rechazo al arte con IA** en las redes | Media | Medio | Mensaje honesto («concepto con IA, modelo y juego hechos a mano») y etiquetado según cada plataforma |
+| **Presupuesto 0 € prolongado** | Media | Bajo-medio | Todo el plan funciona sin gastar; la inversión solo acelera |
 | **Se percibe como otro clon** | Media | Alto | Enseñar portales y mundos en el icono, el tráiler y TikTok; mensaje de «0 suerte de pago» |
-| **El proceso de arte no da la calidad** | Media | Alto | Prueba en la Fase 0 con plan B (construcción por bloques o *low-poly*) |
+| **El proceso de arte no da la calidad** | Media | Alto | Prueba de Conversión 3D antes de producir, con las alternativas de la §18.7 |
 | **Ampliación del alcance** | Alta | Alto | Este documento fija el MVP; todo lo demás se pospone |
 | **Ingresos bajos sin suerte de pago** | Media | Medio | Catálogo cosmético amplio y deseable, pase de temporada, servidores privados; aceptarlo como decisión de marca |
 | **Dependencia de tus pruebas en Studio** (yo no puedo ejecutar Studio) | Segura | Medio | Lógica probada con Lune; listas de prueba cortas; vídeos de pantalla |
@@ -1174,7 +1359,7 @@ La **lista definitiva y priorizada** está en un documento aparte: **`RECURSOS-V
 
 | Prioridad | Para qué | Imágenes (aprox.) 🔶 |
 |---|---|---|
-| **P0: Puerta estética** | Aprobar el estilo definitivo antes de programar | ~28 |
+| **P0: Puerta estética** | Ronda A ✅ hecha (híbrido elegido); **paquete PC3D (14 imágenes)** y después el resto de la ronda B | ~6 hechas + 14 + ~12 |
 | **P1: Prototipo interno** | 3 dimensiones, 33 criaturas, vestíbulo, base, cápsula, UI completa y cinemáticas | ~305 |
 | **P2: Lanzamiento público** | 3 dimensiones más, 32 criaturas, tienda, cosméticos y marketing en inglés | ~285 |
 | **P3: Después del lanzamiento** | Actualizaciones, eventos y temporadas | Por lotes |
@@ -1185,15 +1370,19 @@ La **lista definitiva y priorizada** está en un documento aparte: **`RECURSOS-V
 3. Claude **no** genera imágenes.
 
 ## 26. Próximos pasos
-1. **ChatGPT genera la ronda A de la Puerta P0** (exploración de 3 estilos).
-2. **Tú eliges un estilo**, y ChatGPT genera la ronda B (el paquete de aprobación en ese estilo).
-3. **Yo reviso la viabilidad técnica** de la ronda B (si se puede construir en Roblox y si rinde bien en móvil) y te mando mis notas.
-4. **Apruebas la estética definitiva** y decides L1, L2 y S1.
-5. Entonces, y solo entonces, creamos el repositorio privado y empiezo la **Fase 0**.
+1. **ChatGPT genera el paquete PC3D** (14 imágenes, sección 4.2 de `RECURSOS-VISUALES-chatgpt.md`).
+2. **El propietario responde a G1**, el permiso para programar en diciembre los sistemas que no dependen del arte.
+3. **Yo modelo la cápsula, Chomplet y Aurelion** y te entrego las hojas de comparación y los archivos para Studio.
+4. **El propietario importa y prueba en Studio y en su móvil**, y valora la fidelidad.
+5. **Se aprueba la estética definitiva** y empieza la producción por lotes.
 
 ## Fuentes
 
 **Roblox (oficiales):**
+- [Guía para artistas: ~20.000 triángulos por malla e importación FBX, OBJ y glTF](https://create.roblox.com/docs/onboarding/artists)
+- [Especificaciones de texturas y streaming según la memoria del dispositivo](https://create.roblox.com/docs/art/modeling/texture-specifications)
+- [Rigging: mallas con huesos (*skinned meshes*)](https://create.roblox.com/docs/art/modeling/rigging)
+- [Cube 3D: generación de texto a 3D (DevForum)](https://devforum.roblox.com/t/beta-cube-3d-generation-tools-and-apis-for-creators/3558947)
 - [Monetización: 70 % para el creador en pases y productos propios](https://create.roblox.com/docs/monetize-experiences)
 - [Monetización (resumen)](https://create.roblox.com/docs/get-started/monetization)
 - [Earning on Roblox / Creator Rewards](https://create.roblox.com/docs/production/earning-on-roblox)

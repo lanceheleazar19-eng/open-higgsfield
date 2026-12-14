@@ -1,11 +1,18 @@
-# THROW INTO DIMENSIONS: lista definitiva de recursos visuales para ChatGPT (v1.0)
+# THROW INTO DIMENSIONS: lista definitiva de recursos visuales para ChatGPT (v1.1)
 
 > **Para quién:** ChatGPT, como director de arte, y el propietario, que aprueba.
 > **Qué es:** la lista **completa y priorizada** de todas las referencias visuales originales que necesita el juego: criaturas, mutaciones, mapas, portales, cápsulas, interfaces, tienda, vestíbulo, logotipo, marketing y secuencias cinematográficas.
 > **Reglas del proyecto:**
 > - **Claude no genera imágenes.**
-> - **No se programa nada hasta que el propietario apruebe la estética definitiva (Puerta P0).**
-> - Basado en el GDD v1.1 (`GDD-throw-into-dimensions.md`).
+> - **No se producen en serie las 65 criaturas hasta aprobar la Prueba de Conversión 3D (PC3D, GDD §18.7).**
+> - Presupuesto actual: **0 €**. ChatGPT hace todas las referencias; los modelos los construye Claude en Blender.
+> - Basado en el GDD v1.2 (`GDD-throw-into-dimensions.md`).
+>
+> **Cambios de la v1.1:**
+> - Ronda A hecha: el propietario eligió el **híbrido de *low-poly* estilizado y vinilo** («Faceted Vinyl»).
+> - Quitadas las reglas del estilo vóxel; nuevo texto de estilo en las plantillas (§2.4 y §3).
+> - **Nuevo paquete PC3D de 14 imágenes** (§4.2): es lo **único** que se pide ahora.
+> - El resto de la ronda B pasa a la §4.3, después de la PC3D.
 
 **Leyenda:** ✅ verificado · 🟡 de terceros o por confirmar · 🔶 estimación o propuesta mía.
 
@@ -15,11 +22,11 @@
 
 | Prioridad | Cuándo | Contenido | Imágenes 🔶 |
 |---|---|---|---|
-| **P0: Puerta estética** | **Ya** (bloquea el código) | Ronda A: 3 estilos. Ronda B: paquete de aprobación en el estilo elegido | **~28** |
+| **P0: Puerta estética** | **Ya** | Ronda A ✅ hecha. **Paquete PC3D (14, ahora)**. Resto de la ronda B (~12) después de la PC3D | **~32** |
 | **P1: Prototipo interno** | Fases 0-2 (3 dimensiones) | 33 criaturas, 3 mundos, cápsula, vestíbulo, base, la UI completa, iconos, mutaciones, tamaños y cinemáticas | **~305** |
 | **P2: Lanzamiento público** | Fases 3-4 (6 dimensiones) | 32 criaturas, 3 mundos, tienda, cosméticos y marketing en inglés | **~285** |
 | **P3: Después del lanzamiento** | Fase 5 | Neon Grid, Toxic Fallout Fields, Glacier Realm, temporadas y eventos | Por lotes |
-| **Total hasta el lanzamiento** | | | **~620** |
+| **Total hasta el lanzamiento** | | | **~620** (sin cambios: Chomplet y la cápsula pasan de P1 a la PC3D) |
 
 Las cifras son aproximadas: si alguna imagen hay que rehacerla, suben.
 
@@ -62,7 +69,8 @@ Las cifras son aproximadas: si alguna imagen hay que rehacerla, suben.
 - [ ] **Silueta** reconocible en negro a 64 px y distinta de las demás criaturas.
 - [ ] Ortográfica real: sin perspectiva, con las vistas alineadas y a la misma escala.
 - [ ] Respeta el número máximo de colores y trae la paleta en HEX.
-- [ ] Las piezas se pueden separar para el rig (Motor6D) y los puntos de unión tienen sentido.
+- [ ] Las piezas y articulaciones encajan en uno de los 5 esqueletos plantilla (huesos, GDD §6.8).
+- [ ] Respeta la regla híbrida: cuerpo de vinilo liso y partes duras facetadas, en la proporción de su rareza (§2.4).
 - [ ] **Sin texto** incrustado (salvo el logo) y sin marcas de agua.
 - [ ] Coherente con la Biblia de estilo y con su dimensión.
 - [ ] **No se parece** a personajes, marcas ni juegos existentes (Pokémon, Jurassic Park, Disney, Minecraft, Throw Food For Animals, Snipe For Animals…).
@@ -84,7 +92,7 @@ Las cifras son aproximadas: si alguna imagen hay que rehacerla, suben.
 | Tipo | Formato 🔶 | Fondo | Luz y estilo | Notas |
 |---|---|---|---|---|
 | Concepto de criatura (A) | 1024×1024 | Gris neutro liso `#808080` | Luz de estudio suave, vista 3/4 y cuerpo entero | Una sola criatura, centrada |
-| Hoja ortográfica (B-orto) | 1536×1536 o la máxima disponible; 2×2 vistas | `#808080` liso | **Luz plana, sin sombras ni perspectiva** | Con el estilo vóxel: **rejilla visible** de 32×32 (criaturas S/M) o 64×64 (L/XL) en cada vista |
+| Hoja ortográfica (B-orto) | 1536×1536 o la máxima disponible; 2×2 vistas | `#808080` liso | **Luz plana, sin sombras ni perspectiva** | Las 4 vistas a la **misma escala**, con los pies sobre la **misma línea** y la criatura centrada; **contorno negro nítido** (lo uso para medir la silueta) |
 | Despiece y paleta (B-piezas) | 1536×1024 | `#808080` | Plana | Piezas separadas con flechas y puntos de unión; paleta de **≤ 12-16 colores** en HEX |
 | Poses (B-poses) y firma (B-firma) | 1536×1024 | `#808080` | Plana | Misma escala en todas las poses |
 | *Key art* de dimensión o del vestíbulo | 1536×1024 (16:9) | Escena | Iluminación final de la dimensión | Sin texto |
@@ -101,12 +109,26 @@ Las cifras son aproximadas: si alguna imagen hay que rehacerla, suben.
 | Plantillas para TikTok | 1024×1536 (9:16) | — | Final | **[FINAL]**: marcos sin texto |
 
 ### 2.3 Tamaño de cada criatura
-- **S (pequeña):** rejilla de 32×32.
-- **M (mediana):** rejilla de 32×32 o 48×48.
-- **L (grande):** rejilla de 64×64.
-- **XL (colosal):** rejilla de 64×64, con más detalle en la cabeza.
-- El tamaño de cada criatura viene en su ficha (§7).
-- **Esto solo aplica si se elige el estilo vóxel.** Con *low-poly* o vinilo se quita la rejilla y se mantiene la vista ortográfica.
+- **S (pequeña)**, **M (mediana)**, **L (grande)** y **XL (colosal)**. El tamaño de cada criatura viene en su ficha (§8).
+- En las hojas ortográficas se indica con su escala respecto a la cápsula: S ≈ media cápsula, M ≈ una cápsula, L ≈ dos, XL ≈ tres o más.
+
+### 2.4 Estilo aprobado: «Faceted Vinyl» (híbrido de *low-poly* y vinilo)
+- **Superficies orgánicas** (cuerpo, cara, barriga, patas): **vinilo liso y brillante**, formas redondeadas tipo juguete coleccionable.
+- **Partes duras** (cuernos, garras, dientes, gemas, armaduras, huesos de las alas, rocas): **facetadas**, con caras planas y aristas limpias.
+- **Proporción por rareza** (vinilo/facetado): Común ~80/20 (mono y sencillo) · Raro y Épico ~50/50 · Legendario y Mítico ~30/70 (imponente y detallado) · Anomalías: rompen la regla a propósito.
+- **Cara siempre de vinilo**; ojos grandes con un brillo pintado (en 3D serán una pieza aparte).
+- **Paleta limitada:** ≤ 12 colores por criatura (≤ 16 en Legendarios y Míticos), sin degradados complejos ni texturas finas. El brillo de materiales lo pongo yo en el motor.
+- **Partes luminosas** (núcleos, runas, magma): color plano saturado; en el juego serán Neon con Bloom.
+- **Entornos:** *low-poly* facetado con profundidad, vegetación e iluminación; **nada de cubos, vóxeles ni terrazas escalonadas.**
+- **Prohibido:** «Minecraft-like», bloques, píxeles, cuadrículas o superficies hechas de cubos.
+
+**Texto de estilo para los prompts** (sustituye a `[STYLE]` en todas las plantillas):
+```
+stylized low-poly vinyl toy style: smooth glossy vinyl body with rounded collectible-toy shapes,
+crisp faceted low-poly hard parts (horns, claws, teeth, gems, armor, rocks), limited flat palette,
+clean readable silhouette. NOT voxel, no cubes, no blocks, no pixel grid, no stepped terraces,
+not Minecraft-like.
+```
 
 ---
 
@@ -116,8 +138,8 @@ Sustituir los campos `[ENTRE CORCHETES]`. Añadir siempre: *«Attached: style bi
 
 **A. Concepto de criatura**
 ```
-Concept art of [NAME], an original creature for a Roblox collecting game, [STYLE: chunky toy-like voxel /
-stylized low-poly / smooth vinyl toy], 3/4 view, full body, centered. [VISUAL BRIEF FROM §7].
+Concept art of [NAME], an original creature for a Roblox collecting game, [STYLE from §2.4],
+[RARITY: cute and simple (Common) / imposing and detailed (Legendary/Mythic)], 3/4 view, full body, centered. [VISUAL BRIEF FROM §7].
 Personality: [PERSONALITY], shown in pose and expression. Palette: [PALETTE HINT]. Readable silhouette,
 kid-friendly, appealing. Plain #808080 background, soft studio light. No text, no watermark,
 not resembling any existing franchise or character.
@@ -127,8 +149,8 @@ not resembling any existing franchise or character.
 ```
 Orthographic model sheet of [NAME] (same design as the attached approved concept), 2x2 layout:
 FRONT, LEFT SIDE, BACK, TOP. Same scale in all views, aligned, no perspective, flat even lighting,
-no shadows, plain #808080 background. [VOXEL ONLY: visible [32x32 / 64x64] pixel grid in each view,
-flat colors, max [12] colors]. No text labels.
+no shadows, plain #808080 background. Feet on the same ground line in every view, crisp dark outline,
+flat colors, max [12] colors. [STYLE from §2.4]. No text labels.
 ```
 
 **B-piezas. Despiece y paleta**
@@ -179,56 +201,84 @@ Indicate camera moves with arrows, clean colored sketches in the approved style,
 
 ---
 
-## 4. PUERTA P0: aprobación de la estética (BLOQUEA EL CÓDIGO)
+## 4. PUERTA P0: aprobación de la estética
 
-### 4.1 Ronda A: exploración de estilos (6 imágenes)
+### 4.1 Ronda A: exploración de estilos ✅ HECHA
+- ChatGPT entregó los 3 estilos (vóxel, *low-poly* y vinilo) con Chomplet, Aurelion, la cápsula y un rincón de Primordial Isle.
+- **Decisión del propietario:** híbrido de los estilos 2 y 3 (§2.4). El vóxel queda descartado.
+- **Correcciones para las próximas imágenes** (de mi análisis, GDD §18.1):
+  - Los entornos aún tienen cubos y terrazas escalonadas: deben ser *low-poly* facetado orgánico.
+  - La cápsula se lee algo como un misil: se pide una variante con morro más redondo y un anillo luminoso (el propietario elige).
+  - Aurelion ya es casi igual en los estilos 2 y 3: sirve de base directa para el híbrido.
 
-Mismos sujetos en los tres estilos para comparar de forma justa: **Chomplet** (Común), **Aurelion** (Mítico), la **cápsula** y un **rincón de Primordial Isle**.
+### 4.2 Paquete PC3D: Prueba de Conversión 3D (14 imágenes) ⬅️ **LO ÚNICO QUE SE PIDE AHORA**
+
+**Para qué sirve:** comprobar que puedo convertir las imágenes de ChatGPT en modelos 3D fieles y ligeros **antes** de pedir cientos de imágenes. Con estas 14 construyo la cápsula, Chomplet (Común) y Aurelion (Mítico, el caso más difícil).
+
+**Reglas para todas las imágenes del paquete:**
+- Adjuntar siempre la imagen de la ronda A elegida y, a partir de la PC3D-01, también esa hoja.
+- Fondo `#808080` liso, luz plana en las hojas técnicas y **sin texto** (salvo los códigos HEX de la paleta).
+- Mismo diseño exacto en todas las vistas: si una vista cambia un detalle, se repite.
+
+| ID | Imagen | Tipo | Qué necesito ver |
+|---|---|---|---|
+| **PC3D-01** | **Hoja de estilo híbrido**: Chomplet, Aurelion y la cápsula juntos, a escala relativa | [REF] | La regla vinilo/facetado aplicada a un Común, a un Mítico y a un objeto |
+| **Cápsula** | | | |
+| PC3D-02 | Concepto en 3/4: **2 variantes** en una imagen (la actual y otra con morro redondeado y anillo luminoso) | [REF] | El propietario elige una |
+| PC3D-03 | **Ortográfica 2×2**: frente, lateral, espalda y arriba | [REF] | Proporciones exactas y simetría |
+| PC3D-04 | **Despiece y materiales**: carcasa, núcleo de cristal, aletas, propulsor y anillo; partes luminosas marcadas; paleta HEX | [REF] | Qué es metal, qué es cristal y qué brilla |
+| PC3D-05 | **Estados y apertura**: cargando, Perfecto y estela; más la apertura en 4 fotogramas | [STORY] | Cómo se abre (bisagras y piezas que se mueven) |
+| **Chomplet (Común)** | | | |
+| PC3D-06 | Concepto final en 3/4 en el estilo híbrido | [REF] | Mono y sencillo (~80 % vinilo) |
+| PC3D-07 | **Ortográfica 2×2** | [REF] | Silueta limpia en las 4 vistas |
+| PC3D-08 | **Despiece, materiales y paleta HEX**: cabeza, mandíbula, cuerpo, patas y cola, con los puntos de giro | [REF] | Articulaciones para ≤ 20 huesos |
+| PC3D-09 | **Poses y expresiones**: reposo, carrera, mordisco y revelación; ojos abiertos/cerrados y boca abierta/cerrada | [REF] | Lo que debo animar |
+| **Aurelion (Mítico)** | | | |
+| PC3D-10 | Concepto final en 3/4 en el estilo híbrido | [REF] | Imponente y detallado (~70 % facetado) |
+| PC3D-11 | **Ortográfica 2×2** con las alas **plegadas** | [REF] | Cuerpo sin que las alas lo tapen |
+| PC3D-12 | **Hoja de alas**: desplegadas (frente y arriba) y plegadas (lateral) | [REF] | La pieza más difícil de reconstruir |
+| PC3D-13 | **Despiece, materiales y paleta HEX**: cabeza, cuernos, cuello, cuerpo, patas, alas, cola, gemas y partes luminosas | [REF] | Articulaciones para ≤ 45 huesos y qué brilla |
+| PC3D-14 | **Poses**: reposo, vuelo, rugido o movimiento firma y pose de revelación | [REF] | Lo que debo animar |
+
+**Prompt para PC3D-01** (ejemplo):
+```
+Style-lock sheet for a Roblox collecting game, three subjects side by side at relative scale on a plain
+#808080 background, flat even lighting: (1) Chomplet, a cute small common creature, (2) Aurelion,
+an imposing majestic mythic dragon, (3) the dimensional capsule. Match the attached approved designs exactly.
+[STYLE from §2.4]. Common creature mostly smooth vinyl with few faceted parts; mythic creature mostly
+faceted armor, horns and gems over a vinyl body. No text.
+```
+
+**Qué pasa después:**
+1. Yo construyo los 3 modelos en Blender y te mando una hoja comparativa (imagen de ChatGPT frente a mi render) con la medida de la silueta.
+2. El propietario los importa en Roblox Studio y los prueba en PC y en su móvil.
+3. **Si se aprueba la PC3D**, se fija el estilo definitivo (D7) y se piden la §4.3 y los lotes de producción.
+4. **Si no**, ajustamos: más vistas, simplificar el estilo o reservar los Míticos para cuando haya presupuesto (GDD §18.7).
+
+### 4.3 Resto de la ronda B (~12 imágenes, después de la PC3D)
+
+Se puede pedir **en paralelo** a la PC3D solo lo que no es un modelo 3D (logotipo, HUD, tienda y rarezas), si ChatGPT tiene cupo.
 
 | ID | Imagen | Tipo | Cantidad |
 |---|---|---|---|
-| P0-A01 | **Estilo 1, «vóxel juguete»** (cubos gruesos, como los vídeos de referencia): Chomplet y Aurelion juntos | [REF] | 1 |
-| P0-A02 | Estilo 1: la cápsula volando por un portal sobre Primordial Isle | [REF] | 1 |
-| P0-A03 | **Estilo 2, «*low-poly* facetado estilizado»**: Chomplet y Aurelion | [REF] | 1 |
-| P0-A04 | Estilo 2: la cápsula, el portal y Primordial Isle | [REF] | 1 |
-| P0-A05 | **Estilo 3, «juguete de vinilo»** (formas suaves y biseladas): Chomplet y Aurelion | [REF] | 1 |
-| P0-A06 | Estilo 3: la cápsula, el portal y Primordial Isle | [REF] | 1 |
-
-**Lo que el propietario debe saber antes de elegir** 🔶:
-
-| Estilo | Ventaja | Coste y riesgo de producción (65 criaturas) |
-|---|---|---|
-| 1. Vóxel juguete | **El más rápido y fiable**: Claude puede convertir automáticamente las vistas ortográficas en modelos 3D. Encaja con lo que ya funciona en el género ✅ | Bajo. La diferenciación tiene que venir de la iluminación, los VFX y el diseño |
-| 2. *Low-poly* | Aspecto más «premium» y propio | Medio: modelado semimanual (Blender o Cube 3D, con limpieza) |
-| 3. Vinilo | El más distintivo y «coleccionable» | **Alto**: modelado manual; es el más difícil de mantener en 65 criaturas con 0 € de presupuesto |
-
-Mi recomendación técnica es el **estilo 1 o un híbrido 1+2** (criaturas en vóxel y escenarios *low-poly*). La decisión es del propietario.
-
-### 4.2 Ronda B: paquete de aprobación en el estilo elegido (~22 imágenes)
-
-| ID | Imagen | Tipo | Cantidad |
-|---|---|---|---|
-| P0-B01 | **Biblia de estilo**: proporciones (cabeza y cuerpo por rareza), contorno, sombreado, materiales, familias de paletas de las 6 dimensiones y ejemplos de qué hacer y qué no | [REF] | 1 |
-| P0-B02 | **Logotipo** «Throw into Dimensions!» (en inglés), con la cápsula atravesando un portal; variante con el subtítulo «RIFT»; fondo transparente | [FINAL] candidato | 3 opciones |
-| P0-B03 | **Cápsula dimensional**, concepto en 3/4 | [REF] | 3 variantes |
-| P0-B04 | *Key art* de **Primordial Isle** | [REF] | 1 |
+| P0-B01 | **Biblia de estilo** definitiva (amplía la PC3D-01): proporciones por rareza, contorno, materiales, familias de paletas de las 6 dimensiones, y qué hacer y qué no | [REF] | 1 |
+| P0-B02 | **Logotipo** «Throw into Dimensions!» (en inglés), con la cápsula atravesando un portal; fondo transparente | [FINAL] candidato | 3 opciones |
+| P0-B04 | *Key art* de **Primordial Isle** corregido (sin cubos ni terrazas) | [REF] | 1 |
 | P0-B05 | *Key art* de **Dragonhold** (prueba el rango del estilo: noche y fuego) | [REF] | 1 |
-| P0-B06 | *Key art* del **vestíbulo**: el Muelle de Lanzamiento central con las Estaciones alrededor | [REF] | 1 |
-| P0-B07 | **Conceptos de criatura (A)** que prueban la escala de rareza: Chomplet (Común), Ptero-Pip (Raro), Volcanorex (Legendario), Aurelion (Mítico) y The Watcher (Anomalía) | [REF] | 5 |
-| P0-B08 | **Prueba de mutaciones**: Volcanorex en Áurea, Eco, Invertida, Prisma y Fractura | [REF] | 1 |
-| P0-B09 | **Fotograma clave de revelación Legendaria** (Volcanorex con rayos dorados), en 16:9 y 9:16 | [STORY] | 2 |
-| P0-B10 | **HUD** en móvil horizontal y en PC (botón LANZAR, barra con la franja dorada, Éter, ancla, suerte) | [REF] | 2 |
-| P0-B11 | **Tienda** (pestaña de cápsulas con vista previa y «What you get») | [REF] | 1 |
-| P0-B12 | **Sistema visual de rarezas**: 7 colores y formas de icono, marcos de tarjeta e insignias | [REF] | 1 |
+| P0-B06 | *Key art* del **vestíbulo** | [REF] | 1 |
+| P0-B08 | **Prueba de mutaciones**: Aurelion en Áurea, Eco, Invertida, Prisma y Fractura | [REF] | 1 |
+| P0-B10 | **HUD** en móvil horizontal y en PC | [REF] | 2 |
+| P0-B11 | **Tienda** | [REF] | 1 |
+| P0-B12 | **Sistema visual de rarezas** | [REF] | 1 |
+
+Los conceptos A de Ptero-Pip, Volcanorex y The Watcher (antes P0-B07) y el fotograma de revelación Legendaria (antes P0-B09) pasan al lote 1 de P1.
 
 **Criterios de aprobación** (los comprueba el propietario, con mi informe técnico):
 1. ¿Se lee bien en un móvil pequeño?
 2. ¿Se distinguen las rarezas sin depender solo del color?
 3. ¿La UI, las criaturas y los mundos parecen del mismo juego?
 4. ¿Es claramente distinto de la competencia?
-5. ¿Es viable producirlo 65 veces?
-
-**Cuando se apruebe P0:** se fija el estilo (D7) y empieza la Fase 0, y con ella la programación.
+5. ¿El modelo 3D en Roblox se parece a la imagen (PC3D aprobada)?
 
 ---
 
@@ -236,17 +286,15 @@ Mi recomendación técnica es el **estilo 1 o un híbrido 1+2** (criaturas en v�
 
 Se entregan **en 3 lotes**, cada uno antes de la fase que lo necesita.
 
-### Lote 1 (para la Fase 0: validar el proceso de arte) (~25)
+### Lote 1 (para la Fase 1: después de aprobar la PC3D) (~25)
+
+La cápsula y Chomplet ya se hacen en la PC3D, así que salen de este lote.
 
 | ID | Imagen | Tipo | Cantidad |
 |---|---|---|---|
-| P1-L1-01 | **Cápsula: hoja ortográfica** (frente, lateral, espalda y arriba) | [REF] | 1 |
-| P1-L1-02 | Cápsula: despiece (carcasa, núcleo, aletas, anillo de luz) y paleta | [REF] | 1 |
-| P1-L1-03 | Cápsula: **secuencia de apertura** en 4 fotogramas | [STORY] | 1 |
-| P1-L1-04 | Cápsula: estados en vuelo (cargando, Perfecto, estela, impacto) | [REF] | 1 |
+| P1-L1-00 | Conceptos A de **Ptero-Pip, Volcanorex y The Watcher**; fotograma de **revelación Legendaria** en 16:9 y 9:16 (vienen de la antigua ronda B) | [REF]/[STORY] | 5 |
 | P1-L1-05 | **Avatar lanzando:** preparación, tensión, suelta y seguimiento (6 fotogramas) | [STORY] | 1 |
 | P1-L1-06 | Avatar: 2 poses de celebración | [REF] | 1 |
-| P1-L1-07 | **Chomplet**: B-orto, B-piezas y B-poses | [REF] | 3 |
 | P1-L1-08 | **Volcanorex**: B-orto, B-piezas, B-poses y B-firma | [REF] | 4 |
 | P1-L1-09 | **Hojas de los 5 arquetipos** (cuadrúpedo, bípedo, volador, serpiente/tentáculo y flotante): reposo, movimiento y ataque o firma, con las articulaciones marcadas | [REF] | 5 |
 | P1-L1-10 | Storyboard: **secuencia de lanzamiento** completa | [STORY] | 1 |
@@ -347,6 +395,8 @@ Se entregan **en 3 lotes**, cada uno antes de la fase que lo necesita.
 ## 8. Fichas de las 65 criaturas (para los prompts)
 
 **Tamaño:** S, M, L o XL (§2.3). **Breve visual** en inglés, para pegarlo directamente en la plantilla A.
+
+**Regla híbrida:** a cada ficha se le aplica la proporción vinilo/facetado de su rareza (§2.4). Los Comunes deben ser monos y sencillos; los Legendarios, Míticos y Anomalías, imponentes y detallados.
 
 ### D1 Primordial Isle (paleta: verde helecho, naranja lava, ámbar)
 
@@ -454,9 +504,10 @@ Se entregan **en 3 lotes**, cada uno antes de la fase que lo necesita.
 
 | Lote | Necesario antes de | Imágenes aprox. | Comentario |
 |---|---|---|---|
-| **P0, ronda A** | Ya | 6 | El propietario elige el estilo |
-| **P0, ronda B** | Aprobación estética | ~22 | **Bloquea el código** |
-| P1, lote 1 | Inicio de la Fase 0 | ~25 | Prueba del proceso de arte |
+| **P0, ronda A** | ✅ Hecha | 6 | Híbrido elegido |
+| **Paquete PC3D** | **Ya (diciembre)** | **14** | Prueba de conversión a 3D |
+| P0, resto de la ronda B | Tras la PC3D (lo que no es modelo, en paralelo) | ~12 | Aprobación estética definitiva |
+| P1, lote 1 | Inicio de la Fase 1 | ~25 | Después de aprobar la PC3D |
 | P1, lote 2 | Inicio de la Fase 1 | ~120 | Los conceptos A primero y la producción B después |
 | P1, lote 3 | Inicio de la Fase 2 | ~160 | Se puede entregar en 2-3 tandas |
 | P2, lote 4 | Inicio de la Fase 3 | ~210 | Las 30 criaturas nuevas |
@@ -464,9 +515,12 @@ Se entregan **en 3 lotes**, cada uno antes de la fase que lo necesita.
 
 **Notas:**
 - No conozco el límite diario de imágenes de la cuenta de ChatGPT del propietario. Si es bajo, la prioridad es siempre **P0 > producción de criaturas > entornos > UI > marketing**.
-- **No hace falta tener todo un lote para empezar su fase:** basta con las imágenes de los primeros elementos. Por ejemplo, para la Fase 1 bastan la cápsula, Chomplet, Volcanorex y el entorno de D1.
+- **No hace falta tener todo un lote para empezar su fase:** basta con las imágenes de los primeros elementos. Por ejemplo, para la Fase 1 bastan la cápsula y Chomplet (de la PC3D), Volcanorex y el entorno de D1.
+- **No pedir cientos de imágenes antes de aprobar la PC3D.**
 
 ## 10. Siguiente acción concreta
-1. Copiar la **§4.1 (Ronda A)** y las plantillas de la **§3** en ChatGPT y generar **P0-A01 a P0-A06**.
-2. El propietario elige un estilo (o un híbrido) y yo le mando mi valoración técnica de las tres opciones.
-3. Ronda B → aprobación de la estética definitiva → **empieza la Fase 0** (y solo entonces, la programación).
+1. Pegar en ChatGPT la **§2.4** (estilo) y la **§4.2** y generar **PC3D-01 a PC3D-14**, adjuntando la imagen de la ronda A.
+   - Orden recomendado: PC3D-01, después la cápsula (02-05), Chomplet (06-09) y Aurelion (10-14).
+2. El propietario elige la variante de la cápsula (PC3D-02) y sube las imágenes al repositorio en `arte/P0/PC3D/`.
+3. Yo construyo y comparo los 3 modelos; el propietario los prueba en Roblox Studio y en el móvil.
+4. Con la PC3D aprobada: estética definitiva, §4.3 y lote 1 de P1.
