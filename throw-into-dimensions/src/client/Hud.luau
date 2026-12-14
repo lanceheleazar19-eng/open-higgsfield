@@ -668,6 +668,11 @@ function Hud.etherTarget(): Vector2
 	return (b.AbsolutePosition + b.AbsoluteSize / 2 - canvas.AbsolutePosition) / math.max(UI.scale, 0.01)
 end
 
+function Hud.strengthTarget(): Vector2
+	local b = refs.strength
+	return (b.AbsolutePosition + b.AbsoluteSize / 2 - canvas.AbsolutePosition) / math.max(UI.scale, 0.01)
+end
+
 function Hud.canvas(): Frame
 	return canvas
 end

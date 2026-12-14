@@ -36,7 +36,8 @@ for p in root.rglob("*.luau"):
     used |= {(k, p) for k in re.findall(r'\bT\(\s*"([A-Za-z0-9_]+)"', s)}
     used |= {(k, p) for k in re.findall(r'\bbind\([^,()]+,\s*"([A-Za-z0-9_]+)"', s)}
     used |= {(k, p) for k in re.findall(r'\bkey\s*=\s*"([A-Za-z0-9_]+)"', s)}
-    used |= {(k, p) for k in re.findall(r'"((?:btn|go|sign|settings|quest|ach|title|trail|color)_[A-Za-z0-9_]+)"', s)}
+    s_nosound = re.sub(r'Audio\.(?:play|loop|cue|music|ambience)\(\s*"[^"]*"', "", s)  # sound names are not keys
+    used |= {(k, p) for k in re.findall(r'"((?:btn|go|sign|settings|quest|ach|title|trail|color)_[A-Za-z0-9_]+)"', s_nosound)}
 seen = set()
 for k, p in sorted(used, key=lambda x: x[0]):
     if k.endswith("_") or k in seen or k[0].isupper():
@@ -46,5 +47,24 @@ for k, p in sorted(used, key=lambda x: x[0]):
         if k not in loc[lang]:
             print(f"{p}: localization key '{k}' missing in {lang}.luau")
             bad += 1
+# sound names used in the code must exist in the generated AudioMap (music/cues/ambience or sfx)
+amap = (root / "shared" / "Generated" / "AudioMap.luau").read_text()
+sounds = set(re.findall(r'\["([A-Za-z0-9_]+)"\]\s*=\s*\{', amap))
+for p in root.rglob("*.luau"):
+    if "Generated" in p.parts:
+        continue
+    s = p.read_text()
+    names = re.findall(r'\bAudio\.(?:play|loop|cue|music|ambience)\(\s*"([A-Za-z0-9_]+)"', s)
+    for n in names:
+        if n.endswith("_"):
+            continue  # a prefix completed at run time (stamp_<rarity>), checked below
+        if n not in sounds:
+            print(f"{p}: sound '{n}' is not in AudioMap.luau")
+            bad += 1
+cfg = (root / "shared" / "Config.luau").read_text()
+for rid in re.findall(r'\{\s*id\s*=\s*"(Common|Uncommon|Rare|Epic|Legendary|Mythic|Anomaly)"', cfg):
+    if "stamp_" + rid not in sounds:
+        print(f"AudioMap.luau: missing sound 'stamp_{rid}'")
+        bad += 1
 print(f"checked {sum(len(v) for v in defs.values())} definitions; " + ("cross-module references ok" if not bad else f"{bad} problems"))
 sys.exit(1 if bad else 0)
