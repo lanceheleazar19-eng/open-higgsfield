@@ -30,3 +30,12 @@ tools/world/preview_world.py OUT lobby_air lobby_spawn lobby_plots launch jungle
 ```
 
 Las **capturas reales de Roblox Studio** las graba el propietario siguiendo la lista de pruebas del `README.md` (§2).
+
+## v0.3: lobby según las referencias de ChatGPT
+
+| Archivo | Qué muestra |
+|---|---|
+| `v03-lobby-aereo.jpg` | Monumento de cristal morado en la plaza, título sobre el portal, puerta roja con mancuerna gigante (Training Zone), tubos de cristal azul y violeta (Capsule Lab), arcos de madera del santuario, clasificaciones con trofeo, cerezos y estandartes. Sin islas flotantes sobre el lobby. |
+| `v03-lobby-portal.jpg` | El portal sobre su escalinata con los pilares del cartel del título (el texto es un SurfaceGui y solo se ve en Roblox). |
+| `v03-lobby-training-zone.jpg` | Identidad roja y naranja: puerta con mancuerna, estandartes y estaciones. |
+| `v03-lobby-capsule-lab.jpg` | Identidad tecnológica azul y violeta: toldo nuevo, tubos con líquido brillante y estandartes. |

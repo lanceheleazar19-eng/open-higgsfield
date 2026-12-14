@@ -360,4 +360,5 @@ return {
 	["dev_quests"] = "Finish quests",
 	["dev_luck"] = "+10 lucky launches",
 	["dev_progress"] = "Progress",
+	["sign_sanctuary"] = "CREATURE SANCTUARY",
 }

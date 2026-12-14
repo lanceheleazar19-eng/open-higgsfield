@@ -893,6 +893,8 @@ def dress_lobby():
 
     overlay_disc(PC[0], PC[1], 50, plaza, Y, G + "/Plaza")
     SC.effect("plaza_glow", PC[0], Y + 1, PC[1])
+    # v0.3: the purple crystal monument at the heart of the plaza (lobby reference)
+    SC.prop("CrystalMonument", PC[0], Y + 0.4, PC[1], yaw=0, group=G + "/Plaza")
     # ---- avenue and side paths
     SC.box(-7, 7, Y, Y + 0.4, 178, 258, "path", G + "/Paths")
     for z in PLOT_Z:
@@ -908,6 +910,12 @@ def dress_lobby():
         SC.box(-14 + s * 2, 14 - s * 2, Y, Y + 1 + s, 54 - s * 2, 58 - s * 2, "dais", D)
     SC.prop("PortalRing", PORTAL[0], Y + 3, PORTAL[1], yaw=0, group=D)
     SC.marker("Portal", PORTAL[0], Y + 3 + 21, PORTAL[1], 0, radius=17)
+    # v0.3: the game title over the portal, held by two tall pillars (lobby reference)
+    SC.prop("TitleFrame", PORTAL[0], Y + 3, PORTAL[1] + 4, yaw=0, group=D)
+    SC.sign("THROW INTO DIMENSIONS!", PORTAL[0], Y + 3 + 53, PORTAL[1] + 3.2, 180, 66, 11, color="#FFC93C", bg="#2A1A4A",
+            key="game_title", group=D, double=True)
+    for side in (-1, 1):
+        SC.prop("BannerPurple", side * 44, Y + 3, PORTAL[1] + 14, yaw=180, group=D)
     for side in (-1, 1):
         SC.prop("Crystals14", side * 30, Y + 3, PORTAL[1] - 2, group=D)
         SC.prop("RuinPillar16", side * 24, Y + 3, PORTAL[1] + 12, yaw=0, group=D)
@@ -967,9 +975,12 @@ def dress_lobby():
         SC.box(tx0, tx1, Y + 0.5, Y + 0.6, z, z + 0.6, "gymline", T, collide=False)
     for x in (tx0, tx1 - 0.6):
         SC.box(x, x + 0.6, Y + 0.5, Y + 0.6, tz0, tz1, "gymline", T, collide=False)
-    SC.sign("TRAINING ZONE", -62, Y + 22, tz0 - 2, 0, 34, 6, color="#FF9F1C", key="sign_training", group=T, double=True)
-    SC.box(-80, -79, Y, Y + 20, tz0 - 2.5, tz0 - 1.5, "woodd", T)
-    SC.box(-45, -44, Y, Y + 20, tz0 - 2.5, tz0 - 1.5, "woodd", T)
+    # v0.3: red and orange gate with a giant dumbbell; the sign hangs between the pillars
+    SC.prop("TrainingGate", -62, Y + 0.5, tz0 - 2, yaw=0, group=T)
+    SC.sign("TRAINING ZONE", -62, Y + 22.5, tz0 - 3.4, 0, 33, 6, color="#FF9F1C", bg="#3A1410", key="sign_training", group=T, double=True)
+    for z in (176, 200, 224):
+        SC.prop("BannerRed", tx0 - 3, Y, z, yaw=90, group=T)
+        SC.prop("BannerRed", tx1 + 3, Y, z, yaw=-90, group=T)
     for k in range(4):
         z = 172 + k * 10
         SC.prop("PullupBar", -74, Y + 0.5, z, yaw=90, group=T)
@@ -988,11 +999,31 @@ def dress_lobby():
     SC.prop("CapsuleLab", 62, Y, 214, yaw=180, group=L)
     SC.marker("LabCounter", 62, Y + 3, 199, 180)
     SC.sign("CAPSULE LAB", 62, Y + 24, 196, 0, 30, 5.5, color="#C77DFF", key="sign_lab", group=L, double=True)
+    # v0.3: blue/violet identity - glowing glass tubes around the building and banners
+    for (x, z, k) in ((39, 206, 1), (85, 206, 2), (39, 222, 2), (85, 222, 1)):
+        SC.prop(f"LabTube{k}", x, Y, z, group=L)
+    for x in (34, 90):
+        SC.prop("BannerBlue", x, Y, 193, yaw=0, group=L)
     for k in range(6):
         x = 38 + k * 9.6
         SC.box(x - 2.5, x + 2.5, Y, Y + 3, 184, 189, "dais", L)
         SC.box(x - 2.6, x + 2.6, Y + 3, Y + 3.3, 183.9, 189.1, "cyan", L, collide=False)
         SC.marker(f"LabDisplay{k + 1}", x, Y + 3.3, 186.5, 0, tier=k + 1)
+    # ---- v0.3: Creature Sanctuary arches on the paths to the plots (green identity)
+    S_ = G + "/Sanctuary"
+    for side in (-1, 1):
+        for z in (122, 174):
+            ax = side * 80
+            SC.prop("SanctuaryArch", ax, Y + 0.4, z, yaw=90 if side > 0 else -90, group=S_)
+            if z == 122:
+                SC.sign("CREATURE SANCTUARY", ax, Y + 26, z, -90 if side > 0 else 90, 26, 4.6, color="#6BFF7A", bg="#12301A",
+                        key="sign_sanctuary", group=S_, double=True)
+            SC.prop("BannerGreen", ax, Y, z - 9, yaw=90 if side > 0 else -90, group=S_)
+            SC.prop("BannerGreen", ax, Y, z + 9, yaw=90 if side > 0 else -90, group=S_)
+    # cherry trees framing the plaza
+    for k, ang in enumerate((205, 245, 295, 335)):  # only on the pads side: the gym and the lab stay visible
+        a = math.radians(ang)
+        SC.prop("Cherry1" if k % 2 else "Cherry2", PC[0] + math.cos(a) * 62, Y, PC[1] + math.sin(a) * 62, group=G + "/Decor")
     # ---- leaderboards (south)
     B = G + "/Leaderboards"
     for k, (name, key) in enumerate((("Strength", "board_strength"), ("Distance", "board_distance"), ("Income", "board_income"))):
@@ -1026,10 +1057,14 @@ def dress_lobby():
             return False
         if math.hypot(x - PC[0], z - PC[1]) < 56 or math.hypot(x - PORTAL[0], z - PORTAL[1]) < 76:
             return False
-        if -90 < x < -34 and 150 < z < 250 or 34 < x < 90 and 176 < z < 236 or abs(x) < 50 and z > 236:
+        if -92 < x < -32 and 148 < z < 252 or 28 < x < 96 and 160 < z < 240 or abs(x) < 50 and z > 236:
             return False
         if abs(x) < 16 and z > 170:
             return False
+        if abs(abs(x) - 80) < 12 and (abs(z - 122) < 14 or abs(z - 174) < 14):
+            return False  # sanctuary arches and banners
+        if abs(abs(math.hypot(x - PC[0], z - PC[1])) - 62) < 7:
+            return False  # ring of cherry trees
         return True
 
     placed = 0
@@ -1040,7 +1075,7 @@ def dress_lobby():
         if not free(x, z):
             continue
         d = lobby_din(x, z)
-        name = rnd.choice(["Palm14", "Palm17", "Palm11"] if d < 24 else ["Broadleaf1", "Broadleaf2", "Broadleaf3", "Bush1", "Bush2", "Bush3", "Hibiscus", "Palm14"])
+        name = rnd.choice(["Palm14", "Palm17", "Palm11"] if d < 24 else ["Broadleaf1", "Cherry1", "Broadleaf3", "Cherry2", "Bush1", "Bush2", "Bush3", "Hibiscus", "Palm14"])
         SC.prop(name, x, Y, z, group=G + "/Decor")
         placed += 1
     # ponds, streams and the two lobby waterfalls into the sea
@@ -1053,9 +1088,7 @@ def dress_lobby():
         SC.water.append([(px + x) / 2, 22, pz, abs(x - px), 2, 6])
         SC.effect("waterfall", x, 22, pz, height=22, width=7, yaw=90 if sx < 0 else -90)
         SC.prop("Reeds1", px + 4, 20, pz + 6, group=G + "/Decor")
-    # floating islands around the lobby (reference: floating islands in the sky)
-    for (x, y, z, r) in ((-150, 92, -40, 6), (160, 110, 40, 5), (-60, 140, 330, 7), (130, 80, 320, 4), (240, 130, 180, 6)):
-        floating_island(x, y, z, r, int(x * 7 + z))
+    # v0.3: no floating islands over the lobby any more - they hid the facilities (ChatGPT review)
     # invisible walls on the island rim so nobody falls into the sea by accident
     for t in range(48):
         a0 = t / 48 * 2 * math.pi

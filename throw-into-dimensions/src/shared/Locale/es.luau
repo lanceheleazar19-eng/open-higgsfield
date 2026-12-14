@@ -360,4 +360,5 @@ return {
 	["dev_quests"] = "Completar misiones",
 	["dev_luck"] = "+10 lanzamientos con suerte",
 	["dev_progress"] = "Progreso",
+	["sign_sanctuary"] = "SANTUARIO DE CRIATURAS",
 }

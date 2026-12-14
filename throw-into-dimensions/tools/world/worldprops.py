@@ -519,8 +519,8 @@ def lab_building() -> Model:
     m.paint("plank", "#A0703F", mat=PLANK)
     m.paint("plank2", "#8A5E35", mat=PLANK)
     m.paint("roof", "#6B4A2B", mat=PLANK)
-    m.paint("red", "#E23B3B", mat="Fabric")
-    m.paint("white", "#F4F1EA", mat="Fabric")
+    m.paint("red", "#3A5BFF", mat="Fabric")  # v0.3 identity: technological blue and violet
+    m.paint("white", "#9B5CFF", mat="Fabric")
     m.paint("orb", "#B04DFF", mat=GLASS, transparency=0.2)
     m.paint("orbcore", "#FF7BF2", mat=NEON)
     m.paint("gold", "#FFC93C", mat=METAL)
@@ -542,7 +542,7 @@ def lab_building() -> Model:
         m.box(-W - 2 + i, W + 2 - i, H + 1 + i, H + 1 + i, -D - 2 + i, D + 1 - i, "roof")
     # striped awning over the front
     for x in range(-W - 1, W + 2):
-        k = "red" if (x // 3) % 2 == 0 else "white"
+        k = "red" if (x // 3) % 2 == 0 else "white"  # v0.3: blue and violet stripes (see paints)
         m.box(x, x, H - 3, H - 3, -D - 5, -D - 1, k)
         m.box(x, x, H - 4, H - 4, -D - 6, -D - 6, k)
     # orb on the roof
@@ -563,7 +563,14 @@ def board_frame() -> Model:
         m.box(side * 11, side * 12, 0, 26, -1, 1, "stone")
         m.box(side * 10, side * 13, 0, 1, -2, 2, "stone")
     m.box(-12, 12, 27, 28, -1, 1, "wood")
-    m.box(-3, 3, 29, 30, -1, 1, "gold")
+    # gold trophy on top (reference: stone leaderboard with a trophy)
+    m.box(-3, 3, 29, 29, -2, 2, "wood")
+    m.box(-1, 1, 30, 31, -1, 1, "gold")
+    m.box(0, 0, 32, 33, 0, 0, "gold")
+    m.box(-3, 3, 34, 38, -2, 2, "gold")
+    m.carve(-2, 2, 36, 38, -1, 1)
+    for side in (-1, 1):
+        m.box(side * 4, side * 5, 35, 37, 0, 0, "gold")
     return m
 
 
@@ -635,6 +642,207 @@ def launch_pad_lite() -> Model:
     m.box(-2, 2, 3, 3, 9, 9, "cyan")
     return m
 
+
+
+# ------------------------------------------------------------------ v0.3 lobby identity (ChatGPT lobby references)
+def _disc_x(m, cx, cy, cz, r, x0, x1, p):
+    """A disc facing the x axis (dumbbell plates)."""
+    for dy in range(-int(r), int(r) + 1):
+        w = int(math.sqrt(max(0.0, r * r - dy * dy)))
+        m.box(x0, x1, cy + dy, cy + dy, cz - w, cz + w, p)
+
+
+def crystal_monument() -> Model:
+    """Plaza centrepiece: stepped stone pedestal, a giant purple crystal with smaller shards and a
+    floating gold ring (lobby reference: purple crystal monument)."""
+    m = Model("CrystalMonument", voxel=1.0, seed=7000)
+    m.paint("stone", "#8E939C", mat="Cobblestone", speckle=0.2)
+    m.paint("stone2", "#6F747D", mat="Slate")
+    m.paint("gold", "#FFC93C", mat=METAL)
+    m.paint("c", "#8F3DF0", mat=GLASS, transparency=0.12)
+    m.paint("c2", "#B26BFF", mat=GLASS, transparency=0.1)
+    m.paint("g", "#F0B8FF", mat=NEON)
+    m.paint("glow", "#C77DFF", mat=NEON)
+    m.cylinder(0, 0, 9.5, 0, 1, "stone2")
+    m.cylinder(0, 0, 7.5, 2, 3, "stone")
+    m.cylinder(0, 0, 5.5, 4, 5, "stone2")
+    m.cylinder(0, 0, 9.6, 1, 1, "gold", hollow_r=8.8)
+    m.cylinder(0, 0, 5.6, 5, 5, "glow", hollow_r=4.8)
+    # the big crystal: a tapering square column, turned 45 degrees by its shape
+    for y in range(6, 27):
+        w = 3 if y < 19 else (2 if y < 23 else (1 if y < 26 else 0))
+        for dx in range(-w, w + 1):
+            dz = w - abs(dx)
+            m.box(dx, dx, y, y, -dz, dz, "c" if (y + dx) % 5 else "c2")
+    m.box(0, 0, 8, 22, 0, 0, "g")
+    # side shards leaning out
+    r = _rng(7)
+    for k in range(6):
+        a = k * math.pi / 3 + 0.3
+        h = r.randint(5, 9)
+        for i in range(h):
+            x = round(math.cos(a) * (3 + i * 0.35))
+            z = round(math.sin(a) * (3 + i * 0.35))
+            m.box(x, x + (1 if i < h - 2 else 0), 6 + i, 6 + i, z, z + (1 if i < h - 2 else 0), "c2")
+        m.box(round(math.cos(a) * (3 + h * 0.35)), round(math.cos(a) * (3 + h * 0.35)), 6 + h, 6 + h,
+              round(math.sin(a) * (3 + h * 0.35)), round(math.sin(a) * (3 + h * 0.35)), "g")
+    # floating ring
+    m.cylinder(0, 0, 7.5, 17, 17, "gold", hollow_r=6.6)
+    return m
+
+
+def training_gate() -> Model:
+    """Training Zone entrance: red pillars with orange bands, a beam, and a giant dumbbell on top
+    (reference: red/orange identity, dumbbell on the roof). 36 studs wide, the sign hangs between."""
+    m = Model("TrainingGate", voxel=1.0, seed=7100)
+    m.paint("red", "#D9342B", mat="Brick")
+    m.paint("orange", "#FF8A1C", mat="SmoothPlastic")
+    m.paint("dark", "#2B2F3A", mat=METAL)
+    m.paint("bar", "#C9CED8", mat=METAL)
+    m.paint("plate", "#E23B3B", mat="SmoothPlastic")
+    m.paint("plate2", "#1E1E26", mat="SmoothPlastic")
+    m.paint("glow", "#FFB02E", mat=NEON)
+    for side in (-1, 1):
+        x0 = side * 18
+        m.box(x0 - 1, x0 + 1, 0, 28, -1, 1, "red")
+        m.box(x0 - 2, x0 + 2, 0, 1, -2, 2, "dark")
+        for y in (8, 16, 24):
+            m.box(x0 - 2, x0 + 2, y, y, -2, 2, "orange")
+        m.box(x0 - 2, x0 + 2, 29, 29, -2, 2, "dark")
+    m.box(-19, 19, 16, 17, -1, 1, "orange")
+    m.box(-17, 17, 15, 15, -1, -1, "glow")
+    # giant dumbbell resting on the pillars' crown beam
+    m.box(-19, 19, 30, 31, -1, 1, "red")
+    m.box(-11, 11, 35, 35, 0, 0, "bar")
+    m.box(-11, 11, 34, 36, -1, 1, "bar")
+    for side in (-1, 1):
+        _disc_x(m, 0, 35, 0, 5.4, side * 12, side * 13, "plate")
+        _disc_x(m, 0, 35, 0, 4.6, side * 14, side * 15, "plate2")
+        _disc_x(m, 0, 35, 0, 1.6, side * 16, side * 16, "bar")
+        m.box(side * 9, side * 9, 32, 34, 0, 0, "dark")
+    return m
+
+
+def lab_tube(liquid="#39E6FF", seed=1) -> Model:
+    """Glass tube with glowing liquid and bubbles (reference: Capsule Lab glass tubes)."""
+    m = Model(f"LabTube{seed}", voxel=0.5, seed=7200 + seed)
+    m.paint("metal", "#3A3F6E", mat=METAL)
+    m.paint("trim", "#B04DFF", mat=NEON)
+    m.paint("glass", "#CFE9FF", mat=GLASS, transparency=0.55)
+    m.paint("liq", liquid, mat=NEON)
+    m.paint("bub", "#FFFFFF", mat=NEON)
+    m.cylinder(0, 0, 4.5, 0, 3, "metal")
+    m.cylinder(0, 0, 4.6, 3, 3, "trim", hollow_r=3.8)
+    m.cylinder(0, 0, 3.6, 4, 26, "glass", hollow_r=2.8)
+    m.cylinder(0, 0, 2.6, 4, 20, "liq")
+    r = _rng(seed)
+    for _ in range(5):
+        m.box(r.randint(-1, 1), r.randint(-1, 1), r.randint(21, 25), r.randint(21, 25), r.randint(-1, 1), r.randint(-1, 1), "bub")
+    m.cylinder(0, 0, 4.5, 27, 29, "metal")
+    m.cylinder(0, 0, 4.6, 28, 28, "trim", hollow_r=3.8)
+    m.box(-1, 1, 30, 33, -1, 1, "metal")
+    return m
+
+
+def sanctuary_arch() -> Model:
+    """Wooden arch with draped leaves and a glowing leaf emblem (reference: Creature Sanctuary)."""
+    m = Model("SanctuaryArch", voxel=1.0, seed=7300)
+    m.paint("log", "#7A5230", mat=WOOD)
+    m.paint("log2", "#5E3B1C", mat=WOOD)
+    m.paint("leaf", "#3FAE3C", mat=LEAF)
+    m.paint("leaf2", "#7BD65A", mat=LEAF)
+    m.paint("emb", "#6BFF7A", mat=NEON)
+    m.paint("emb2", "#2F9A3A", mat="SmoothPlastic")
+    m.paint("stone", "#8E939C", mat="Cobblestone")
+    m.paint("flower", "#FF7BB5")
+    for side in (-1, 1):
+        x0 = side * 9
+        m.box(x0 - 1, x0 + 1, 0, 1, -2, 2, "stone")
+        m.box(x0 - 1, x0, 2, 15, -1, 0, "log")
+        m.box(x0 - 1, x0 - 1, 2, 15, 1, 1, "log2")
+    for x in range(-11, 12):
+        y = 16 + int(2.2 * math.cos(x / 11 * math.pi / 2))
+        m.box(x, x, y, y + 1, -1, 1, "log")
+    r = _rng(3)
+    for x in range(-11, 12):
+        y = 16 + int(2.2 * math.cos(x / 11 * math.pi / 2))
+        if r.random() < 0.7:
+            m.box(x, x, y + 2, y + 2, -2, 2, "leaf" if r.random() < 0.6 else "leaf2")
+        if r.random() < 0.35:
+            h = r.randint(1, 4)
+            m.box(x, x, y - h, y - 1, -2, -2, "leaf")
+            if r.random() < 0.4:
+                m.box(x, x, y - h - 1, y - h - 1, -2, -2, "flower")
+    # leaf emblem in the middle (a diamond leaf with a vein), facing -z
+    for dy in range(-3, 4):
+        w = 3 - abs(dy)
+        m.box(-w, w, 21 + dy, 21 + dy, -2, -2, "emb2")
+    m.box(-2, 2, 21, 21, -3, -3, "emb")
+    m.box(0, 0, 19, 23, -3, -3, "emb")
+    return m
+
+
+def banner(cloth="#E8402A", trim="#FF9F1C", emblem="#FFD24A", name="BannerRed") -> Model:
+    """Pole banner in a facility's colours."""
+    m = Model(name, voxel=0.5, seed=7400 + len(name))
+    m.paint("pole", "#3A3F4E", mat=METAL)
+    m.paint("gold", "#FFC93C", mat=METAL)
+    m.paint("cloth", cloth, mat="Fabric")
+    m.paint("trim", trim, mat="Fabric")
+    m.paint("emb", emblem, mat=NEON)
+    m.paint("base", "#6F747D", mat=ROCK)
+    m.box(-2, 2, 0, 1, -2, 2, "base")
+    m.box(0, 0, 2, 33, 0, 0, "pole")
+    m.box(-5, 5, 31, 31, 0, 0, "pole")
+    m.box(0, 0, 34, 34, 0, 0, "gold")
+    m.box(-4, 4, 12, 30, -1, -1, "cloth")
+    m.box(-4, 4, 12, 13, -1, -1, "trim")
+    m.box(-4, 4, 29, 30, -1, -1, "trim")
+    for x in (-4, -2, 0, 2, 4):
+        m.box(x, x, 11, 11, -1, -1, "trim")
+    m.box(-1, 1, 19, 23, -2, -2, "emb")
+    m.box(-2, 2, 20, 22, -2, -2, "emb")
+    return m
+
+
+def cherry(seed=1, h=8) -> Model:
+    """Cherry blossom tree (lobby reference)."""
+    m = Model(f"Cherry{seed}", voxel=1.0, seed=7500 + seed)
+    r = _rng(seed + 40)
+    m.paint("trunk", "#5A3A2A", mat=WOOD)
+    m.paint("p1", "#FFB7D5", mat=LEAF)
+    m.paint("p2", "#FF8FC0", mat=LEAF)
+    m.paint("p3", "#FFE0EE", mat=LEAF)
+    m.box(0, 1, 0, h, 0, 1, "trunk")
+    m.box(-1, 2, 0, 0, -1, 2, "trunk")
+    m.line([(1, h - 2, 1), (4, h + 1, 2)], "trunk")
+    m.line([(0, h - 1, 0), (-3, h + 1, -2)], "trunk")
+    m.ellipsoid(0.5, h + 2, 0.5, 5, 3.2, 5, "p1")
+    for _ in range(4):
+        m.ellipsoid(r.uniform(-3, 4), h + r.uniform(0, 3), r.uniform(-3, 4), 3, 2.4, 3, "p2" if r.random() < 0.5 else "p1")
+    m.ellipsoid(0.5, h + 4, 0.5, 3, 1.4, 3, "p3")
+    return m
+
+
+def title_frame() -> Model:
+    """Two tall stone pillars and a beam that hold the game title sign over the portal."""
+    m = Model("TitleFrame", voxel=1.0, seed=7600)
+    m.paint("stone", "#8E939C", mat="Cobblestone", speckle=0.2)
+    m.paint("stone2", "#6F747D", mat="Slate")
+    m.paint("gold", "#FFC93C", mat=METAL)
+    m.paint("glow", "#C77DFF", mat=NEON)
+    for side in (-1, 1):
+        x0 = side * 35
+        m.box(x0 - 2, x0 + 2, 0, 2, -2, 2, "stone2")
+        m.box(x0 - 1, x0 + 1, 3, 58, -1, 1, "stone")
+        for y in range(10, 58, 12):
+            m.box(x0 - 2, x0 + 2, y, y, -2, 2, "stone2")
+        m.box(x0, x0, 6, 54, -2, -2, "glow")
+        m.box(x0 - 2, x0 + 2, 59, 60, -2, 2, "gold")
+        m.box(x0 - 1, x0 + 1, 61, 62, -1, 1, "glow")
+    m.box(-34, 34, 46, 47, -1, 1, "stone2")
+    m.box(-34, 34, 45, 45, -1, -1, "gold")
+    return m
 
 PROPS = {
     "LaunchPadLite": launch_pad_lite,
@@ -718,4 +926,17 @@ PROPS = {
     "FlowerBed2": lambda: flower_bed(2),
     "LaunchPad": oldprops.launch_pad,
     "PortalRing": oldprops.portal,
+    # v0.3 lobby identity
+    "CrystalMonument": crystal_monument,
+    "TrainingGate": training_gate,
+    "LabTube1": lambda: lab_tube("#39E6FF", 1),
+    "LabTube2": lambda: lab_tube("#C77DFF", 2),
+    "SanctuaryArch": sanctuary_arch,
+    "BannerRed": lambda: banner("#E8402A", "#FF9F1C", "#FFD24A", "BannerRed"),
+    "BannerBlue": lambda: banner("#3A5BFF", "#9B5CFF", "#39E6FF", "BannerBlue"),
+    "BannerGreen": lambda: banner("#3FAE3C", "#B8F06A", "#6BFF7A", "BannerGreen"),
+    "BannerPurple": lambda: banner("#7A2FE0", "#FFC93C", "#F0B8FF", "BannerPurple"),
+    "Cherry1": lambda: cherry(1, 8),
+    "Cherry2": lambda: cherry(2, 10),
+    "TitleFrame": title_frame,
 }
