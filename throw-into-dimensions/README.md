@@ -103,6 +103,7 @@ src/server/                 DataService (guardado), GameService (lanzamiento aut
 src/client/                 World, Hud, Flight, Reveal, Creatures, Display, Panels, CameraRig, UI, Sfx
 tools/voxel/                fuente de los modelos vóxel en Python + vistas previas en Blender
 tests/                      pruebas con Lune
+previews/                   vistas previas en Blender (NO son capturas de Roblox)
 ```
 
 - **Modelos:** las criaturas, los props y el mapa se definen en `tools/voxel/*.py`. Para regenerarlos: `python3 tools/voxel/build.py`.
