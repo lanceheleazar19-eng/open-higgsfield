@@ -330,4 +330,13 @@ return {
 	["pity_hit"] = "GUARANTEED!",
 	["rarity_Anomaly"] = "Anomaly",
 	["quest_not_done"] = "Not finished yet",
+	["tierw_nice"] = "NICE!",
+	["tierw_lucky"] = "LUCKY!",
+	["tierw_super"] = "SUPER LUCKY!",
+	["tierw_epic"] = "EPIC LUCK!!",
+	["tierw_legendary"] = "LEGENDARY LUCK!!",
+	["tierw_mythic"] = "MYTHICAL!!!",
+	["tierw_impossible"] = "IMPOSSIBLE!!!",
+	["skip"] = "SKIP",
+	["signal_lost"] = "SIGNAL LOST",
 }

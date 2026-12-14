@@ -1,6 +1,13 @@
--- Tiered reveal (GDD 12.3): capsule opens -> rarity cinematic -> size steps -> mutation sweep ->
--- card with glyph-decoded name, "1 in N" counter and NEW badge. Then a beam sends it to your
--- Sanctuary plot (or to storage when every slot holds a stronger creature).
+-- Reveal v3 (v0.3): a full-screen discovery on a private "Reveal Stage" where the creature is the
+-- star. Built from the frame-by-frame study of the reference videos (docs/DISENO-v0.3.md §1-2.3):
+--   1. odds counter "1 in 1 -> 1 in N" grows geometrically with tier words that recolour the stage,
+--      while your capsule shakes harder and the name fills in letter by letter;
+--   2. a rarity-specific moment (Legendary golden rays, Mythic eclipse + lasers + slash wipe,
+--      Anomaly fake error/glitch) with its own music cue while the background music is ducked;
+--   3. the capsule bursts, the creature pops in, rarity stamp;
+--   4. size steps (BIG! HUGE! ...) and the mutation roulette;
+--   5. result: three big lines (mutation, NAME, size/height/income), NEW!, odds; then a beam sends it home.
+-- Tap = faster; SKIP jumps to the result (always for repeats and Common/Uncommon).
 
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
@@ -10,64 +17,114 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Loc = require(Shared.Localization)
 
+local Audio = require(script.Parent.Audio)
 local CameraRig = require(script.Parent.CameraRig)
 local Creatures = require(script.Parent.Creatures)
 local Hud = require(script.Parent.Hud)
-local Sfx = require(script.Parent.Sfx)
 local UI = require(script.Parent.UI)
 local State = require(script.Parent.State)
 
 local T = Loc.T
 local Reveal = {}
 
-local GLYPHS = { "◆", "▲", "●", "■", "▼", "◀", "▶", "★", "✦", "⬟", "◉", "✚" } -- Primordial "footprint" glyphs
-
+local STAGE = Vector3.new(0, 1600, 3200) -- far above and away from the world
 local canvas: Frame
 local speedUp = 1
+local skipping = false
+
+-- tier words of the odds counter (our own words; thresholds are "1 in N")
+local TIERS = {
+	{ at = 1, key = "", color = Color3.new(1, 1, 1) },
+	{ at = 10, key = "tierw_nice", color = Color3.new(1, 1, 1) },
+	{ at = 50, key = "tierw_lucky", color = Color3.fromRGB(110, 255, 120) },
+	{ at = 250, key = "tierw_super", color = Color3.fromRGB(80, 170, 255) },
+	{ at = 1500, key = "tierw_epic", color = Color3.fromRGB(190, 110, 255) },
+	{ at = 10000, key = "tierw_legendary", color = Color3.fromRGB(255, 205, 60) },
+	{ at = 100000, key = "tierw_mythic", color = Color3.fromRGB(255, 80, 160) },
+	{ at = 1000000, key = "tierw_impossible", color = Color3.fromRGB(255, 255, 255) },
+}
+local function tierOf(n: number): number
+	local k = 1
+	for i, t in TIERS do
+		if n >= t.at then
+			k = i
+		end
+	end
+	return k
+end
+
+local SIZE_STEPS = { "Big", "Huge", "Giant", "Colossal", "Titanic" }
+local SIZE_COLORS = {
+	Big = Color3.fromRGB(120, 255, 140),
+	Huge = Color3.fromRGB(80, 200, 255),
+	Giant = Color3.fromRGB(190, 120, 255),
+	Colossal = Color3.fromRGB(255, 190, 50),
+	Titanic = Color3.fromRGB(255, 70, 90),
+}
+local MUT_COLORS = {
+	Aureate = Color3.fromRGB(255, 200, 60),
+	Echo = Color3.fromRGB(150, 220, 255),
+	Inverted = Color3.fromRGB(240, 240, 255),
+	Prism = Color3.fromRGB(255, 120, 220),
+	Rift = Color3.fromRGB(150, 40, 220),
+}
 
 function Reveal.init(parent: Frame)
 	canvas = parent
 end
 
+-- ---------------------------------------------------------------- timing helpers
 local function wait(seconds: number)
 	local t = 0
-	while t < seconds do
+	while t < seconds and not skipping do
 		t += RunService.RenderStepped:Wait() * speedUp
 	end
 end
 
-local function neonPart(size: Vector3, color: Color3, cf: CFrame, shape: Enum.PartType?): Part
+local function lerp(a: number, b: number, u: number): number
+	return a + (b - a) * u
+end
+
+local function easeOutBack(u: number): number
+	return 1 + 2.2 * (u - 1) ^ 3 + 1.2 * (u - 1) ^ 2
+end
+
+-- ---------------------------------------------------------------- 3D helpers
+local stageFolder: Folder?
+
+local function part(size: Vector3, color: Color3, cf: CFrame, material: Enum.Material?, shape: Enum.PartType?): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
 	p.CanCollide = false
 	p.CanQuery = false
+	p.CanTouch = false
 	p.CastShadow = false
-	p.Material = Enum.Material.Neon
+	p.Material = material or Enum.Material.Neon
 	p.Color = color
 	p.Size = size
 	p.CFrame = cf
 	if shape then
 		p.Shape = shape
 	end
-	p.Parent = workspace
+	p.Parent = stageFolder or workspace
 	return p
 end
 
-local function burst(pos: Vector3, color: Color3, count: number, speed: number, size: number?)
-	local p = neonPart(Vector3.new(0.2, 0.2, 0.2), color, CFrame.new(pos))
+local function burst(pos: Vector3, color: Color3, count: number, speed: number, size: number?, gravity: number?)
+	local p = part(Vector3.new(0.2, 0.2, 0.2), color, CFrame.new(pos))
 	p.Transparency = 1
 	local pe = Instance.new("ParticleEmitter")
 	pe.Rate = 0
-	pe.Lifetime = NumberRange.new(0.8, 1.6)
+	pe.Lifetime = NumberRange.new(0.8, 1.8)
 	pe.Speed = NumberRange.new(speed * 0.4, speed)
 	pe.SpreadAngle = Vector2.new(180, 180)
 	pe.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
-	pe.LightEmission = 0.8
-	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size or 0.8), NumberSequenceKeypoint.new(1, 0) })
-	pe.Acceleration = Vector3.new(0, -14, 0)
+	pe.LightEmission = 0.7
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size or 0.6), NumberSequenceKeypoint.new(1, 0) })
+	pe.Acceleration = Vector3.new(0, -(gravity or 12), 0)
 	pe.Rotation = NumberRange.new(0, 360)
-	pe.RotSpeed = NumberRange.new(-200, 200)
-	pe.Shape = Enum.ParticleEmitterShape.Sphere
+	pe.RotSpeed = NumberRange.new(-260, 260)
+	pe.Drag = 1.5
 	pe.Parent = p
 	pe:Emit(count)
 	task.delay(3, function()
@@ -75,388 +132,761 @@ local function burst(pos: Vector3, color: Color3, count: number, speed: number, 
 	end)
 end
 
-local function setDark(amount: number, tint: Color3, seconds: number)
-	local cc = Lighting:FindFirstChild("RevealGrade") :: ColorCorrectionEffect?
-	if not cc then
-		local n = Instance.new("ColorCorrectionEffect")
-		n.Name = "RevealGrade"
-		n.Parent = Lighting
-		cc = n
-	end
-	UI.tween(cc :: ColorCorrectionEffect, seconds, { Brightness = -amount, TintColor = tint, Contrast = amount * 0.6 })
-end
-
-local function clearDark(seconds: number)
-	local cc = Lighting:FindFirstChild("RevealGrade")
-	if cc then
-		UI.tween(cc, seconds, { Brightness = 0, TintColor = Color3.new(1, 1, 1), Contrast = 0 })
-		task.delay(seconds + 0.1, function()
-			cc:Destroy()
-		end)
-	end
-end
-
--- ---------------------------------------------------------------- card UI
-local function buildCard(c, rarityColor: Color3)
-	local card = UI.frame(canvas, {
-		size = UDim2.fromOffset(420, 300),
-		pos = UDim2.new(1, -24, 0.5, 0),
-		anchor = Vector2.new(1, 0.5),
-		color = Color3.fromRGB(30, 26, 52),
-		radius = 26,
-		strokeSize = 5,
-		strokeColor = rarityColor,
-		z = 30,
-		name = "RevealCard",
-	})
-	UI.gradient(card, Color3.fromRGB(60, 50, 100), Color3.fromRGB(24, 20, 44))
-	local rdef = Config.Rarities[Config.RarityIndex[c.rarity]]
-	local badge = UI.frame(card, {
-		size = UDim2.fromOffset(220, 44),
-		pos = UDim2.new(0.5, 0, 0, -22),
-		anchor = Vector2.new(0.5, 0),
-		color = rarityColor,
-		radius = 22,
-		strokeSize = 4,
-		z = 31,
-	})
-	UI.text(badge, {
-		text = rdef.shape .. " " .. string.upper(T("rarity_" .. c.rarity)),
-		font = UI.TITLE,
-		size = UDim2.new(1, -16, 1, -8),
-		pos = UDim2.fromOffset(8, 4),
-		z = 32,
-		max = 30,
-	})
-	local name = UI.text(card, {
-		text = "",
-		font = UI.TITLE,
-		size = UDim2.new(1, -30, 0, 64),
-		pos = UDim2.fromOffset(15, 34),
-		z = 31,
-		max = 56,
-		strokeSize = 4,
-	})
-	local lines = {}
-	for i = 1, 4 do
-		lines[i] = UI.text(card, {
-			text = "",
-			size = UDim2.new(1, -40, 0, 30),
-			pos = UDim2.fromOffset(20, 104 + (i - 1) * 34),
-			alignX = Enum.TextXAlignment.Left,
-			z = 31,
-			max = 28,
-		})
-	end
-	local odds = UI.text(card, {
-		text = "",
-		font = UI.TITLE,
-		size = UDim2.new(1, -30, 0, 44),
-		pos = UDim2.new(0, 15, 1, -54),
-		color = UI.GOLD,
-		z = 31,
-		max = 40,
-	})
-	UI.pop(card, 0.5)
-	return card, name, lines, odds
-end
-
-local function decode(label: TextLabel, final: string, seconds: number)
-	local n = utf8.len(final) or #final
-	local chars = {}
-	for _, cp in utf8.codes(final) do
-		table.insert(chars, utf8.char(cp))
-	end
-	local t = 0
-	while t < seconds do
-		t += RunService.RenderStepped:Wait() * speedUp
-		local revealed = math.floor(n * t / seconds)
-		local s = {}
-		for i = 1, n do
-			if i <= revealed then
-				s[i] = chars[i]
-			elseif chars[i] == " " then
-				s[i] = " "
-			else
-				s[i] = GLYPHS[math.random(1, #GLYPHS)]
-			end
-		end
-		label.Text = table.concat(s)
-		if math.random() < 0.3 then
-			Sfx.play("click", 1.6 + math.random() * 0.4, 0.15)
-		end
-	end
-	label.Text = final
-end
-
-local function countOdds(label: TextLabel, n: number, seconds: number)
-	local t = 0
-	while t < seconds do
-		t += RunService.RenderStepped:Wait() * speedUp
-		local u = math.min(t / seconds, 1)
-		local v = math.floor(n ^ (u ^ 0.6))
-		label.Text = T("one_in", { n = Loc.group(math.max(1, v)) })
-	end
-	label.Text = T("one_in", { n = Loc.group(n) })
-	if n >= 1000000 then
-		task.spawn(function()
-			for _ = 1, 12 do
-				label.Rotation = math.random(-3, 3)
-				task.wait(0.04)
-			end
-			label.Rotation = 0
-		end)
-	end
-end
-
--- spinning light rays around the capsule
-local function addRays(rays: { Part }, center: Vector3, tier: number)
-	local t0 = os.clock()
-	local conn
-	conn = RunService.RenderStepped:Connect(function()
-		local alive = false
-		for i, r in rays do
-			if r.Parent then
-				alive = true
-				local t = os.clock() - t0
-				local a = i / #rays * math.pi * 2 + t * (0.6 + tier * 0.15)
-				r.CFrame = CFrame.new(center) * CFrame.Angles(0, a, math.rad(35 + 10 * math.sin(t * 3 + i))) * CFrame.new(0, r.Size.Y / 2, 0)
-			end
-		end
-		if not alive then
-			conn:Disconnect()
-		end
+local function ring(pos: Vector3, color: Color3, from: number, to: number, seconds: number)
+	-- a flat neon disc lying on the stage floor that expands and fades (a cylinder's axis is X)
+	local r = part(Vector3.new(0.3, from, from), color, CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Neon, Enum.PartType.Cylinder)
+	r.Transparency = 0.15
+	UI.tween(r, seconds, { Size = Vector3.new(0.15, to, to), Transparency = 1 })
+	task.delay(seconds + 0.05, function()
+		r:Destroy()
 	end)
 end
 
--- ---------------------------------------------------------------- the cinematic
-local SIZE_STEPS = { "Big", "Huge", "Giant", "Colossal", "Titanic" }
+-- ---------------------------------------------------------------- the stage
+type Stage = {
+	folder: Folder,
+	back: Part,
+	gui: SurfaceGui,
+	bgGrad: UIGradient,
+	bg: Frame,
+	rays: { Frame },
+	glow: Frame,
+	floor: Part,
+	rim: Part,
+	light: PointLight,
+	conn: RBXScriptConnection?,
+	rayColor: Color3,
+	raySpeed: number,
+}
 
-function Reveal.play(cap: Model, landPos: Vector3, result)
+local function buildStage(): Stage
+	local folder = Instance.new("Folder")
+	folder.Name = "RevealStage"
+	folder.Parent = workspace
+	stageFolder = folder
+	local back = part(Vector3.new(700, 420, 1), Color3.new(0, 0, 0), CFrame.new(STAGE + Vector3.new(0, 40, -80)), Enum.Material.SmoothPlastic)
+	back.Name = "Backdrop"
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back -- faces the camera (+Z)
+	gui.LightInfluence = 0
+	gui.Brightness = 1.4
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize = Vector2.new(1750, 1050)
+	gui.Adornee = back
+	gui.Parent = back
+	local bg = Instance.new("Frame")
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.BorderSizePixel = 0
+	bg.BackgroundColor3 = Color3.new(1, 1, 1)
+	bg.Parent = gui
+	local bgGrad = Instance.new("UIGradient")
+	bgGrad.Rotation = 90
+	bgGrad.Color = ColorSequence.new(Color3.fromRGB(40, 36, 70), Color3.fromRGB(12, 10, 24))
+	bgGrad.Parent = bg
+	-- rotating sun rays (thin long frames that fade towards both ends)
+	local rays = {}
+	for i = 1, 16 do
+		local r = Instance.new("Frame")
+		r.AnchorPoint = Vector2.new(0.5, 0.5)
+		r.Position = UDim2.fromScale(0.5, 0.56)
+		r.Size = UDim2.fromOffset(2600, 120)
+		r.BorderSizePixel = 0
+		r.BackgroundColor3 = Color3.new(1, 1, 1)
+		r.BackgroundTransparency = 0
+		r.Rotation = i * (180 / 16)
+		local g = Instance.new("UIGradient")
+		g.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.42, 0.55),
+			NumberSequenceKeypoint.new(0.5, 0.35),
+			NumberSequenceKeypoint.new(0.58, 0.55),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		g.Parent = r
+		r.Parent = bg
+		table.insert(rays, r)
+	end
+	local glow = Instance.new("Frame")
+	glow.AnchorPoint = Vector2.new(0.5, 0.5)
+	glow.Position = UDim2.fromScale(0.5, 0.56)
+	glow.Size = UDim2.fromOffset(900, 900)
+	glow.BackgroundColor3 = Color3.new(1, 1, 1)
+	glow.BorderSizePixel = 0
+	local gc = Instance.new("UICorner")
+	gc.CornerRadius = UDim.new(0.5, 0)
+	gc.Parent = glow
+	local gg = Instance.new("UIGradient")
+	gg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.25), NumberSequenceKeypoint.new(1, 1) })
+	gg.Parent = glow
+	glow.Parent = bg
+	-- floor disc with a glowing rim
+	local floor = part(Vector3.new(1.2, 44, 44), Color3.fromRGB(30, 26, 50), CFrame.new(STAGE + Vector3.new(0, -0.6, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+	local rim = part(Vector3.new(1, 46, 46), Color3.fromRGB(120, 100, 255), CFrame.new(STAGE + Vector3.new(0, -0.9, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Neon, Enum.PartType.Cylinder)
+	local lp = part(Vector3.new(0.5, 0.5, 0.5), Color3.new(1, 1, 1), CFrame.new(STAGE + Vector3.new(0, 18, 22)))
+	lp.Transparency = 1
+	local light = Instance.new("PointLight")
+	light.Range = 60
+	light.Brightness = 2.5
+	light.Shadows = false
+	light.Parent = lp
+	local st: Stage = {
+		folder = folder,
+		back = back,
+		gui = gui,
+		bgGrad = bgGrad,
+		bg = bg,
+		rays = rays,
+		glow = glow,
+		floor = floor,
+		rim = rim,
+		light = light,
+		conn = nil,
+		rayColor = Color3.new(1, 1, 1),
+		raySpeed = 6,
+	}
+	local angle = 0
+	st.conn = RunService.RenderStepped:Connect(function(dt)
+		angle += dt * st.raySpeed * speedUp
+		for i, r in rays do
+			r.Rotation = angle + i * (180 / 16)
+			r.BackgroundColor3 = st.rayColor
+		end
+	end)
+	return st
+end
+
+local function stageColors(st: Stage, top: Color3, bottom: Color3, rays: Color3, rayAlpha: number, seconds: number?)
+	st.bgGrad.Color = ColorSequence.new(top, bottom)
+	st.rayColor = rays
+	for _, r in st.rays do
+		if seconds and seconds > 0 then
+			UI.tween(r, seconds, { BackgroundTransparency = rayAlpha })
+		else
+			r.BackgroundTransparency = rayAlpha
+		end
+	end
+	st.glow.BackgroundColor3 = rays
+	st.rim.Color = rays
+	st.light.Color = rays:Lerp(Color3.new(1, 1, 1), 0.5)
+end
+
+local function destroyStage(st: Stage)
+	if st.conn then
+		st.conn:Disconnect()
+	end
+	st.folder:Destroy()
+	stageFolder = nil
+end
+
+-- ---------------------------------------------------------------- 2D overlay helpers
+local function overlayFrame(color: Color3, alpha: number, z: number): Frame
+	local f = Instance.new("Frame")
+	f.Size = UDim2.fromScale(1, 1)
+	f.BackgroundColor3 = color
+	f.BackgroundTransparency = alpha
+	f.BorderSizePixel = 0
+	f.ZIndex = z
+	f.Parent = canvas
+	return f
+end
+
+local function flash(color: Color3?, seconds: number?)
+	local f = overlayFrame(color or Color3.new(1, 1, 1), 0, 80)
+	UI.tween(f, seconds or 0.35, { BackgroundTransparency = 1 })
+	task.delay((seconds or 0.35) + 0.05, function()
+		f:Destroy()
+	end)
+end
+
+-- big slam text that flies in from the side
+local function slam(text: string, color: Color3, y: number, size: number, fromLeft: boolean?, hold: number?)
+	local l = UI.text(canvas, {
+		text = text,
+		font = UI.TITLE,
+		size = UDim2.fromOffset(1100, size),
+		pos = UDim2.new(if fromLeft then -0.5 else 1.5, 0, y, 0),
+		anchor = Vector2.new(0.5, 0.5),
+		color = color,
+		max = size,
+		strokeSize = 7,
+		z = 70,
+	})
+	l.Rotation = math.random(-6, 6)
+	UI.tween(l, 0.18, { Position = UDim2.new(0.5, 0, y, 0) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	task.delay((hold or 0.9) / speedUp, function()
+		UI.tween(l, 0.2, { TextTransparency = 1, Position = UDim2.new(0.5, 0, y - 0.06, 0) })
+		task.delay(0.22, function()
+			l:Destroy()
+		end)
+	end)
+	return l
+end
+
+-- ---------------------------------------------------------------- the sequence
+function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	local c = result.creature
 	local tier = Config.RarityIndex[c.rarity]
-	local rarityColor = UI.rgb(Config.Rarities[tier].color)
+	local rdef = Config.Rarities[tier]
+	local rarityColor = UI.rgb(rdef.color)
 	local profile = State.profile
-	local skip = profile and profile.settings and profile.settings.skipRepeats and not c.isNew and tier <= 2 and c.size == "Normal" and c.mutation == "None"
-	speedUp = if skip then 2.5 else 1
+	local seenBefore = not c.isNew
+	local quick = profile and profile.settings and profile.settings.skipRepeats and seenBefore and tier <= 2 and c.size == "Normal" and c.mutation == "None"
+	local canSkip = seenBefore or tier <= 2
+	speedUp = if quick then 3 else 1
+	skipping = false
+	local isAnomaly = c.rarity == "Anomaly"
 
-	local tapConn = UserInputService.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			speedUp = math.max(speedUp, 2)
+	-- ---------- input: tap = faster, SKIP button
+	local skipBtn = UI.button(canvas, {
+		text = T("skip"),
+		icon = "skip",
+		size = UDim2.fromOffset(170, 56),
+		pos = UDim2.new(1, -24, 1, -24),
+		anchor = Vector2.new(1, 1),
+		color = Color3.fromRGB(70, 60, 120),
+		z = 85,
+		onClick = function()
+			skipping = true
+		end,
+	})
+	skipBtn.Visible = false
+	if canSkip then
+		task.delay(0.4, function()
+			if skipBtn.Parent then
+				skipBtn.Visible = true
+				UI.pop(skipBtn, 0.5)
+			end
+		end)
+	end
+	local tapConn = UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch or input.KeyCode == Enum.KeyCode.Space then
+			speedUp = math.max(speedUp, 2.5)
 		end
 	end)
 
-	local ground = landPos
-	local data = require(Shared.Generated.CreatureModels)[c.species]
-	local baseHeight = data.size[2] * data.voxel
-	local finalScale = c.scale
-	local hFinal = baseHeight * finalScale
-
-	-- camera: low shot on the capsule
-	CameraRig.orbit(ground, 16, 5, math.rad(25), if tier >= 5 then 0.5 else 0.25, 3)
+	-- ---------- 0) cut to the stage: white flash + black
 	Hud.setFlightMode(false)
 	Hud.setBarVisible(false)
-	wait(0.35)
+	if cap then
+		cap:Destroy()
+	end
+	local black = overlayFrame(Color3.new(0, 0, 0), 1, 79)
+	flash(Color3.new(1, 1, 1), 0.15)
+	UI.tween(black, 0.18, { BackgroundTransparency = 0 })
+	wait(0.2)
+	local st = buildStage()
+	stageColors(st, Color3.fromRGB(40, 36, 70), Color3.fromRGB(10, 8, 22), Color3.fromRGB(120, 110, 170), 0.85)
+	local data = require(Shared.Generated.CreatureModels)[c.species]
+	local baseH = data.size[2] * data.voxel
+	local presentH = if tier >= 5 then 6.2 else 5.2
+	local s0 = presentH / baseH
+	local camDist = presentH * 2.1 + 5
+	local camBase = CFrame.lookAt(STAGE + Vector3.new(0, presentH * 0.55, camDist), STAGE + Vector3.new(0, presentH * 0.48, 0))
+	CameraRig.raw(camBase)
+	CameraRig.setFov(55)
+	workspace.CurrentCamera.FieldOfView = 55
+	-- the capsule on the stage
+	local capId = (profile and profile.capsule) or "AmberPod"
+	local stageCap = Creatures.build("Capsule" .. capId, 1.6)
+	stageCap.Parent = stageFolder
+	local capCF = CFrame.new(STAGE + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, math.rad(200), 0)
+	stageCap:PivotTo(capCF)
+	UI.tween(black, 0.25, { BackgroundTransparency = 1 })
+	task.delay(0.3, function()
+		black:Destroy()
+	end)
 
-	local rays: { Part } = {}
-	if tier >= 3 then
-		-- Rare+: light cracks out of the capsule
-		local n = if tier >= 5 then 10 else 6
-		for _ = 1, n do
-			local r = neonPart(Vector3.new(0.4, 30 + tier * 6, 0.4), if tier >= 5 then UI.GOLD else rarityColor, CFrame.new(ground))
-			r.Transparency = 0.3
-			table.insert(rays, r)
+	-- ---------- 1) the odds counter climb
+	local top = Instance.new("Frame")
+	top.BackgroundTransparency = 1
+	top.Size = UDim2.fromScale(1, 1)
+	top.ZIndex = 60
+	top.Parent = canvas
+	local word = UI.text(top, { text = "", font = UI.TITLE, size = UDim2.fromOffset(900, 54), pos = UDim2.new(0.5, 0, 0, 40), anchor = Vector2.new(0.5, 0), max = 54, strokeSize = 6, z = 61 })
+	local odds = UI.text(top, { text = T("one_in", { n = "1" }), font = UI.TITLE, size = UDim2.fromOffset(1000, 92), pos = UDim2.new(0.5, 0, 0, 92), anchor = Vector2.new(0.5, 0), max = 92, strokeSize = 7, z = 61 })
+	local nameL = UI.text(top, { text = "", font = UI.TITLE, size = UDim2.fromOffset(1100, 72), pos = UDim2.new(0.5, 0, 1, -150), anchor = Vector2.new(0.5, 1), max = 72, strokeSize = 6, z = 61 })
+	-- letters of the name revealed in a shuffled order (hangman)
+	local chars = {}
+	for _, cp in utf8.codes(c.species) do
+		table.insert(chars, utf8.char(cp))
+	end
+	local order = {}
+	for i, ch in chars do
+		if ch ~= " " and ch ~= "-" then
+			table.insert(order, i)
 		end
-		addRays(rays, ground, tier)
-		Sfx.play("ping", 0.6 + tier * 0.1, 0.7)
 	end
-	if tier >= 4 then
-		setDark(if tier >= 6 then 0.6 else 0.3, if tier >= 5 then Color3.fromRGB(255, 230, 190) else Color3.fromRGB(210, 180, 255), 0.6)
-		-- expanding ring
-		local ring = neonPart(Vector3.new(0.3, 4, 4), rarityColor, CFrame.new(ground + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
-		ring.Transparency = 0.2
-		UI.tween(ring, 1.2, { Size = Vector3.new(0.3, 60, 60), Transparency = 1 })
-		task.delay(1.3, function()
-			ring:Destroy()
-		end)
+	for i = #order, 2, -1 do
+		local j = math.random(1, i)
+		order[i], order[j] = order[j], order[i]
 	end
-	if tier >= 5 then
-		CameraRig.setOrbit(22, 8, 1.4, 5) -- 180° orbit while the music "drops"
-		wait(1.2)
+	local shown: { [number]: boolean } = {}
+	local function renderName(frac: number)
+		local n = math.floor(#order * frac)
+		for k = 1, n do
+			shown[order[k]] = true
+		end
+		local out = {}
+		for i, ch in chars do
+			out[i] = if ch == " " or ch == "-" or shown[i] then ch else "_"
+		end
+		nameL.Text = table.concat(out, " ")
 	end
-	if tier >= 6 then
-		-- Mythic eclipse: heartbeat x3, the capsule floats and breaks apart
-		for _ = 1, 3 do
-			CameraRig.kick(62)
-			CameraRig.shake(0.4, 0.15)
-			Sfx.play("boom", 0.5, 0.8)
-			cap:PivotTo(cap:GetPivot() + Vector3.new(0, 1.2, 0))
-			wait(0.55)
+	renderName(0)
+
+	local climb = ({ 0.9, 1.1, 1.8, 2.4, 3.0, 3.6, 2.2 })[tier] or 1.5
+	if quick then
+		climb = 0.5
+	end
+	local target = c.oneIn
+	if tier <= 2 and not quick then
+		Audio.duck(0.6, 0.3)
+	elseif tier > 2 then
+		Audio.music("reveal_build", 0.4, true)
+	end
+	local lastShown, lastTier, steps = 1, 1, 0
+	local t = 0
+	local nextTick = 0
+	while t < climb and not skipping do
+		local dt = RunService.RenderStepped:Wait() * speedUp
+		t += dt
+		local u = math.min(t / climb, 1)
+		local v = math.max(1, math.floor(target ^ (u ^ 1.25) + 0.5))
+		if v ~= lastShown and t >= nextTick then
+			lastShown = v
+			nextTick = t + 0.075
+			steps += 1
+			odds.Text = T("one_in", { n = Loc.group(v) })
+			Audio.play("count_tick", { pitch = 0.9 + math.min(steps, 40) * 0.03, volume = 0.5 })
+			UI.punch(odds, 0.06)
+			local ti = tierOf(v)
+			if ti > lastTier then
+				lastTier = ti
+				local tc = TIERS[ti]
+				word.Text = T(tc.key)
+				word.TextColor3 = tc.color
+				odds.TextColor3 = tc.color
+				UI.punch(word, 0.4)
+				Audio.play("tier_up", { pitch = 0.9 + ti * 0.06 })
+				stageColors(st, tc.color:Lerp(Color3.new(0, 0, 0), 0.45), Color3.fromRGB(8, 6, 18), tc.color, 0.55)
+				ring(STAGE + Vector3.new(0, 2, 0), tc.color, 4, 40, 0.6)
+				burst(STAGE + Vector3.new(0, 3, 0), tc.color, 12 + ti * 4, 16)
+				CameraRig.shake(0.2 + ti * 0.05, 0.25)
+				local tint = overlayFrame(tc.color, 0.55, 78)
+				UI.tween(tint, 0.25, { BackgroundTransparency = 1 })
+				task.delay(0.3, function()
+					tint:Destroy()
+				end)
+			end
+			Audio.musicPitch(1 + u * 0.18)
+		end
+		-- the capsule shakes harder as the odds climb, cracks of light leak out
+		local shakeA = 2 + u * 14
+		stageCap:PivotTo(capCF * CFrame.new(0, math.abs(math.sin(t * 30)) * u * 0.4, 0) * CFrame.Angles(math.rad(math.noise(t * 9, 1) * shakeA), math.rad(math.noise(t * 9, 2) * shakeA * 2), math.rad(math.noise(t * 9, 3) * shakeA)))
+		renderName(math.min(u * 0.85, 0.85))
+		local camK = 1 - u * 0.12
+		CameraRig.raw(CFrame.lookAt(STAGE + Vector3.new(0, presentH * 0.55, camDist * camK), STAGE + Vector3.new(0, presentH * 0.4, 0)))
+	end
+	odds.Text = T("one_in", { n = Loc.group(target) })
+	Audio.musicPitch(1)
+
+	-- ---------- 2) the rarity moment
+	local cueLen = 0
+	if not skipping and not quick then
+		if c.rarity == "Legendary" then
+			Audio.duck(0, 0.2)
+			Audio.music(nil, 0.3)
+			wait(0.35)
+			cueLen = Audio.cue("cue_legendary")
+			stageColors(st, Color3.fromRGB(120, 80, 10), Color3.fromRGB(30, 18, 4), Color3.fromRGB(255, 210, 80), 0.25, 0.4)
+			st.raySpeed = 18
+			for i = 1, 7 do
+				local x = (i - 4) * 4
+				local beam = part(Vector3.new(1.2, 120, 1.2), Color3.fromRGB(255, 220, 120), CFrame.new(STAGE + Vector3.new(x, 60, -4 - math.abs(x) * 0.3)))
+				beam.Transparency = 0.2
+				UI.tween(beam, 1.6, { Transparency = 1, Size = Vector3.new(0.2, 120, 0.2) })
+				task.delay(1.7, function()
+					beam:Destroy()
+				end)
+				Audio.play("zone_cross", { pitch = 0.8 + i * 0.05, volume = 0.4 })
+				wait(0.14)
+			end
+			wait(0.6)
+		elseif c.rarity == "Mythic" then
+			Audio.duck(0, 0.2)
+			Audio.music(nil, 0.3)
+			cueLen = Audio.cue("cue_mythic")
+			-- the stage transforms: eclipse, black and pink, lasers and shards
+			stageColors(st, Color3.fromRGB(30, 0, 20), Color3.fromRGB(0, 0, 0), Color3.fromRGB(255, 40, 140), 0.6, 0.3)
+			st.raySpeed = -10
+			local lasers = {}
+			for i = 1, 8 do
+				local lz = part(Vector3.new(160, 0.35, 0.35), Color3.fromRGB(255, 40, 120), CFrame.new(STAGE + Vector3.new(0, 4 + i * 1.6, -10 - i)) * CFrame.Angles(0, 0, math.rad(-40 + i * 11)))
+				lz.Transparency = 0.1
+				table.insert(lasers, lz)
+			end
+			local lasersOn = true
+			task.spawn(function()
+				local t0 = os.clock()
+				while lasersOn do
+					local tt = os.clock() - t0
+					for i, lz in lasers do
+						lz.CFrame = CFrame.new(STAGE + Vector3.new(0, 4 + i * 1.6, -10 - i)) * CFrame.Angles(0, 0, math.rad(-40 + i * 11 + math.sin(tt * 2 + i) * 25))
+					end
+					RunService.RenderStepped:Wait()
+				end
+			end)
+			-- heartbeats
+			for k = 1, 4 do
+				CameraRig.kick(48)
+				CameraRig.shake(0.5, 0.2)
+				local h = overlayFrame(Color3.fromRGB(255, 0, 80), 0.75, 78)
+				UI.tween(h, 0.3, { BackgroundTransparency = 1 })
+				task.delay(0.32, function()
+					h:Destroy()
+				end)
+				stageCap:PivotTo(capCF + Vector3.new(0, k * 0.8, 0))
+				wait(({ 0.95, 0.7, 0.55, 0.45 })[k])
+			end
+			CameraRig.setFov(55)
+			-- crystal shards fly past the camera
+			for i = 1, 10 do
+				local sh = part(Vector3.new(0.6, 2.6, 0.6), Color3.fromRGB(255, 120, 200), CFrame.new(STAGE + Vector3.new(-30, 2 + i, 6 - i)) * CFrame.Angles(0, 0, math.rad(60)), Enum.Material.Glass)
+				UI.tween(sh, 0.5, { CFrame = CFrame.new(STAGE + Vector3.new(30, 6 + i * 0.5, 4 - i)) * CFrame.Angles(math.rad(200), 0, math.rad(120)) })
+				task.delay(0.55, function()
+					sh:Destroy()
+				end)
+				wait(0.06)
+			end
+			wait(0.5)
+			lasersOn = false
+			for _, lz in lasers do
+				lz:Destroy()
+			end
+			-- the slash wipe
+			local slashA = overlayFrame(Color3.new(0, 0, 0), 0, 77)
+			local slashB = overlayFrame(Color3.new(0, 0, 0), 0, 77)
+			slashA.Size = UDim2.fromScale(2, 1)
+			slashB.Size = UDim2.fromScale(2, 1)
+			slashA.AnchorPoint = Vector2.new(0.5, 1)
+			slashB.AnchorPoint = Vector2.new(0.5, 0)
+			slashA.Position = UDim2.fromScale(0.5, 0.5)
+			slashB.Position = UDim2.fromScale(0.5, 0.5)
+			slashA.Rotation = -14
+			slashB.Rotation = -14
+			wait(0.25)
+			flash(Color3.new(1, 1, 1), 0.5)
+			UI.tween(slashA, 0.45, { Position = UDim2.fromScale(0.5, -0.2) }, Enum.EasingStyle.Quint)
+			UI.tween(slashB, 0.45, { Position = UDim2.fromScale(0.5, 1.2) }, Enum.EasingStyle.Quint)
+			task.delay(0.5, function()
+				slashA:Destroy()
+				slashB:Destroy()
+			end)
+			stageColors(st, Color3.fromRGB(255, 120, 180), Color3.fromRGB(80, 10, 50), Color3.fromRGB(255, 220, 240), 0.2)
+			st.raySpeed = 14
+		elseif isAnomaly then
+			-- false error: the sound cuts, the UI breaks, SIGNAL LOST, static
+			Audio.duck(0, 0.05)
+			Audio.music(nil, 0.1)
+			Audio.play("signal_lost")
+			cueLen = Audio.cue("cue_anomaly")
+			local glitchOn = true
+			local bars = {}
+			for i = 1, 7 do
+				local b = overlayFrame(if i % 2 == 0 then Color3.fromRGB(255, 40, 200) else Color3.fromRGB(60, 255, 220), 0.3, 82)
+				b.Size = UDim2.new(1, 0, 0, math.random(6, 40))
+				table.insert(bars, b)
+			end
+			local lost = UI.text(canvas, { text = T("signal_lost"), font = UI.TITLE, size = UDim2.fromOffset(900, 90), pos = UDim2.fromScale(0.5, 0.45), anchor = Vector2.new(0.5, 0.5), max = 90, strokeSize = 6, z = 83 })
+			task.spawn(function()
+				while glitchOn do
+					for _, b in bars do
+						b.Position = UDim2.new(math.random() * 0.2 - 0.1, 0, math.random(), 0)
+						b.Visible = math.random() < 0.7
+					end
+					word.Position = UDim2.new(0.5, math.random(-30, 30), 0, 40 + math.random(-10, 10))
+					odds.Position = UDim2.new(0.5, math.random(-40, 40), 0, 92 + math.random(-12, 12))
+					odds.TextColor3 = if math.random() < 0.5 then Color3.fromRGB(60, 255, 220) else Color3.fromRGB(255, 40, 200)
+					lost.Visible = math.random() < 0.8
+					lost.Position = UDim2.new(0.5, math.random(-12, 12), 0.45, math.random(-6, 6))
+					stageColors(st, Color3.fromHSV(math.random(), 0.6, math.random() * 0.4), Color3.new(0, 0, 0), Color3.fromHSV(math.random(), 0.8, 1), 0.4 + math.random() * 0.5)
+					task.wait(0.05 + math.random() * 0.07)
+				end
+			end)
+			for _ = 1, 6 do
+				CameraRig.raw(camBase * CFrame.Angles(0, 0, math.rad(math.random(-14, 14))) * CFrame.new(math.random(-2, 2), math.random(-1, 1), 0))
+				Audio.play("glitch", { pitch = 0.7 + math.random() * 0.6, volume = 0.5 })
+				wait(0.3)
+			end
+			glitchOn = false
+			for _, b in bars do
+				b:Destroy()
+			end
+			lost:Destroy()
+			word.Position = UDim2.new(0.5, 0, 0, 40)
+			odds.Position = UDim2.new(0.5, 0, 0, 92)
+			stageColors(st, Color3.fromRGB(10, 40, 40), Color3.fromRGB(0, 0, 0), Color3.fromRGB(60, 255, 220), 0.5)
+			st.raySpeed = -30
 		end
 	end
 
-	-- capsule opens: shake then the top pops
-	for _ = 1, 6 do
-		cap:PivotTo(CFrame.new(ground + Vector3.new(0, if tier >= 6 then 3.6 else 0, 0)) * CFrame.Angles(math.rad(math.random(-8, 8)), math.rad(math.random(-30, 30)), math.rad(math.random(-8, 8))))
-		wait(0.05)
+	-- ---------- 3) burst: the creature appears
+	local model = Creatures.build(c.species, s0)
+	local appearAt = STAGE
+	if isAnomaly and not skipping and not quick then
+		appearAt = STAGE + Vector3.new(-presentH * 2.2, 0, 2) -- where the camera is not looking
 	end
-	Sfx.play("boom", 1.4, 0.6)
-	burst(ground + Vector3.new(0, 2, 0), rarityColor, 30 + tier * 15, 18 + tier * 4)
-	CameraRig.shake(0.8 + tier * 0.2, 0.3)
-	cap:Destroy()
-	for _, r in rays do
-		UI.tween(r, 0.5, { Transparency = 1 })
-		task.delay(0.6, function()
-			r:Destroy()
-		end)
-	end
-
-	-- the creature: starts tiny, pops to scale 1 (or appears as a silhouette for Rare+)
-	local model = Creatures.build(c.species, 1)
-	model:PivotTo(CFrame.new(ground) * CFrame.Angles(0, math.rad(200), 0))
-	model.Parent = workspace
+	model:PivotTo(CFrame.new(appearAt) * CFrame.Angles(0, math.rad(180), 0))
+	model.Parent = stageFolder
 	Creatures.register(model, "idle")
 	Creatures.aura(model, c.rarity)
-	model:ScaleTo(0.05)
-	local silhouette = tier >= 3
-	if silhouette then
-		Creatures.silhouette(model, true)
-	end
-	local t = 0
-	while t < 0.4 do
-		t += RunService.RenderStepped:Wait() * speedUp
-		local u = math.min(t / 0.4, 1)
-		local back = 1 + 2.2 * (u - 1) ^ 3 + 1.2 * (u - 1) ^ 2 -- easeOutBack
-		model:ScaleTo(math.max(0.05, back))
-	end
-	model:ScaleTo(1)
-	local h1 = baseHeight
-	CameraRig.orbit(ground, 8 + h1 * 2.2, h1 * 0.7, math.rad(20), if tier >= 5 then 0.35 else 0.15, h1 * 0.5)
-
-	-- card + glyph decoding
-	local card, nameLabel, lines, oddsLabel = buildCard(c, rarityColor)
-	local decodeTime = if tier >= 3 then 0.8 + tier * 0.1 else 0.35
-	if silhouette then
-		Creatures.setMode(model, "idle")
-	end
-	decode(nameLabel, c.species, decodeTime)
-	if silhouette then
-		Creatures.silhouette(model, false)
-		burst(ground + Vector3.new(0, h1 * 0.6, 0), rarityColor, 40, 14)
-		Sfx.play("ping", 1, 0.8)
-	end
-	if tier >= 5 then
-		Creatures.setMode(model, "roar")
-		CameraRig.shake(1.2, 0.8)
-		Sfx.play("boom", 0.4, 1)
-		local beam = neonPart(Vector3.new(400, 4, 4), rarityColor, CFrame.new(ground + Vector3.new(0, 200, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
-		beam.Transparency = 0.3
-		UI.tween(beam, 2.5, { Transparency = 1, Size = Vector3.new(400, 0.5, 0.5) })
-		task.delay(2.6, function()
-			beam:Destroy()
-		end)
-		for _ = 1, 3 do
-			burst(ground + Vector3.new(math.random(-6, 6), h1 + 4, math.random(-6, 6)), UI.GOLD, 40, 25, 1.2)
-			wait(0.25)
+	model:ScaleTo(s0 * 0.05)
+	stageCap:Destroy()
+	Audio.play("reveal_hit")
+	Audio.play("stamp_" .. c.rarity)
+	flash(rarityColor:Lerp(Color3.new(1, 1, 1), 0.6), 0.35)
+	burst(STAGE + Vector3.new(0, presentH * 0.4, 0), rarityColor, 40 + tier * 15, 20 + tier * 3, 0.8)
+	ring(STAGE + Vector3.new(0, 0.5, 0), rarityColor, 4, 60, 0.7)
+	CameraRig.shake(0.6 + tier * 0.15, 0.35)
+	if tier == 2 then -- Uncommon: green swirl
+		for k = 1, 3 do
+			burst(STAGE + Vector3.new(math.cos(k * 2.1) * 3, 1 + k, math.sin(k * 2.1) * 3), Color3.fromRGB(110, 255, 120), 14, 6, 0.5, -2)
 		end
-		wait(0.8)
-		Creatures.setMode(model, "idle")
-	elseif tier >= 3 then
-		Creatures.setMode(model, "roar")
-		wait(0.6)
-		Creatures.setMode(model, "idle")
+	elseif tier == 3 then -- Rare: blue flash and crystals
+		flash(Color3.fromRGB(80, 170, 255), 0.4)
+		burst(STAGE + Vector3.new(0, presentH * 0.5, 0), Color3.fromRGB(160, 220, 255), 30, 26, 0.9, 20)
 	end
-
-	lines[1].Text = T("rarity_" .. c.rarity) .. " · " .. T("size_Normal")
-	lines[2].Text = T("height", { v = Loc.decimal(c.metres / c.scale, 1) })
-
-	-- size steps: grow tier by tier with a holographic-ruler feel (GDD 12.3)
-	if c.size ~= "Normal" then
-		local sizes = {}
-		for _, s in Config.Sizes do
-			sizes[s.id] = s
+	if tier <= 2 then
+		stageColors(st, rarityColor:Lerp(Color3.new(0, 0, 0), 0.35), Color3.fromRGB(14, 12, 26), rarityColor, 0.6, 0.2)
+	elseif tier <= 4 then
+		stageColors(st, rarityColor:Lerp(Color3.new(0, 0, 0), 0.3), Color3.fromRGB(10, 8, 24), rarityColor, 0.4, 0.2)
+	end
+	local t1 = 0
+	while t1 < 0.42 do
+		t1 += RunService.RenderStepped:Wait() * speedUp
+		local u = math.min(t1 / 0.42, 1)
+		model:ScaleTo(math.max(s0 * 0.05, s0 * easeOutBack(u)))
+	end
+	model:ScaleTo(s0)
+	renderName(1)
+	nameL.TextColor3 = rarityColor:Lerp(Color3.new(1, 1, 1), 0.25)
+	UI.punch(nameL, 0.35)
+	-- rarity stamp
+	local stamp = slam(rdef.shape .. " " .. string.upper(T("rarity_" .. c.rarity)) .. "!", rarityColor, 0.3, if tier >= 5 then 110 else 84, true, 1.2)
+	stamp.ZIndex = 72
+	if result.creature.pity then
+		slam(T("pity_hit"), UI.GOLD, 0.42, 48, false, 1.2)
+	end
+	if isAnomaly and not skipping and not quick then
+		-- the camera turns to find it
+		local t2 = 0
+		local from = camBase
+		local to = CFrame.lookAt(STAGE + Vector3.new(-presentH * 1.2, presentH * 0.55, camDist * 0.9), appearAt + Vector3.new(0, presentH * 0.45, 0))
+		while t2 < 0.9 do
+			t2 += RunService.RenderStepped:Wait() * speedUp
+			local u = math.min(t2 / 0.9, 1)
+			CameraRig.raw(from:Lerp(to, 1 - (1 - u) ^ 3))
 		end
-		for _, sid in SIZE_STEPS do
-			local s = sizes[sid]
-			local target = if sid == c.size then finalScale else (s.scale[1] + s.scale[2]) / 2
-			local from = model:GetScale()
-			local tt = 0
-			Sfx.play("boom", 1.2 - (s.mult / 50), 0.8)
-			CameraRig.shake(0.3 + math.log(s.mult + 1) * 0.3, 0.25)
-			while tt < 0.45 do
-				tt += RunService.RenderStepped:Wait() * speedUp
-				local u = math.min(tt / 0.45, 1)
-				model:ScaleTo(from + (target - from) * (1 - (1 - u) ^ 3))
+		camBase = to
+	elseif tier == 4 and not skipping and not quick then
+		-- Epic: violet lightning and a 90° orbit with a zoom
+		stageColors(st, Color3.fromRGB(90, 30, 150), Color3.fromRGB(14, 6, 30), Color3.fromRGB(200, 120, 255), 0.35)
+		local t2 = 0
+		while t2 < 1.2 and not skipping do
+			t2 += RunService.RenderStepped:Wait() * speedUp
+			local u = math.min(t2 / 1.2, 1)
+			local a = math.rad(lerp(-60, 0, 1 - (1 - u) ^ 3))
+			local d = camDist * lerp(0.75, 1, u)
+			CameraRig.raw(CFrame.lookAt(STAGE + Vector3.new(math.sin(a) * d, presentH * 0.55, math.cos(a) * d), STAGE + Vector3.new(0, presentH * 0.48, 0)))
+			if math.random() < 0.08 then
+				local bolt = part(Vector3.new(0.3, 30, 0.3), Color3.fromRGB(220, 160, 255), CFrame.new(STAGE + Vector3.new(math.random(-12, 12), 15, -8)) * CFrame.Angles(0, 0, math.rad(math.random(-20, 20))))
+				task.delay(0.08, function()
+					bolt:Destroy()
+				end)
 			end
-			local hh = baseHeight * target
-			CameraRig.orbit(ground, 8 + hh * 2.1, hh * 0.75, math.rad(20 + 10 * target), 0.15, hh * 0.5)
-			Hud.banner(string.upper(T("size_" .. sid)) .. "!", Color3.fromRGB(120, 255, 200), 0.8)
-			lines[1].Text = T("rarity_" .. c.rarity) .. " · " .. T("size_" .. sid)
-			lines[2].Text = T("height", { v = Loc.decimal(c.metres * target / finalScale, 1) })
-			wait(0.55)
+		end
+		CameraRig.raw(camBase)
+	else
+		CameraRig.raw(camBase)
+	end
+	if tier >= 3 then
+		Creatures.setMode(model, "roar")
+		Audio.play("creature_roar", { pitch = math.clamp(1.6 - baseH * 0.08, 0.6, 1.5), volume = 0.7 })
+	end
+	if tier >= 5 and not skipping and not quick then
+		-- Legendary+: golden sparks raining and a long beam
+		for _ = 1, 3 do
+			burst(STAGE + Vector3.new(math.random(-6, 6), presentH + 4, math.random(-4, 2)), if tier == 5 then UI.GOLD else rarityColor, 36, 22, 1, 10)
+			wait(0.22)
+		end
+	end
+	wait(if tier >= 3 then 0.7 else 0.25)
+	Creatures.setMode(model, "idle")
+
+	-- ---------- 4) size steps
+	local scaleNow = s0
+	if c.size ~= "Normal" then
+		local maxShow = s0 * 2.6 -- the camera pulls back for the rest; the real size is in the text
+		local finalShow = math.min(s0 * c.scale, maxShow)
+		local list = {}
+		for _, sid in SIZE_STEPS do
+			table.insert(list, sid)
 			if sid == c.size then
 				break
 			end
 		end
-		if c.size == "Colossal" or c.size == "Titanic" then
-			CameraRig.orbit(ground, hFinal * 1.4, hFinal * 1.6, math.rad(30), 0.1, hFinal * 0.4) -- high angle to feel the scale
-			wait(1)
+		for k, sid in list do
+			if skipping then
+				break
+			end
+			local targetShow = s0 + (finalShow - s0) * (k / #list)
+			slam(string.upper(T("size_" .. sid)) .. "!", SIZE_COLORS[sid], 0.62, 70 + k * 10, k % 2 == 1, 0.55)
+			Audio.play("size_step", { pitch = 1.15 - k * 0.08 })
+			CameraRig.shake(0.3 + k * 0.15, 0.3)
+			ring(STAGE + Vector3.new(0, 0.5, 0), SIZE_COLORS[sid], 6, 50 + k * 10, 0.5)
+			local from = scaleNow
+			local tt = 0
+			while tt < 0.4 do
+				tt += RunService.RenderStepped:Wait() * speedUp
+				local u = math.min(tt / 0.4, 1)
+				local sc = from + (targetShow - from) * easeOutBack(u)
+				model:ScaleTo(sc)
+				local hh = presentH * sc / s0
+				CameraRig.raw(CFrame.lookAt(STAGE + Vector3.new(0, hh * 0.55, hh * 2.0 + 5), STAGE + Vector3.new(0, hh * 0.46, 0)))
+			end
+			scaleNow = targetShow
+			odds.Text = T("one_in", { n = Loc.group(c.oneIn) })
+			wait(0.25)
 		end
+		model:ScaleTo(finalShow)
+		scaleNow = finalShow
+		local hh = presentH * finalShow / s0
+		camBase = CFrame.lookAt(STAGE + Vector3.new(0, hh * 0.55, hh * 2.0 + 5), STAGE + Vector3.new(0, hh * 0.46, 0))
+		CameraRig.raw(camBase)
 	end
-	lines[2].Text = T("height", { v = Loc.decimal(c.metres, 1) })
 
-	-- mutation sweep
+	-- ---------- 5) mutation roulette
 	if c.mutation ~= "None" then
-		local sweep = neonPart(Vector3.new(hFinal * 2 + 4, 0.4, hFinal * 2 + 4), Color3.new(1, 1, 1), CFrame.new(ground))
-		sweep.Transparency = 0.2
-		UI.tween(sweep, 0.7, { CFrame = CFrame.new(ground + Vector3.new(0, hFinal + 2, 0)), Transparency = 1 })
-		task.delay(0.8, function()
-			sweep:Destroy()
-		end)
-		wait(0.5)
+		local hl = Instance.new("Highlight")
+		hl.FillTransparency = 0.35
+		hl.OutlineTransparency = 0
+		hl.Parent = model
+		local cycle = { "Aureate", "Echo", "Inverted", "Prism", "Rift" }
+		local spins = if skipping then 0 else 14
+		local idx = math.random(1, #cycle)
+		for k = 1, spins do
+			idx = idx % #cycle + 1
+			local mc = MUT_COLORS[cycle[idx]]
+			hl.FillColor = mc
+			hl.OutlineColor = mc
+			Audio.play("mutation_spin", { pitch = 1 + k * 0.02 })
+			wait(0.05 + k * 0.018)
+		end
+		hl:Destroy()
 		Creatures.applyMutation(model, c.mutation)
-		Sfx.play("ping", 1.8, 0.9)
-		Hud.banner(string.upper(T("mut_" .. c.mutation)) .. " ×" .. tostring(c.mutationMult), Color3.fromRGB(255, 140, 255), 1.4)
-		wait(0.8)
+		Audio.play("mutation_land")
+		flash(MUT_COLORS[c.mutation] or Color3.new(1, 1, 1), 0.4)
+		burst(STAGE + Vector3.new(0, presentH * scaleNow / s0 * 0.5, 0), MUT_COLORS[c.mutation] or Color3.new(1, 1, 1), 50, 18, 0.9)
+		slam(string.upper(T("mut_" .. c.mutation)) .. " ×" .. tostring(c.mutationMult), MUT_COLORS[c.mutation] or UI.GOLD, 0.5, 80, false, 1)
+		wait(0.6)
 	end
-	lines[3].Text = (if c.mutation ~= "None" then T("mut_" .. c.mutation) .. " · " else "") .. T("income_card", { v = Loc.short(c.income) })
-	if c.isNew then
-		lines[4].Text = "⭐ " .. T("new_discovery")
-		lines[4].TextColor3 = UI.GOLD
-		UI.pop(lines[4], 0.3)
-	end
-	countOdds(oddsLabel, c.oneIn, if tier >= 4 then 1.2 else 0.6)
-	clearDark(0.6)
 
-	-- hold the card a moment (tap to continue)
-	local hold = if skip then 0.4 else (if tier >= 5 then 2.8 else 1.8)
+	-- ---------- 6) result
+	skipping = false
+	skipBtn:Destroy()
+	word.Text = ""
+	nameL.Visible = false
+	local panel = Instance.new("Frame")
+	panel.BackgroundTransparency = 1
+	panel.Size = UDim2.fromScale(1, 1)
+	panel.ZIndex = 62
+	panel.Parent = canvas
+	local y0 = 0.7
+	if c.mutation ~= "None" then
+		UI.text(panel, { text = string.upper(T("mut_" .. c.mutation)), font = UI.TITLE, size = UDim2.fromOffset(600, 40), pos = UDim2.new(0.5, 0, y0 - 0.075, 0), anchor = Vector2.new(0.5, 0.5), color = MUT_COLORS[c.mutation] or UI.GOLD, max = 40, strokeSize = 5, z = 63 })
+	end
+	local big = UI.text(panel, { text = string.upper(c.species), font = UI.TITLE, size = UDim2.fromOffset(1100, 84), pos = UDim2.new(0.5, 0, y0, 0), anchor = Vector2.new(0.5, 0.5), color = rarityColor:Lerp(Color3.new(1, 1, 1), 0.2), max = 84, strokeSize = 7, z = 63 })
+	UI.pop(big, 0.5)
+	local sizeTxt = if c.size ~= "Normal" then string.upper(T("size_" .. c.size)) .. " · " else ""
+	UI.text(panel, {
+		text = sizeTxt .. T("height", { v = Loc.decimal(c.metres, 1) }) .. " · " .. T("income_card", { v = Loc.short(c.income) }),
+		font = UI.TITLE,
+		size = UDim2.fromOffset(900, 40),
+		pos = UDim2.new(0.5, 0, y0 + 0.08, 0),
+		anchor = Vector2.new(0.5, 0.5),
+		color = Color3.fromRGB(160, 255, 170),
+		max = 38,
+		strokeSize = 5,
+		z = 63,
+	})
+	if c.isNew then
+		local nb = UI.frame(panel, { size = UDim2.fromOffset(150, 50), pos = UDim2.new(0.5, 300, y0 - 0.08, 0), anchor = Vector2.new(0.5, 0.5), color = UI.GOLD, radius = 25, strokeSize = 4, z = 64 })
+		nb.Rotation = 10
+		UI.text(nb, { text = "⭐ " .. T("new_discovery"), font = UI.TITLE, size = UDim2.new(1, -12, 1, -8), pos = UDim2.fromOffset(6, 4), max = 32, z = 65 })
+		UI.pop(nb, 0.2)
+		Audio.play("achievement", { volume = 0.6 })
+	end
+	odds.TextColor3 = rarityColor:Lerp(Color3.new(1, 1, 1), 0.3)
+	UI.punch(odds, 0.3)
+	local cont = UI.button(panel, {
+		text = T("tap_continue"),
+		size = UDim2.fromOffset(300, 64),
+		pos = UDim2.new(0.5, 0, 1, -40),
+		anchor = Vector2.new(0.5, 1),
+		color = UI.GREEN,
+		z = 66,
+		onClick = function()
+			skipping = true
+		end,
+	})
+	UI.shine(cont, 1.6)
+	local hold = if quick then 0.6 elseif tier >= 5 then 3.2 else 2.2
+	speedUp = 1
 	wait(hold)
+	skipping = false
 	tapConn:Disconnect()
 
-	-- a beam of light sends the creature to your Sanctuary plot
-	UI.tween(card, 0.3, { Position = UDim2.new(1, 460, 0.5, 0) })
-	local beam = neonPart(Vector3.new(hFinal * 0.9 + 2, 400, hFinal * 0.9 + 2), rarityColor:Lerp(Color3.new(1, 1, 1), 0.5), CFrame.new(ground + Vector3.new(0, 200, 0)))
-	beam.Transparency = 0.5
-	UI.tween(beam, 0.7, { Size = Vector3.new(0.2, 400, 0.2), Transparency = 1 })
-	task.delay(0.75, function()
-		beam:Destroy()
-	end)
-	local from = model:GetScale()
+	-- ---------- 7) a beam sends it home
+	Audio.play("beam_send")
+	local hFinal = presentH * scaleNow / s0
+	local beam = part(Vector3.new(hFinal * 0.9 + 2, 400, hFinal * 0.9 + 2), rarityColor:Lerp(Color3.new(1, 1, 1), 0.5), CFrame.new(STAGE + Vector3.new(0, 200, 0)))
+	beam.Transparency = 0.4
+	UI.tween(beam, 0.6, { Size = Vector3.new(0.2, 400, 0.2), Transparency = 1 })
+	local fromScale = model:GetScale()
 	local fromPivot = model:GetPivot()
-	t = 0
-	while t < 0.45 do
-		t += RunService.RenderStepped:Wait()
-		local u = math.min(t / 0.45, 1)
-		model:ScaleTo(math.max(0.02, from * (1 - u)))
+	local t3 = 0
+	while t3 < 0.4 do
+		t3 += RunService.RenderStepped:Wait()
+		local u = math.min(t3 / 0.4, 1)
+		model:ScaleTo(math.max(0.02, fromScale * (1 - u)))
 		model:PivotTo(fromPivot + Vector3.new(0, u * u * hFinal * 3, 0))
 	end
-	burst(ground + Vector3.new(0, 1, 0), rarityColor, 20, 10)
 	local storedKey = if result.stored == "placed" then "sent_plot" elseif result.stored == "released" then "sent_released" else "sent_storage"
 	Hud.toast((if result.stored == "placed" then "🏡 " else "📦 ") .. T(storedKey, { creature = c.species }), 3)
+	local fade = overlayFrame(Color3.new(0, 0, 0), 1, 79)
+	UI.tween(fade, 0.2, { BackgroundTransparency = 0 })
+	task.wait(0.22)
 	model:Destroy()
+	panel:Destroy()
+	top:Destroy()
+	destroyStage(st)
+	local cc = Lighting:FindFirstChild("RevealGrade")
+	if cc then
+		cc:Destroy()
+	end
+	CameraRig.setFov(70)
+	UI.tween(fade, 0.3, { BackgroundTransparency = 1 })
 	task.delay(0.35, function()
-		card:Destroy()
+		fade:Destroy()
 	end)
+	if cueLen > 0 then
+		Audio.unduck(1.5)
+	else
+		Audio.unduck(0.6)
+	end
 	speedUp = 1
 end
 

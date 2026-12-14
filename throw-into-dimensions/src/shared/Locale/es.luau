@@ -330,4 +330,13 @@ return {
 	["pity_hit"] = "¡GARANTIZADA!",
 	["rarity_Anomaly"] = "Anomalía",
 	["quest_not_done"] = "Todavía no está terminada",
+	["tierw_nice"] = "¡BIEN!",
+	["tierw_lucky"] = "¡CON SUERTE!",
+	["tierw_super"] = "¡SÚPER SUERTE!",
+	["tierw_epic"] = "¡¡SUERTE ÉPICA!!",
+	["tierw_legendary"] = "¡¡SUERTE LEGENDARIA!!",
+	["tierw_mythic"] = "¡¡¡MÍTICO!!!",
+	["tierw_impossible"] = "¡¡¡IMPOSIBLE!!!",
+	["skip"] = "SALTAR",
+	["signal_lost"] = "SEÑAL PERDIDA",
 }

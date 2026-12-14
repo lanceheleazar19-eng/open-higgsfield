@@ -13,6 +13,7 @@ local curFocus: Vector3? = nil
 local fovTarget = 70
 local shakeAmp, shakeUntil = 0, 0
 local fixedCF: CFrame? = nil
+local rawCF: CFrame? = nil
 local orbit = { center = Vector3.zero, radius = 20, height = 6, angle = 0, speed = 0, lookY = 0 }
 local followDist, followHeight = 24, 9
 
@@ -63,6 +64,17 @@ function CameraRig.fixed(cf: CFrame, snap: boolean?)
 	end
 end
 
+-- Direct control (reveal stage): the camera is exactly cf (plus shake), no smoothing.
+function CameraRig.raw(cf: CFrame)
+	mode = "raw"
+	cam.CameraType = Enum.CameraType.Scriptable
+	rawCF = cf
+end
+
+function CameraRig.mode(): string
+	return mode
+end
+
 -- Orbit around a point (reveals). speed in radians/s.
 function CameraRig.orbit(center: Vector3, radius: number, height: number, angle: number, speed: number, lookY: number?)
 	mode = "orbit"
@@ -88,6 +100,16 @@ RunService:BindToRenderStep("TIDCamera", Enum.RenderPriority.Camera.Value + 1, f
 		return
 	end
 	local wantPos, wantFocus
+	if mode == "raw" and rawCF then
+		local cf = rawCF
+		local now = os.clock()
+		if now < shakeUntil then
+			local k = shakeAmp * (shakeUntil - now)
+			cf *= CFrame.new(math.noise(now * 25, 1) * k, math.noise(now * 25, 2) * k, 0) * CFrame.Angles(0, 0, math.noise(now * 20, 3) * k * 0.03)
+		end
+		cam.CFrame = cf
+		return
+	end
 	if mode == "follow" then
 		wantPos = targetPos - targetLook * followDist + Vector3.new(0, followHeight, 0)
 		wantFocus = targetPos + targetLook * 18
