@@ -36,7 +36,7 @@ for p in root.rglob("*.luau"):
     used |= {(k, p) for k in re.findall(r'\bT\(\s*"([A-Za-z0-9_]+)"', s)}
     used |= {(k, p) for k in re.findall(r'\bbind\([^,()]+,\s*"([A-Za-z0-9_]+)"', s)}
     used |= {(k, p) for k in re.findall(r'\bkey\s*=\s*"([A-Za-z0-9_]+)"', s)}
-    s_nosound = re.sub(r'Audio\.(?:play|loop|cue|music|ambience)\(\s*"[^"]*"', "", s)  # sound names are not keys
+    s_nosound = "\n".join(l for l in s.split("\n") if "Audio." not in l)  # sound names are not keys
     used |= {(k, p) for k in re.findall(r'"((?:btn|go|sign|settings|quest|ach|title|trail|color)_[A-Za-z0-9_]+)"', s_nosound)}
 seen = set()
 for k, p in sorted(used, key=lambda x: x[0]):

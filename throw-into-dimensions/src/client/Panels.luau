@@ -1,5 +1,6 @@
 -- Windows: Capsule Lab, Sanctuary, Gym shop, Portal (dimension keys), Bestiary, Odds, Settings,
--- offline earnings popup and the Studio-only test panel. Every purchase is decided by the server.
+-- Quests (main chain, dailies, achievements), Style (trail, paint, title), offline earnings popup and
+-- the Studio-only test panel. Every purchase, claim and equip is decided by the server.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -10,12 +11,13 @@ local Formulas = require(Shared.Formulas)
 local Odds = require(Shared.Odds)
 local Loc = require(Shared.Localization)
 local Net = require(Shared.Net)
+local Progress = require(Shared.Progress)
 
 local Creatures = require(script.Parent.Creatures)
 local Hud = require(script.Parent.Hud)
 local UI = require(script.Parent.UI)
 local State = require(script.Parent.State)
-local Sfx = require(script.Parent.Sfx)
+local Audio = require(script.Parent.Audio)
 
 local T = Loc.T
 local Panels = {}
@@ -43,9 +45,25 @@ function Panels.close()
 	table.clear(spinning)
 end
 
+-- each facility keeps its colour and icon in its window (UI kit v2: one look, many identities)
+local WINDOW_STYLE = {
+	lab = { "lab", "lab" },
+	sanctuary = { "sanctuary", "sanctuary" },
+	gym = { "gym", "gym" },
+	portal = { "portal", "portal" },
+	bestiary = { "bestiary", "bestiary" },
+	odds = { "default", "luck" },
+	settings = { "settings", "settings" },
+	quests = { "quests", "quests" },
+	style = { "style", "style" },
+	offline = { "sanctuary", "ether" },
+	dev = { "default", "star" },
+}
+
 local function openWindow(name: string, titleKey: string, size: Vector2, params: any?)
 	Panels.close()
-	local w, body, title = UI.window(canvas, T(titleKey, params), size, Panels.close)
+	local st = WINDOW_STYLE[name] or { "default", nil }
+	local w, body, title = UI.window(canvas, T(titleKey, params), size, Panels.close, st[1], st[2])
 	current, currentName = w, name
 	return w, body, title
 end
@@ -81,7 +99,7 @@ end
 local function shop(kind: string, id: any?, n: number?): boolean
 	local ok, reason = Net.get("Shop"):InvokeServer(kind, id, n)
 	if ok then
-		Sfx.play("ping", 1.4, 0.5)
+		Audio.play(if kind == "plate" or kind == "plates" then "plate_on" else "buy")
 	else
 		Hud.toast(T(reason or "shop_no_ether"), 2.2, Color3.fromRGB(120, 50, 60))
 	end
@@ -545,12 +563,14 @@ end
 
 -- ---------------------------------------------------------------- Odds
 local function odds()
-	local _, body = openWindow("odds", "odds_title", Vector2.new(880, 520))
+	local _, body = openWindow("odds", "odds_title", Vector2.new(880, 600))
 	local p = profile()
 	local tracks = p.tracks or { Power = 1 }
 	local base = Formulas.powerLuck(tracks.Power or 1) * Formulas.streakMult(p.streak or 0)
 	label(body, T("odds_rule"), UDim2.new(1, 0, 0, 30), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 24, color = UI.GOLD })
 	label(body, T("odds_luck", { v = Loc.decimal(base, 2) }), UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, 32), { alignX = Enum.TextXAlignment.Left, max = 18 })
+	local pity = (p.progress and p.progress.pity) or {}
+	label(body, "🎁 " .. T("pity_line", { e = Config.Pity.Epic - (pity.Epic or 0), l = Config.Pity.Legendary - (pity.Legendary or 0) }), UDim2.new(1, 0, 0, 28), UDim2.new(0, 0, 1, -28), { alignX = Enum.TextXAlignment.Left, max = 20, color = Color3.fromRGB(150, 255, 170) })
 	local cols = { "" }
 	for _, z in Config.Dimension.zones do
 		table.insert(cols, T("zone_" .. z.id))
@@ -561,7 +581,7 @@ local function odds()
 	end
 	for ri = #Config.Rarities, 1, -1 do
 		local r = Config.Rarities[ri]
-		local y = 128 + (#Config.Rarities - ri) * 50
+		local y = 128 + (#Config.Rarities - ri) * 44
 		label(body, r.shape .. " " .. T("rarity_" .. r.id), UDim2.new(colW, -4, 0, 40), UDim2.new(0, 0, 0, y), { color = UI.rgb(r.color), alignX = Enum.TextXAlignment.Left, max = 22 })
 		for zi, z in Config.Dimension.zones do
 			local luck = math.min(base * z.luck, Config.Launch.luckCap)
@@ -573,7 +593,7 @@ end
 
 -- ---------------------------------------------------------------- Settings
 local function settings()
-	local _, body = openWindow("settings", "settings_title", Vector2.new(720, 430))
+	local _, body = openWindow("settings", "settings_title", Vector2.new(720, 600))
 	local s = profile().settings or { lang = "auto", skipRepeats = true, autoPlace = true }
 	label(body, T("settings_language"), UDim2.new(1, 0, 0, 36), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 28 })
 	for i, lang in { "auto", "en", "es" } do
@@ -609,6 +629,36 @@ local function settings()
 	end
 	toggle(140, "settings_skip", "skipRepeats")
 	toggle(210, "settings_autoplace", "autoPlace")
+	-- three independent volumes: music, effects, ambience
+	local vols = { { "settings_music", "musicVol", 0.8, "music" }, { "settings_sfx", "sfxVol", 1, "sfx" }, { "settings_ambience", "ambVol", 0.7, "ambience" } }
+	local live = { s.musicVol or 0.8, s.sfxVol or 1, s.ambVol or 0.7 }
+	for i, v in vols do
+		local y = 270 + (i - 1) * 62
+		UI.icon(body, v[4], { size = UDim2.fromOffset(40, 40), pos = UDim2.fromOffset(0, y), z = 13 })
+		label(body, T(v[1]), UDim2.fromOffset(200, 40), UDim2.fromOffset(48, y), { alignX = Enum.TextXAlignment.Left, max = 24 })
+		local pct = label(body, tostring(math.floor(live[i] * 100)) .. "%", UDim2.fromOffset(80, 40), UDim2.new(1, -80, 0, y), { max = 22 })
+		UI.slider(body, {
+			value = live[i],
+			size = UDim2.new(1, -360, 0, 24),
+			pos = UDim2.fromOffset(260, y + 8),
+			color = if i == 1 then UI.BRAND elseif i == 2 then UI.ORANGE else UI.GREEN,
+			z = 13,
+			onMove = function(val)
+				live[i] = val
+				pct.Text = tostring(math.floor(val * 100 + 0.5)) .. "%"
+				Audio.setVolumes(live[1], live[2], live[3])
+			end,
+			onChange = function(val)
+				s[v[2]] = val
+				task.spawn(function()
+					Net.get("SetSetting"):InvokeServer(v[2], val)
+				end)
+			end,
+		})
+	end
+	if not Audio.hasMusic() then
+		label(body, T("settings_audio_note"), UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 1, -50), { max = 16, color = Color3.fromRGB(200, 200, 140) })
+	end
 	label(body, "v" .. Config.Version, UDim2.new(1, 0, 0, 24), UDim2.new(0, 0, 1, -24), { max = 18, color = Color3.fromRGB(170, 170, 190) })
 end
 
@@ -636,7 +686,7 @@ function Panels.offline(pending)
 			local got = Net.get("ClaimOffline"):InvokeServer()
 			Panels.close()
 			if got and got > 0 then
-				Sfx.play("ping", 1.2, 0.8)
+				Audio.play("coin")
 				Hud.banner("+" .. Loc.short(got) .. " 💎", Color3.fromRGB(200, 170, 255), 1.6)
 			end
 		end,
@@ -682,6 +732,10 @@ local function dev()
 		{ T("dev_offline"), function() call("offline") end },
 		{ T("dev_reset"), function() call("reset") end },
 	})
+	buttons(T("dev_progress"), {
+		{ T("dev_quests"), function() call("quests") end },
+		{ T("dev_luck"), function() call("luck") end },
+	})
 	buttons(T("dev_strength"), {
 		{ T("dev_crater"), function() call("crater") end },
 		{ T("dev_barrier"), function() call("barrier") end },
@@ -695,6 +749,10 @@ local function dev()
 	local sp1, sp2 = {}, {}
 	for i, c in Config.Creatures do
 		table.insert(if i <= 5 then sp1 else sp2, { c.id, function() call("force", { species = c.id }) end })
+	end
+	if #sp2 > 7 then
+		-- keep the row on screen: the extra species (The Watcher) go to the first row
+		table.insert(sp1, table.remove(sp2))
 	end
 	buttons(T("dev_species"), sp1)
 	buttons("", sp2)
@@ -710,6 +768,264 @@ local function dev()
 		table.insert(muts, { T("mut_" .. m.id), function() call("force", { mutation = m.id }) end })
 	end
 	buttons(T("dev_mutation"), muts)
+end
+
+-- ---------------------------------------------------------------- Quests (v0.3 progression)
+local questTab = "quests"
+
+local function claim(kind: string, id: string?)
+	local ok, reward = Net.get("Claim"):InvokeServer(kind, id)
+	if ok then
+		Audio.play(if kind == "achievement" then "achievement" else "quest_done")
+		local r = reward or {}
+		local parts = {}
+		if r.ether then
+			table.insert(parts, T("reward_ether", { v = Loc.short(r.ether) }))
+		end
+		if r.strength then
+			table.insert(parts, T("reward_strength", { v = Loc.short(r.strength) }))
+		end
+		if r.luckBoost then
+			table.insert(parts, T("reward_luck", { n = r.luckBoost }))
+		end
+		Hud.banner(table.concat(parts, "  "), UI.GOLD, 1.6)
+		if r.ether then
+			local c = canvas.AbsoluteSize / math.max(UI.scale, 0.01)
+			UI.fly(canvas, "+" .. Loc.short(r.ether) .. " 💎", Vector2.new(c.X / 2, c.Y / 2), Hud.etherTarget(), Color3.fromRGB(200, 170, 255), 48)
+		end
+	else
+		Audio.play("ui_error")
+		Hud.toast(T(reward or "quest_not_done"), 2, Color3.fromRGB(120, 50, 60))
+	end
+end
+
+local function rewardText(r): string
+	local parts = {}
+	if r.ether then
+		table.insert(parts, T("reward_ether", { v = Loc.short(r.ether) }))
+	end
+	if r.strength then
+		table.insert(parts, T("reward_strength", { v = Loc.short(r.strength) }))
+	end
+	if r.luckBoost then
+		table.insert(parts, T("reward_luck", { n = r.luckBoost }))
+	end
+	return table.concat(parts, "  ")
+end
+
+-- one quest row: text, bar, reward and a CLAIM button that shines when ready
+local function questRow(parent: GuiObject, order: number, text: string, progress: number, target: number, reward: string, state: string, onClaim: () -> ())
+	local row = UI.frame(parent, { size = UDim2.new(1, -12, 0, 96), color = if state == "ready" then Color3.fromRGB(86, 70, 30) else CARD, radius = 16, strokeSize = 3, strokeColor = if state == "ready" then UI.GOLD else nil, z = 13 })
+	row.LayoutOrder = order
+	label(row, text, UDim2.new(1, -230, 0, 34), UDim2.fromOffset(14, 8), { alignX = Enum.TextXAlignment.Left, max = 24, z = 14 })
+	local _, set = UI.progress(row, { size = UDim2.new(1, -240, 0, 24), pos = UDim2.fromOffset(14, 48), color = if state == "claimed" then GREY else UI.GREEN, z = 14 })
+	set(progress / math.max(target, 1), Loc.short(math.floor(progress)) .. " / " .. Loc.short(target))
+	label(row, reward, UDim2.fromOffset(200, 28), UDim2.new(1, -214, 0, 8), { max = 20, color = UI.GOLD, z = 14 })
+	if state == "claimed" then
+		label(row, "✔ " .. T("quests_claimed"), UDim2.fromOffset(200, 40), UDim2.new(1, -214, 0, 44), { max = 22, color = Color3.fromRGB(150, 255, 170), z = 14 })
+	else
+		local b = UI.button(row, {
+			text = T("quests_claim"),
+			size = UDim2.fromOffset(190, 48),
+			pos = UDim2.new(1, -206, 0, 40),
+			color = if state == "ready" then UI.GREEN else GREY,
+			z = 14,
+			max = 24,
+			onClick = if state == "ready" then onClaim else nil,
+		})
+		if state == "ready" then
+			UI.shine(b, 1.4)
+		end
+	end
+	return row
+end
+
+local function untilUtcMidnight(): string
+	local now = os.time()
+	local left = 86400 - (now % 86400)
+	return string.format("%d:%02d", math.floor(left / 3600), math.floor(left % 3600 / 60))
+end
+
+local function quests()
+	local _, body = openWindow("quests", "quests_title", Vector2.new(980, 640))
+	local pr = profile().progress
+	-- tabs
+	for i, tab in { "quests", "ach" } do
+		UI.button(body, {
+			text = T(if tab == "quests" then "quests_tab_quests" else "quests_tab_ach"),
+			size = UDim2.new(0.5, -8, 0, 52),
+			pos = UDim2.new((i - 1) * 0.5, 4, 0, 0),
+			color = if questTab == tab then UI.THEME.quests else GREY,
+			z = 12,
+			max = 26,
+			sound = "ui_tab",
+			onClick = function()
+				questTab = tab
+				quests()
+			end,
+		})
+	end
+	if not pr then
+		return
+	end
+	local list = scroller(body, "quests_" .. questTab, UDim2.fromOffset(0, 64), UDim2.new(1, 0, 1, -64), 10)
+	local order = 0
+	local function header(text: string, color: Color3?)
+		order += 1
+		local h = label(list, text, UDim2.new(1, -12, 0, 36), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 26, font = UI.TITLE, color = color or UI.GOLD })
+		h.LayoutOrder = order
+	end
+	if questTab == "quests" then
+		local tv = pr.tutorial
+		header(T("quests_tutorial") .. (if tv then "  " .. tv.step .. "/" .. tv.total else ""))
+		order += 1
+		if tv then
+			questRow(list, order, T("quest_t_" .. string.sub(tv.id, 3), { n = Loc.group(tv.target) }), tv.progress, tv.target, rewardText(tv.reward or {}), if tv.done then "ready" else "todo", function()
+				claim("tutorial")
+				quests()
+			end)
+		else
+			local l = label(list, T("quests_all_done"), UDim2.new(1, -12, 0, 40), UDim2.new(), { max = 22 })
+			l.LayoutOrder = order
+		end
+		header(T("quests_daily") .. "  ·  " .. T("quests_daily_reset", { t = untilUtcMidnight() }))
+		for _, e in pr.daily or {} do
+			order += 1
+			questRow(list, order, T("quest_d_" .. string.sub(e.id, 3), { n = Loc.group(e.target) }), e.progress, e.target, T("reward_ether", { v = Loc.short(pr.dailyReward or 0) }), if e.claimed then "claimed" elseif e.done then "ready" else "todo", function()
+				claim("daily", e.id)
+				quests()
+			end)
+		end
+		order += 1
+		questRow(list, order, T("quests_bonus", { n = Progress.DailyBonusLuckLaunches }), if pr.dailyBonusReady or pr.dailyBonusClaimed then 1 else 0, 1, "🍀", if pr.dailyBonusClaimed then "claimed" elseif pr.dailyBonusReady then "ready" else "todo", function()
+			claim("dailyBonus")
+			quests()
+		end)
+	else
+		local done, total = 0, 0
+		for _, a in Progress.Achievements do
+			total += 1
+			local st = pr.achievements and pr.achievements[a.id]
+			if st and st.claimed then
+				done += 1
+			end
+		end
+		header(T("quests_ach_count", { n = done, t = total }))
+		-- ready first, then in progress, claimed last
+		local rows = {}
+		for i, a in Progress.Achievements do
+			local st = (pr.achievements and pr.achievements[a.id]) or { progress = 0, target = a.target }
+			local state = if st.claimed then "claimed" elseif st.done then "ready" else "todo"
+			local rank = if state == "ready" then 0 elseif state == "todo" then 1 else 2
+			table.insert(rows, { a = a, st = st, state = state, key = rank * 1000 + i })
+		end
+		table.sort(rows, function(x, y)
+			return x.key < y.key
+		end)
+		for _, r in rows do
+			order += 1
+			local rw = T("reward_ether", { v = Loc.short(r.a.ether) })
+			if r.a.unlock then
+				rw ..= "  🎨"
+			end
+			local row = questRow(list, order, "🏆 " .. T("ach_" .. r.a.id, { n = Loc.group(r.a.target) }), r.st.progress, r.a.target, rw, r.state, function()
+				claim("achievement", r.a.id)
+				quests()
+			end)
+			if r.a.unlock then
+				label(row, T("reward_unlock", { item = T(r.a.unlock.kind .. "_" .. r.a.unlock.id) }), UDim2.new(1, -240, 0, 20), UDim2.fromOffset(14, 74), { alignX = Enum.TextXAlignment.Left, max = 16, color = UI.THEME.style, z = 14 })
+			end
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- Style (v0.3 personalisation)
+local function unlockSource(kind: string, id: string): string?
+	for _, a in Progress.Achievements do
+		if a.unlock and a.unlock.kind == kind and a.unlock.id == id then
+			return T("ach_" .. a.id, { n = Loc.group(a.target) })
+		end
+	end
+	return nil
+end
+
+local function style()
+	local _, body = openWindow("style", "style_title", Vector2.new(1000, 640))
+	local pr = profile().progress
+	local cos = (pr and pr.cosmetics) or Progress.defaultCosmetics()
+	local list = scroller(body, "style", UDim2.new(), UDim2.fromScale(1, 1), 10)
+	local order = 0
+	local function section(kind: string, titleKey: string, ids: { string }, swatch: (string) -> Color3?)
+		order += 1
+		local h = label(list, T(titleKey), UDim2.new(1, -12, 0, 36), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 26, font = UI.TITLE, color = UI.THEME.style })
+		h.LayoutOrder = order
+		order += 1
+		local grid = Instance.new("Frame")
+		grid.BackgroundTransparency = 1
+		grid.Size = UDim2.new(1, -12, 0, 0)
+		grid.AutomaticSize = Enum.AutomaticSize.Y
+		grid.LayoutOrder = order
+		grid.Parent = list
+		local gl = Instance.new("UIGridLayout")
+		gl.CellSize = UDim2.fromOffset(222, 150)
+		gl.CellPadding = UDim2.fromOffset(10, 10)
+		gl.SortOrder = Enum.SortOrder.LayoutOrder
+		gl.Parent = grid
+		for i, id in ids do
+			local owned = cos.owned[kind] and cos.owned[kind][id]
+			local equipped = cos.equipped[kind] == id
+			local card = UI.frame(grid, { color = if equipped then Color3.fromRGB(30, 80, 90) else CARD, radius = 16, strokeSize = if equipped then 5 else 3, strokeColor = if equipped then UI.GOLD else nil, z = 13 })
+			card.LayoutOrder = i
+			local col = swatch(id)
+			local sw = UI.frame(card, { size = UDim2.new(1, -24, 0, 34), pos = UDim2.fromOffset(12, 10), color = col or Color3.fromRGB(90, 90, 110), radius = 10, z = 14 })
+			if id == "Rainbow" or (kind == "trail" and Progress.Trails[id] and Progress.Trails[id].colors) then
+				local cs = if id == "Rainbow" then ColorSequence.new({
+					ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 0.8, 1)),
+					ColorSequenceKeypoint.new(0.33, Color3.fromHSV(0.33, 0.8, 1)),
+					ColorSequenceKeypoint.new(0.66, Color3.fromHSV(0.66, 0.8, 1)),
+					ColorSequenceKeypoint.new(1, Color3.fromHSV(0.95, 0.8, 1)),
+				}) else ColorSequence.new(UI.rgb(Progress.Trails[id].colors[1]), UI.rgb(Progress.Trails[id].colors[2]))
+				sw.BackgroundColor3 = Color3.new(1, 1, 1)
+				local g = Instance.new("UIGradient")
+				g.Color = cs
+				g.Parent = sw
+			end
+			label(card, T(kind .. "_" .. id), UDim2.new(1, -16, 0, 30), UDim2.fromOffset(8, 48), { max = 24, font = UI.TITLE, z = 14 })
+			if equipped then
+				label(card, "✔ " .. T("style_equipped"), UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 1, -48), { max = 22, color = UI.GOLD, z = 14 })
+			elseif owned then
+				UI.button(card, {
+					text = T("style_equip"),
+					size = UDim2.new(1, -24, 0, 46),
+					pos = UDim2.new(0, 12, 1, -56),
+					color = UI.GREEN,
+					z = 14,
+					max = 22,
+					onClick = function()
+						local ok = Net.get("Equip"):InvokeServer(kind, id)
+						if ok then
+							cos.equipped[kind] = id
+							Audio.play("buy")
+							style()
+						end
+					end,
+				})
+			else
+				label(card, "🔒 " .. (unlockSource(kind, id) or T("style_locked")), UDim2.new(1, -16, 0, 48), UDim2.new(0, 8, 1, -54), { max = 16, color = Color3.fromRGB(190, 190, 210), z = 14 })
+			end
+		end
+	end
+	section("trail", "style_trail", Progress.TrailOrder, function(id)
+		local t = Progress.Trails[id]
+		return if t and t.colors then UI.rgb(t.colors[2]) else nil
+	end)
+	section("color", "style_color", Progress.ColorOrder, function(id)
+		local c = Progress.Colors[id]
+		return if type(c) == "table" then UI.rgb(c) else nil
+	end)
+	section("title", "style_title_slot", Progress.Titles, function()
+		return Color3.fromRGB(70, 60, 120)
+	end)
 end
 
 -- ---------------------------------------------------------------- language
@@ -729,9 +1045,11 @@ local OPENERS = {
 	bestiary = bestiary,
 	odds = odds,
 	settings = settings,
+	quests = quests,
+	style = style,
 	dev = dev,
 }
-local LIVE = { lab = true, sanctuary = true, gym = true, portal = true }
+local LIVE = { lab = true, sanctuary = true, gym = true, portal = true, quests = true }
 
 function Panels.open(name: string)
 	local fn = OPENERS[name]
