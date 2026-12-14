@@ -4,7 +4,11 @@ Virtual players launch every 10 s, buy greedily and (optionally) train when thei
 It answers one question: with these parameters, when does a player reach each milestone?
 All numbers are design estimates to be validated with real players.
 
-Usage: python3 sim.py [players] [hours]
+Usage: python3 sim.py [players] [hours] [v02]
+v0.3 systems are on by default: pity (Epic every 60, Legendary every 400 launches), double-luck
+launches from the main quest chain (5 at the Bone Kettlebell, 5 at the first Epic, 10 at 800 m) and
+from the daily bonus (10, once per day of play), training combo tiers and the Power Challenge.
+Pass "v02" as the third argument to switch them off and compare.
 """
 
 import math
@@ -57,6 +61,17 @@ PUMP_REGEN_SECONDS = 30  # +1 Pump every 30 s, and +1 per launch
 PUMP_BONUS = 2  # a rep with Pump gives x2
 TIMING_BONUS = 1.2  # average bonus from hitting the rhythm ring (x1 miss .. x1.5 perfect)
 REP_SECONDS = 1.0
+
+# ------------------------------------------------------------------ v0.3 progression
+V03 = True
+PITY_EPIC, PITY_LEGENDARY = 60, 400
+COMBO_AVG = 1.35  # average combo-tier multiplier (x1 / x1.5 / x2 / x3) for a player keeping the rhythm
+CHALLENGE_BONUS = 1.12  # Power Challenge every 25 reps: ~20 taps x 0.6 good reps (no Pump bonus)
+DAILY_BONUS_AFTER = 40 * 60  # the three dailies take ~40 min of normal play
+# one launch cycle in v0.3: charge ~1.5 s + flight 2-6.5 s + full-screen reveal ~4-5 s (Common, not
+# skipped) or up to 10 s (Mythic); measured from the client timings, not from play tests
+LAUNCH_SECONDS = 13
+SINGLE_WORLD = True  # v0.3: only Primordial Isle exists; pass "worlds" to model all six dimensions
 
 # ------------------------------------------------------------------ Capsule Lab (GDD 8C)
 TIER_COST = [0, 3e4, 1.8e7, 1.5e9, 3e10, 1.8e12]  # tier k needs dimension k unlocked
@@ -119,6 +134,15 @@ class Player:
     barrier: bool = False
     events: dict = field(default_factory=dict)
     trained_seconds: float = 0
+    boost: int = 0
+    pity_e: int = 0
+    pity_l: int = 0
+    granted: set = field(default_factory=set)
+
+    def grant(self, key, launches):
+        if V03 and key not in self.granted:
+            self.granted.add(key)
+            self.boost += launches
 
     def mark(self, k):
         self.events.setdefault(k, self.t)
@@ -130,18 +154,21 @@ class Player:
         power = self.rng.uniform(0.7, 0.95) if perfect else self.rng.uniform(0.45, 1.0)
         d = max_distance(self.strength) * (0.55 + 0.45 * power) * (1.08 if perfect else 1)
         self.streak = self.streak + 1 if perfect else 0
-        k = self.unlocked
+        k = 0 if SINGLE_WORLD else self.unlocked  # v0.3 ships Primordial Isle only: keys unlock gear, not worlds
         over = 1.0
         if d < DIM_START[k]:
             k = max(i for i in range(k + 1) if DIM_START[i] <= d)
         if d >= DIM_END[k]:
             zone = 4
             over = min(overcharge_cap(self.rng_lvl), 1 + math.log2(d / DIM_END[k]))
-            if k == self.unlocked:
+            if k == self.unlocked or SINGLE_WORLD:
                 self.barrier = True
         else:
             zone = int((d - DIM_START[k]) / (DIM_END[k] - DIM_START[k]) * 5)
         luck = min(LUCK_CAP, ZONE_LUCK[zone] * luck_from_power(self.power) * over * (1 + 0.05 * min(self.streak, 5)))
+        if self.boost > 0:
+            luck *= 2
+            self.boost -= 1
         # rarity
         r = None
         for i in range(5, 1, -1):
@@ -150,6 +177,19 @@ class Player:
                 break
         if r is None:
             r = 1 if self.rng.random() < 1 / 3 else 0
+        if V03:
+            if r < 4 and self.pity_l + 1 >= PITY_LEGENDARY:
+                r = 4
+            elif r < 3 and self.pity_e + 1 >= PITY_EPIC:
+                r = 3
+            self.pity_e = 0 if r >= 3 else self.pity_e + 1
+            self.pity_l = 0 if r >= 4 else self.pity_l + 1
+            if r >= 3:
+                self.grant("t_epic", 5)
+            if d >= 800:
+                self.grant("t_dist800", 10)
+            if self.t >= DAILY_BONUS_AFTER + 86400 * int(self.t // 86400 // 1):
+                self.grant(f"daily{int(self.t // 86400)}", 10)
         if r >= 3:
             self.mark("first_epic")
         if r >= 4:
@@ -174,7 +214,7 @@ class Player:
         self.ether += 2 * DIM_MULT[k] * (1 + zone + 1)
         self.strength += LAUNCH_REPS * self.gain()
         self.pump = min(PUMP_MAX, self.pump + 1)
-        self.wait(10)
+        self.wait(LAUNCH_SECONDS if V03 else 10)
 
     def wait(self, seconds):
         self.ether += sum(self.display) * seconds
@@ -186,7 +226,8 @@ class Player:
 
     def train(self):
         reps = int(self.pump)
-        self.strength += reps * self.gain() * PUMP_BONUS * TIMING_BONUS
+        extra = COMBO_AVG * CHALLENGE_BONUS if V03 else 1
+        self.strength += reps * self.gain() * PUMP_BONUS * TIMING_BONUS * extra
         self.pump -= reps
         self.trained_seconds += reps * REP_SECONDS
         self.wait(reps * REP_SECONDS)
@@ -234,6 +275,8 @@ class Player:
             elif kind == "tier":
                 self.tier += 1
             elif kind == "equip":
+                if self.equipment == 0:
+                    self.grant("t_kettlebell", 5)
                 self.equipment += 1
                 self.plates = 0
             elif kind == "plate":
@@ -299,4 +342,8 @@ def report(players=20, hours=60):
 if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 20
     h = float(sys.argv[2]) if len(sys.argv) > 2 else 60
+    if "v02" in sys.argv[3:]:
+        V03 = False
+    if "worlds" in sys.argv[3:]:
+        SINGLE_WORLD = False
     report(n, h)
