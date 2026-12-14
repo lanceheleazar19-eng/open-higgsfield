@@ -5,16 +5,18 @@
 -- slow-motion final approach and an impact with dust or a splash. Barrier crash at 1000 m.
 
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Loc = require(Shared.Localization)
 local CourseData = require(Shared.Generated.CourseData)
+local Progress = require(Shared.Progress)
 
+local Audio = require(script.Parent.Audio)
 local Creatures = require(script.Parent.Creatures)
 local Hud = require(script.Parent.Hud)
-local Sfx = require(script.Parent.Sfx)
 local UI = require(script.Parent.UI)
 local WorldFx = require(script.Parent.WorldFx)
 local CameraRig = require(script.Parent.CameraRig)
@@ -105,33 +107,138 @@ function Flight.makeCapsule(id: string?): Model
 	return cap
 end
 
+-- Cosmetics (v0.3 personalisation): trail colours/width and capsule paint. Used for your own capsule
+-- and for other players' capsules (WorldFx), so everyone sees what you unlocked.
+function Flight.dress(cap: Model, trailId: string?, colorId: string?)
+	local root = cap.PrimaryPart
+	if not root then
+		return
+	end
+	local trail = root:FindFirstChildOfClass("Trail")
+	local tdef = trailId and Progress.Trails[trailId]
+	if trail and tdef and tdef.colors then
+		trail.Color = ColorSequence.new(UI.rgb(tdef.colors[1]), UI.rgb(tdef.colors[2]))
+		trail.WidthScale = NumberSequence.new(1.3 * tdef.width, 0.1)
+		trail.Lifetime = 0.7 + (tdef.width - 1) * 0.6
+	end
+	local old = cap:FindFirstChild("Paint")
+	if old then
+		old:Destroy()
+	end
+	local cdef = colorId and Progress.Colors[colorId]
+	if cdef then
+		local hl = Instance.new("Highlight")
+		hl.Name = "Paint"
+		hl.DepthMode = Enum.HighlightDepthMode.Occluded
+		hl.FillTransparency = 0.45
+		hl.OutlineTransparency = 0.6
+		hl.OutlineColor = Color3.new(0, 0, 0)
+		if cdef == "rainbow" then
+			task.spawn(function()
+				while hl.Parent do
+					hl.FillColor = Color3.fromHSV((os.clock() * 0.25) % 1, 0.8, 1)
+					task.wait(0.05)
+				end
+			end)
+		else
+			hl.FillColor = UI.rgb(cdef :: any)
+		end
+		hl.Parent = cap
+	end
+end
+
 local function fx(cap: Model, name: string): ParticleEmitter?
 	return (cap.PrimaryPart :: BasePart):FindFirstChild(name, true) :: ParticleEmitter?
 end
 
--- Capsule sits on its pad, shakes, glows and spits sparks as the power rises.
-function Flight.charge(cap: Model, padCF: CFrame, power: number)
+-- Charge build-up (v0.3 feel spec): the capsule rises, shakes and spins faster, rings of energy
+-- climb around it, the hum rises in pitch, and the sweet zone answers with a bright "ready" ping.
+local chargeLoop: Sound? = nil
+local nextRing = 0
+local wasSweet = false
+local chargeAura: Part? = nil
+
+function Flight.charge(cap: Model, padCF: CFrame, power: number, inSweet: boolean?)
 	local t = os.clock()
-	local jitter = power * power * 0.12
-	cap:PivotTo(padCF * CFrame.new(math.sin(t * 70) * jitter, 0.1 + power * 0.6, math.cos(t * 63) * jitter) * CFrame.Angles(0, t * (1 + power * 8), 0))
+	local jitter = power * power * 0.16
+	cap:PivotTo(padCF * CFrame.new(math.sin(t * 70) * jitter, 0.1 + power * 0.9, math.cos(t * 63) * jitter) * CFrame.Angles(0, t * (1 + power * 10), 0))
 	local root = cap.PrimaryPart :: BasePart
 	local light = root:FindFirstChildOfClass("PointLight")
 	if light then
-		light.Brightness = 1 + power * 7
-		light.Range = 16 + power * 14
+		light.Brightness = 1 + power * 8 + (if inSweet then 4 else 0)
+		light.Range = 16 + power * 16
 	end
 	local sparks = fx(cap, "Sparks")
 	if sparks then
-		sparks.Rate = power * 60
+		sparks.Rate = power * 70 + (if inSweet then 60 else 0)
 	end
 	local smoke = fx(cap, "Smoke")
 	if smoke then
 		smoke.Rate = power * 25
 	end
+	-- the hum
+	if not chargeLoop or not chargeLoop.Parent then
+		chargeLoop = Audio.loop("charge_loop", 0.35)
+	end
+	if chargeLoop then
+		chargeLoop.PlaybackSpeed = 0.8 + power * 0.9
+		chargeLoop.Volume = 0.25 + power * 0.35
+	end
+	-- energy rings climbing the capsule, faster with more power
+	if t >= nextRing then
+		nextRing = t + 0.42 - power * 0.3
+		local col = if inSweet then UI.GOLD else Color3.fromRGB(150, 220, 255):Lerp(Color3.fromRGB(255, 160, 60), power)
+		local base = padCF.Position + Vector3.new(0, 0.3, 0)
+		local r = Instance.new("Part")
+		r.Shape = Enum.PartType.Cylinder
+		r.Anchored, r.CanCollide, r.CanQuery, r.CastShadow = true, false, false, false
+		r.Material = Enum.Material.Neon
+		r.Color = col
+		r.Transparency = 0.25
+		r.Size = Vector3.new(0.25, 7 + power * 3, 7 + power * 3)
+		r.CFrame = CFrame.new(base) * CFrame.Angles(0, 0, math.rad(90))
+		r.Parent = workspace
+		UI.tween(r, 0.55, { CFrame = CFrame.new(base + Vector3.new(0, 5 + power * 3, 0)) * CFrame.Angles(0, 0, math.rad(90)), Size = Vector3.new(0.1, 2, 2), Transparency = 1 })
+		task.delay(0.6, function()
+			r:Destroy()
+		end)
+	end
+	-- a glowing column at the pad that thickens with the power
+	if not chargeAura or not chargeAura.Parent then
+		local a = Instance.new("Part")
+		a.Shape = Enum.PartType.Cylinder
+		a.Anchored, a.CanCollide, a.CanQuery, a.CastShadow = true, false, false, false
+		a.Material = Enum.Material.Neon
+		a.Parent = workspace
+		chargeAura = a
+	end
+	local aura = chargeAura :: Part
+	aura.Color = if inSweet then UI.GOLD else Color3.fromRGB(120, 200, 255):Lerp(Color3.fromRGB(255, 120, 40), power)
+	aura.Transparency = 0.82 - power * 0.18 + math.sin(t * 30) * 0.03
+	aura.Size = Vector3.new(14, 4 + power * 3, 4 + power * 3)
+	aura.CFrame = CFrame.new(padCF.Position + Vector3.new(0, 7, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	if inSweet and not wasSweet then
+		Audio.play("charge_full", { volume = 0.7 })
+	end
+	wasSweet = inSweet == true
 end
+
+local function stopCharge()
+	if chargeLoop then
+		chargeLoop:Destroy()
+		chargeLoop = nil
+	end
+	if chargeAura then
+		chargeAura:Destroy()
+		chargeAura = nil
+	end
+	wasSweet = false
+end
+Flight.stopCharge = stopCharge
 
 -- Back to rest on the pad (charge cancelled).
 function Flight.rest(cap: Model, padCF: CFrame)
+	stopCharge()
 	cap:PivotTo(padCF)
 	for _, n in { "Sparks", "Smoke", "Fire" } do
 		local e = fx(cap, n)
@@ -151,6 +258,31 @@ local function flash(color: Color3, strength: number, seconds: number?)
 		cc:Destroy()
 	end)
 end
+
+-- giant centre text that slams in and fades (PERFECT!, NEW RECORD!, dimension names)
+local function slam(text: string, color: Color3, y: number, height: number, seconds: number)
+	local canvas = Hud.canvas()
+	local l = UI.text(canvas, {
+		text = text,
+		font = UI.TITLE,
+		size = UDim2.fromOffset(1000, height),
+		pos = UDim2.fromScale(0.5, y),
+		anchor = Vector2.new(0.5, 0.5),
+		color = color,
+		max = height,
+		strokeSize = 7,
+		z = 40,
+	})
+	l.Rotation = math.random(-5, 5)
+	UI.pop(l, 2.2)
+	task.delay(seconds, function()
+		UI.tween(l, 0.25, { TextTransparency = 1, Position = UDim2.fromScale(0.5, y - 0.05) })
+		task.delay(0.3, function()
+			l:Destroy()
+		end)
+	end)
+end
+Flight.slam = slam
 
 local function puff(pos: Vector3, color: Color3, count: number, speed: number, size: number?)
 	local p = Instance.new("Part")
@@ -293,19 +425,37 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	local cruise = cruiseTable(d + 20)
 	local zones = Config.Dimension.zones
 
+	stopCharge()
 	if sparks then
 		sparks.Rate = 0
 	end
+	local me = Players.LocalPlayer
+	Flight.dress(cap, me:GetAttribute("Trail"), me:GetAttribute("CapColor"))
 	trail.Enabled = true
-	Sfx.play("whoosh", 0.8, 0.9)
-	CameraRig.kick(88)
-	CameraRig.shake(0.8, 0.3)
-	ring(CFrame.new(padCF.Position - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(255, 230, 160), 4, 34, 0.5)
-	puff(padCF.Position, Color3.fromRGB(240, 230, 220), 24, 14, 2.5)
+	Audio.play("throw_swing", { volume = 0.8 })
+	Audio.play("launch")
+	CameraRig.kick(if result.perfect then 96 else 88)
+	CameraRig.shake(0.8 + result.power * 0.8, 0.35)
+	-- shockwave: two rings and a dust skirt, bigger with more power
+	local shock = Color3.fromRGB(255, 230, 160)
+	ring(CFrame.new(padCF.Position - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90)), shock, 4, 30 + result.power * 30, 0.5)
+	task.delay(0.08, function()
+		ring(CFrame.new(padCF.Position - Vector3.new(0, 2.2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.new(1, 1, 1), 2, 18 + result.power * 18, 0.4)
+	end)
+	puff(padCF.Position, Color3.fromRGB(240, 230, 220), 24 + math.floor(result.power * 20), 14 + result.power * 10, 2.5)
+	Hud.resetLuck()
+	local zl0 = Config.Dimension.zones[math.clamp(result.zone, 1, #Config.Dimension.zones)].luck
+	local luckBase = result.luck / zl0 -- power, streak, overcharge and boosts; the zones multiply on top
+	Hud.setLuckMult(luckBase, true)
 	if result.perfect then
-		flash(Color3.fromRGB(255, 220, 120), 0.35)
-		Hud.banner(T("perfect"), UI.GOLD, 1.2)
-		Sfx.play("ping", 1.3, 0.8)
+		flash(Color3.fromRGB(255, 220, 120), 0.5)
+		slam(T("perfect"), UI.GOLD, 0.32, 120, 0.9)
+		Audio.play("perfect")
+		-- a short hit-stop: the world holds its breath for a moment
+		local hold = 0
+		while hold < 0.16 do
+			hold += RunService.RenderStepped:Wait()
+		end
 	elseif result.power > 0.75 then
 		Hud.banner(T("throw_great"), Color3.new(1, 1, 1), 1)
 	elseif result.power > 0.45 then
@@ -314,6 +464,11 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 		Hud.banner(T("throw_weak"), Color3.fromRGB(200, 200, 200), 1)
 	end
 	Hud.setFlightMode(true)
+	if result.boosted then
+		Hud.toast(T("luck_boost_left", { n = result.luckLeft }), 2.5, Color3.fromRGB(40, 110, 60))
+	end
+	Audio.music("flight", 0.6, true)
+	local wind = Audio.loop("wind_flight", 0.1)
 
 	local spin = 0
 	local last = padCF.Position
@@ -348,10 +503,11 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 		last = p
 	end
 	-- through the portal: flash, boom ring, the discs flare
-	flash(Color3.fromRGB(200, 140, 255), 0.7, 0.6)
-	Sfx.play("boom", 1.4, 0.7)
-	Sfx.play("ping", 0.7, 0.6)
-	CameraRig.shake(1.2, 0.35)
+	flash(Color3.fromRGB(200, 140, 255), 0.9, 0.7)
+	Audio.play("portal_enter")
+	CameraRig.kick(104)
+	CameraRig.shake(1.4, 0.4)
+	slam(string.upper(T("dim_" .. Config.Dimension.id)), Color3.fromRGB(255, 230, 140), 0.24, 90, 1.1)
 	ring(CFrame.new(portal) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(210, 160, 255), 10, 60, 0.6)
 	if WorldFx.portalDiscs then
 		for _, disc in WorldFx.portalDiscs do
@@ -379,7 +535,8 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 		if scale < 1 and not slowMo then
 			slowMo = true
 			Hud.banner(T("landing"), Color3.new(1, 1, 1), 0.9)
-			Sfx.play("whoosh", 0.6, 0.6)
+			Audio.play("throw_swing", { pitch = 0.6, volume = 0.6 })
+			Audio.musicPitch(0.85)
 		end
 		t += dt * scale
 		local u = math.min(t / flightTime, 1)
@@ -411,8 +568,12 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 		if not boomed and norm > 0.6 then
 			boomed = true
 			ring(CFrame.lookAt(p, p + vel) * CFrame.Angles(0, math.rad(90), 0), Color3.new(1, 1, 1), 6, 46, 0.45)
-			Sfx.play("boom", 1.6, 0.5)
+			Audio.play("sonic_boom")
 			CameraRig.shake(0.7, 0.25)
+		end
+		if wind then
+			wind.Volume = if slowMo then 0.08 else 0.1 + norm * 0.5
+			wind.PlaybackSpeed = 0.8 + norm * 0.5
 		end
 		Hud.setDistance(math.floor(m))
 		Hud.setSpeed(mps * 3.6)
@@ -421,18 +582,32 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 			zoneShown = zi
 			local zc = zones[zi]
 			Hud.banner(T("zone_banner", { zone = T("zone_" .. zc.id), v = Loc.decimal(zc.luck, 1) }), UI.rgb(zc.color), 1.3)
+			Hud.setZone(T("zone_" .. zc.id), UI.rgb(zc.color))
 			if zi > 1 then
-				Sfx.play("ping", 0.8 + zi * 0.1, 0.4)
-				flash(UI.rgb(zc.color), 0.15, 0.4)
+				Audio.play("zone_cross", { pitch = 0.9 + zi * 0.06 })
+				flash(UI.rgb(zc.color), 0.2, 0.4)
+				ring(CFrame.lookAt(p, p + vel) * CFrame.Angles(0, math.rad(90), 0), UI.rgb(zc.color), 6, 40, 0.5)
+				Hud.setLuckMult(luckBase * zc.luck, true)
 			end
+		end
+		-- the luck multiplier keeps creeping up inside a zone, then jumps at the next border
+		do
+			local zc = zones[math.max(zoneShown, 1)]
+			local nextL = if zones[zoneShown + 1] then zones[zoneShown + 1].luck else zc.luck
+			local frac = math.clamp((m - zc.from) / (zc.to - zc.from), 0, 1)
+			Hud.setLuckMult(luckBase * zc.luck * (nextL / zc.luck) ^ (frac * 0.35))
 		end
 		last = p
 	end
 	hideLines()
+	Audio.musicPitch(1)
+	if wind then
+		wind:Destroy()
+	end
 
 	if crash then
 		-- Barrier: crack, peek at the next world, bounce back to the Core with Overcharge (GDD 3.4)
-		Sfx.play("boom", 0.6, 1)
+		Audio.play("barrier_crash")
 		CameraRig.shake(2.4, 0.6)
 		flash(Color3.fromRGB(120, 240, 255), 0.9)
 		local wall = WorldFx.folder and WorldFx.folder:FindFirstChild("BarrierWall", true) :: BasePart?
@@ -477,15 +652,27 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	CameraRig.shake(1.4, 0.35)
 	local zc = zones[math.clamp(result.zone, 1, #zones)]
 	if water then
-		Sfx.play("splash", 1, 0.9)
+		Audio.play("land_water")
 		puff(landPos, Color3.fromRGB(220, 245, 255), 40, 26, 2.2)
 		ring(CFrame.new(landPos + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(200, 240, 255), 3, 26, 0.7)
 	else
-		Sfx.play("boom", 1, 0.8)
+		Audio.play("land_ground")
 		puff(landPos, UI.rgb(zc.color):Lerp(Color3.fromRGB(200, 180, 150), 0.5), 34, 20, 2.4)
 		ring(CFrame.new(landPos + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.rad(90)), UI.rgb(zc.color), 3, 30, 0.6)
 	end
 	Hud.setDistance(math.floor(result.distance))
+	Hud.setLuckMult(result.luck, true)
+	if result.record then
+		slam(T("new_record"), Color3.fromRGB(120, 255, 160), 0.3, 96, 1.1)
+		Audio.play("record")
+		local hold = 0
+		while hold < 0.7 do
+			hold += RunService.RenderStepped:Wait()
+		end
+	end
+	if result.serverBest and #Players:GetPlayers() > 1 then
+		Hud.toast(T("server_best", { player = Players.LocalPlayer.DisplayName, metres = Loc.group(math.floor(result.distance)) }), 3, Color3.fromRGB(110, 70, 20))
+	end
 	return landPos
 end
 

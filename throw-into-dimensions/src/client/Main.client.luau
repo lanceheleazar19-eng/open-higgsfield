@@ -24,10 +24,12 @@ local Poses = require(Client.Poses)
 local Flight = require(Client.Flight)
 local Reveal = require(Client.Reveal)
 local CameraRig = require(Client.CameraRig)
-local Sfx = require(Client.Sfx)
+local Audio = require(Client.Audio)
 
 local T = Loc.T
 local player = Players.LocalPlayer
+
+Audio.start()
 
 -- language: automatic from the Roblox locale until the profile says otherwise (GDD 13.4)
 Loc.set(Loc.fromLocaleId(player.LocaleId))
@@ -85,6 +87,46 @@ Training.init(canvas)
 Poses.start()
 Sanctuary.start()
 
+-- quest tracker (top right) and the Quests badge, from the profile's progress view
+local function questText(id: string, target: number, tutorial: boolean): string
+	return T((if tutorial then "quest_t_" else "quest_d_") .. string.sub(id, 3), { n = Loc.group(target) })
+end
+
+local function refreshQuests(p)
+	local pr = p.progress
+	if not pr then
+		return
+	end
+	Hud.setBadge("quests", (p.claimable or 0) > 0)
+	local tv = pr.tutorial
+	if tv then
+		Hud.setQuest(
+			T("quests_tutorial") .. "  " .. tv.step .. "/" .. tv.total,
+			questText(tv.id, tv.target, true),
+			tv.progress / math.max(tv.target, 1),
+			Loc.group(math.floor(tv.progress)) .. " / " .. Loc.group(tv.target),
+			tv.done
+		)
+		return
+	end
+	for _, e in pr.daily or {} do
+		if not e.claimed then
+			Hud.setQuest(T("quests_daily"), questText(e.id, e.target, false), e.progress / math.max(e.target, 1), Loc.short(math.floor(e.progress)) .. " / " .. Loc.short(e.target), e.done)
+			return
+		end
+	end
+	Hud.setQuest(nil)
+end
+
+local volumesApplied = { -1, -1, -1 }
+local function applyVolumes(st)
+	local m, sf, a = st.musicVol or 0.8, st.sfxVol or 1, st.ambVol or 0.7
+	if m ~= volumesApplied[1] or sf ~= volumesApplied[2] or a ~= volumesApplied[3] then
+		volumesApplied = { m, sf, a }
+		Audio.setVolumes(m, sf, a)
+	end
+end
+
 local profileApplied = false
 local offlineShown = false
 local function onProfile(p)
@@ -93,6 +135,10 @@ local function onProfile(p)
 		profileApplied = true
 		Panels.applyLanguage(p.settings.lang)
 	end
+	if p.settings then
+		applyVolumes(p.settings)
+	end
+	refreshQuests(State.profile or p)
 	if not p.partial and not offlineShown and p.offlinePending then
 		offlineShown = true
 		task.delay(1.2, function()
@@ -106,9 +152,53 @@ if first then
 	onProfile(first)
 end
 
-Net.get("Toast").OnClientEvent:Connect(function(key, params)
-	if type(key) == "string" then
-		Hud.toast(T(key, params), 2.5)
+-- a toast param may itself be a key (a quest or achievement name); resolve it with its target
+local function resolveParam(v: any): any
+	if type(v) ~= "string" then
+		return v
+	end
+	local pr = State.profile and State.profile.progress
+	local id = string.match(v, "^quest_(.+)$")
+	if id then
+		local target = 1
+		if pr and pr.tutorial and pr.tutorial.id == id then
+			target = pr.tutorial.target
+			return T("quest_t_" .. string.sub(id, 3), { n = Loc.group(target) })
+		end
+		for _, e in (pr and pr.daily) or {} do
+			if e.id == id then
+				target = e.target
+			end
+		end
+		local prefix = if string.sub(id, 1, 2) == "t_" then "quest_t_" else "quest_d_"
+		return T(prefix .. string.sub(id, 3), { n = Loc.group(target) })
+	end
+	local aid = string.match(v, "^ach_(.+)$")
+	if aid then
+		local a = pr and pr.achievements and pr.achievements[aid]
+		return T(v, { n = Loc.group(if a then a.target else 1) })
+	end
+	return v
+end
+
+Net.get("Toast").OnClientEvent:Connect(function(key, params, sound)
+	if type(key) ~= "string" then
+		return
+	end
+	local resolved = {}
+	if type(params) == "table" then
+		for k, v in params do
+			resolved[k] = resolveParam(v)
+		end
+	end
+	local gold = sound == "achievement" or key == "quest_ready"
+	Hud.toast(T(key, resolved), if gold then 3.5 else 2.5, if gold then Color3.fromRGB(120, 85, 10) else nil)
+	if type(sound) == "string" then
+		Audio.play(sound)
+	elseif key == "quest_ready" then
+		Audio.play("quest_done")
+	else
+		Audio.play("notify", { volume = 0.5 })
 	end
 end)
 
@@ -133,11 +223,16 @@ end
 
 -- big discoveries from anyone in the server (localized per client)
 Net.get("Announce").OnClientEvent:Connect(function(a)
+	if a.kind == "serverBest" then
+		Hud.toast(T("server_best_beat", { player = a.player, beat = a.beat, metres = Loc.group(a.metres) }), 4, Color3.fromRGB(110, 70, 20))
+		Audio.play("record", { volume = 0.5 })
+		return
+	end
 	local r = Config.Rarities[Config.RarityIndex[a.rarity]]
 	local text = T("announce", { player = a.player, creature = a.species, rarity = T("rarity_" .. a.rarity) }) .. "  " .. T("one_in", { n = Loc.group(a.oneIn) })
 	Hud.toast(text, 4, if r then UI.rgb(r.color):Lerp(Color3.new(0, 0, 0), 0.55) else nil)
 	if r then
-		Sfx.play("ping", 1.2, 0.5)
+		Audio.play("notify", { pitch = 1 + Config.RarityIndex[a.rarity] * 0.05, volume = 0.6 })
 	end
 end)
 
@@ -178,7 +273,7 @@ Hud.callbacks.travel = function(where: string)
 	elseif where == "lab" then
 		teleport(CFrame.lookAt(Vector3.new(62, 27.5, 176), Vector3.new(62, 27.5, 214)))
 	end
-	Sfx.play("whoosh", 1.2, 0.5)
+	Audio.play("zone_cross", { pitch = 1.4, volume = 0.5 })
 end
 
 -- ---------------------------------------------------------------- the launch loop
@@ -275,8 +370,9 @@ local function startCharge()
 	while charge == c do
 		local elapsed = workspace:GetServerTimeNow() - c.t0
 		local pw = Formulas.needle(elapsed)
-		Hud.setNeedle(pw, Formulas.isPerfect(pw, c.center, c.width))
-		Flight.charge(cap, pcf, pw)
+		local sweet = Formulas.isPerfect(pw, c.center, c.width)
+		Hud.setNeedle(pw, sweet)
+		Flight.charge(cap, pcf, pw, sweet)
 		CameraRig.setFov(64 - pw * 8)
 		if not holding then
 			break
@@ -386,6 +482,42 @@ end)
 player.CharacterAdded:Connect(function()
 	if not State.busy then
 		CameraRig.reset()
+	end
+end)
+
+-- ---------------------------------------------------------------- music and ambience by area
+-- Each facility has its own track; the ambience follows the place. Flight and reveals drive the
+-- audio themselves while State.busy is set.
+local PORTAL = Vector3.new(0, 48, 30)
+local function areaOf(pos: Vector3): (string, string)
+	if pos.X > -90 and pos.X < -34 and pos.Z > 150 and pos.Z < 252 then
+		return "gym", "amb_lobby"
+	elseif (Vector3.new(pos.X, 24, pos.Z) - Vector3.new(62, 24, 214)).Magnitude < 34 then
+		return "lab", "amb_lobby"
+	elseif math.abs(pos.X) > 96 then
+		return "sanctuary", "amb_sanctuary"
+	elseif (pos - PORTAL).Magnitude < 42 then
+		return "lobby", "amb_portal"
+	end
+	return "lobby", "amb_lobby"
+end
+
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		if not State.busy then
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				local track, amb = areaOf(root.Position)
+				if Training.active and Training.frenzy then
+					track = "flight" -- FRENZY: the fast track takes over while it lasts
+				end
+				if Audio.currentMusic() ~= track then
+					Audio.music(track, 1.6)
+				end
+				Audio.ambience(amb, 2.5)
+			end
+		end
 	end
 end)
 
