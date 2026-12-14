@@ -228,7 +228,7 @@ El panel «ℹ Probabilidades» muestra **siempre** el valor actual y la tabla r
 
 | Tiempo | Qué pasa | Objetivo |
 |---|---|---|
-| 0:00 | Aparece en su **Estación** (vacía, con 6 pedestales). Un NPC holográfico, la **Doctora Vex** (original), dice una sola frase: «Mantén y suelta». Una flecha apunta al botón LANZAR | Jugar en menos de 10 s, sin texto largo |
+| 0:00 | Aparece en su **Estación** (vacía, con 6 pedestales). Un NPC holográfico, **Dr. Vex** (original), dice una sola frase: «Mantén y suelta». Una flecha apunta al botón LANZAR | Jugar en menos de 10 s, sin texto largo |
 | 0:10 | **Primer lanzamiento guiado:** la franja dorada es muy ancha y está garantizado un Perfecto. Revelación completa | Primer «wow» |
 | 0:30 | **El primer lanzamiento siempre da un Raro** (Ptero-Pip), y **se dice abiertamente** en el tutorial («Tu primera señal está calibrada») | Enganche honesto: no es azar falso, es tutorial anunciado |
 | 0:45 | Se exhibe la criatura en un pedestal y empieza a dar Éter/s | Entender la economía |
@@ -1148,7 +1148,7 @@ tools/  (simulador de economía y validadores de Config con Lune; script de vóx
 |---|---|---|---|
 | **La ola «Throw…» se agota** antes del lanzamiento (finales de marzo-abril de 2027, por las 6 dimensiones) | Media-alta | Alto | La identidad no depende de la ola (mundos, colección); plan B S1 (lanzar con 4 dimensiones si hay retraso); clips de TikTok desde el prototipo para crear expectación |
 | **El contenido (65 criaturas y 6 mundos) retrasa el lanzamiento** | Media | Alto | Proceso de arte validado en la Fase 0; fichas de criatura en dos etapas; arquetipos compartidos; plan B S1 |
-| **Ritmo de entrega de las imágenes de ChatGPT** (unas 630 imágenes) | Media | Alto | Entregas por lotes ligadas a cada fase; hojas de vistas combinadas (4 vistas en 1 imagen); prioridades P0 > P1 > P2 |
+| **Ritmo de entrega de las imágenes de ChatGPT** (unas 620 imágenes) | Media | Alto | Entregas por lotes ligadas a cada fase; hojas de vistas combinadas (4 vistas en 1 imagen); prioridades P0 > P1 > P2 |
 | **Textos cortados o mal traducidos** en español | Media | Medio | Pseudolocalización, pruebas automáticas de claves y revisión del propietario en la Fase 4 |
 | **Se percibe como otro clon** | Media | Alto | Enseñar portales y mundos en el icono, el tráiler y TikTok; mensaje de «0 suerte de pago» |
 | **El proceso de arte no da la calidad** | Media | Alto | Prueba en la Fase 0 con plan B (construcción por bloques o *low-poly*) |
@@ -1174,9 +1174,9 @@ La **lista definitiva y priorizada** está en un documento aparte: **`RECURSOS-V
 
 | Prioridad | Para qué | Imágenes (aprox.) 🔶 |
 |---|---|---|
-| **P0: Puerta estética** | Aprobar el estilo definitivo antes de programar | ~25 |
-| **P1: Prototipo interno** | 3 dimensiones, 33 criaturas, vestíbulo, base, cápsula, UI completa y cinemáticas | ~330 |
-| **P2: Lanzamiento público** | 3 dimensiones más, 32 criaturas, tienda, cosméticos y marketing en inglés | ~280 |
+| **P0: Puerta estética** | Aprobar el estilo definitivo antes de programar | ~28 |
+| **P1: Prototipo interno** | 3 dimensiones, 33 criaturas, vestíbulo, base, cápsula, UI completa y cinemáticas | ~305 |
+| **P2: Lanzamiento público** | 3 dimensiones más, 32 criaturas, tienda, cosméticos y marketing en inglés | ~285 |
 | **P3: Después del lanzamiento** | Actualizaciones, eventos y temporadas | Por lotes |
 
 **Reglas clave:**

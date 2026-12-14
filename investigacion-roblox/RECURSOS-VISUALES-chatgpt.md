@@ -267,7 +267,7 @@ Se entregan **en 3 lotes**, cada uno antes de la fase que lo necesita.
 | P1-L2-08 | **Hojas de reglas de mutación** (5): cada mutación aplicada a 3 arquetipos distintos, con notas de material, brillo, partículas y animación (Eco: copias con retardo; Fractura: piezas flotando) | [REF] | 5 |
 | P1-L2-09 | **Comparativa de tamaños** (Normal → Titánico junto a un avatar) y **regla holográfica** | [REF] | 2 |
 | P1-L2-10 | Storyboards: revelaciones **Común**, **Épica** y **Mítica genérica**, **crecimiento de tamaño** y **barrido de mutación** | [STORY] | 5 |
-| P1-L2-11 | Storyboard: **intro del tutorial** con la Dra. Vex | [STORY] | 1 |
+| P1-L2-11 | Storyboard: **intro del tutorial** con Dr. Vex | [STORY] | 1 |
 | P1-L2-12 | **Dr. Vex** (NPC holográfico): hoja de personaje y 3 expresiones | [REF] | 2 |
 | P1-L2-13 | **Estación (base)**: concepto, planta cenital, pedestal y estados del expositor, y terminales (Bestiario, Mejoras y Ancla) | [REF] | 4 |
 | P1-L2-14 | **Decoraciones** de la base (10 objetos en 2 hojas) | [REF] | 2 |
