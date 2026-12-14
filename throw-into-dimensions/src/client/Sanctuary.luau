@@ -12,6 +12,7 @@ local Config = require(Shared.Config)
 local Loc = require(Shared.Localization)
 local Models = require(Shared.Generated.CreatureModels)
 
+local Audio = require(script.Parent.Audio)
 local Creatures = require(script.Parent.Creatures)
 local WorldFx = require(script.Parent.WorldFx)
 
@@ -69,6 +70,7 @@ local function realSizeTag(model: Model, c, h: number)
 	l.Parent = bb
 end
 
+local lastTick = 0
 local function etherPop(pet: Pet, amount: number)
 	local root = pet.model.PrimaryPart
 	if not root then
@@ -88,6 +90,15 @@ local function etherPop(pet: Pet, amount: number)
 	l.TextStrokeTransparency = 0
 	l.Text = "+" .. Loc.short(amount) .. " 💎"
 	l.Parent = bb
+	local me = game:GetService("Players").LocalPlayer.Character
+	local hrp = me and me:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if hrp and (hrp.Position - root.Position).Magnitude < 60 and os.clock() - lastTick > 0.12 then
+		lastTick = os.clock()
+		Audio.play("ether_tick", { pitch = 0.9 + math.random() * 0.4, volume = 0.35 })
+		if math.random() < 0.08 then
+			Audio.play(if pet.h > 4 then "creature_roar" elseif math.random() < 0.5 then "creature_chirp" else "creature_hop", { pitch = math.clamp(1.8 - pet.h * 0.12, 0.6, 1.6), volume = 0.3 })
+		end
+	end
 	task.spawn(function()
 		local t = 0
 		while t < 1.2 and bb.Parent do

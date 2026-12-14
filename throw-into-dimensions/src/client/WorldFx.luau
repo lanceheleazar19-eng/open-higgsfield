@@ -9,6 +9,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Loc = require(Shared.Localization)
 local CourseData = require(Shared.Generated.CourseData)
+local Progress = require(Shared.Progress)
 
 local Creatures = require(script.Parent.Creatures)
 
@@ -230,6 +231,50 @@ local function plotSigns()
 end
 
 -- ---------------------------------------------------------------- capsules on pads (other players) and in the Lab
+local function rgb(c: { number }): Color3
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+
+-- Cosmetics (v0.3 personalisation): trail colours/width and capsule paint. Used for your own capsule
+-- and for other players' capsules (WorldFx), so everyone sees what you unlocked.
+function WorldFx.dress(cap: Model, trailId: string?, colorId: string?)
+	local root = cap.PrimaryPart
+	if not root then
+		return
+	end
+	local trail = root:FindFirstChildOfClass("Trail")
+	local tdef = trailId and Progress.Trails[trailId]
+	if trail and tdef and tdef.colors then
+		trail.Color = ColorSequence.new(rgb(tdef.colors[1]), rgb(tdef.colors[2]))
+		trail.WidthScale = NumberSequence.new(1.3 * tdef.width, 0.1)
+		trail.Lifetime = 0.7 + (tdef.width - 1) * 0.6
+	end
+	local old = cap:FindFirstChild("Paint")
+	if old then
+		old:Destroy()
+	end
+	local cdef = colorId and Progress.Colors[colorId]
+	if cdef then
+		local hl = Instance.new("Highlight")
+		hl.Name = "Paint"
+		hl.DepthMode = Enum.HighlightDepthMode.Occluded
+		hl.FillTransparency = 0.45
+		hl.OutlineTransparency = 0.6
+		hl.OutlineColor = Color3.new(0, 0, 0)
+		if cdef == "rainbow" then
+			task.spawn(function()
+				while hl.Parent do
+					hl.FillColor = Color3.fromHSV((os.clock() * 0.25) % 1, 0.8, 1)
+					task.wait(0.05)
+				end
+			end)
+		else
+			hl.FillColor = rgb(cdef :: any)
+		end
+		hl.Parent = cap
+	end
+end
+
 local padCapsules: { [number]: { model: Model, id: string } } = {}
 
 function WorldFx.buildCapsule(id: string, scale: number?): Model
@@ -246,13 +291,16 @@ local function refreshPads()
 		local pad = p:GetAttribute("Pad")
 		if p ~= Players.LocalPlayer and pad and pad > 0 then
 			seen[pad] = true
-			local id = p:GetAttribute("Capsule") or "AmberPod"
+			local capId = p:GetAttribute("Capsule") or "AmberPod"
+			local paint = p:GetAttribute("CapColor")
+			local id = capId .. "|" .. tostring(paint)
 			local cur = padCapsules[pad]
 			if not cur or cur.id ~= id then
 				if cur then
 					cur.model:Destroy()
 				end
-				local cap = WorldFx.buildCapsule(id)
+				local cap = WorldFx.buildCapsule(capId)
+				WorldFx.dress(cap, p:GetAttribute("Trail"), paint)
 				cap:PivotTo(WorldFx.padCFrame(pad))
 				cap.Parent = WorldFx.fxFolder
 				padCapsules[pad] = { model = cap, id = id }
@@ -335,6 +383,7 @@ function WorldFx.start()
 		p:GetAttributeChangedSignal("Plot"):Connect(plotSigns)
 		p:GetAttributeChangedSignal("Capsule"):Connect(refreshPads)
 		p:GetAttributeChangedSignal("Pad"):Connect(refreshPads)
+		p:GetAttributeChangedSignal("CapColor"):Connect(refreshPads)
 	end
 	for _, p in Players:GetPlayers() do
 		watch(p)
@@ -350,6 +399,21 @@ function WorldFx.start()
 		task.defer(refreshPads)
 	end)
 	refreshPads()
+	-- titles over every head, localized on each client (the server only stores the title id)
+	task.spawn(function()
+		while true do
+			for _, p in Players:GetPlayers() do
+				local head = p.Character and p.Character:FindFirstChild("Head")
+				local tag = head and head:FindFirstChild("StrengthTag")
+				local lbl = tag and tag:FindFirstChild("TitleLabel") :: TextLabel?
+				if lbl then
+					local id = p:GetAttribute("Title")
+					lbl.Text = if id and id ~= "Rookie" then "« " .. T("title_" .. id) .. " »" else ""
+				end
+			end
+			task.wait(1)
+		end
+	end)
 	local t0 = os.clock()
 	RunService.RenderStepped:Connect(function(dt)
 		local t = os.clock() - t0

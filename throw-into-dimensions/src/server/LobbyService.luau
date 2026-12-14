@@ -60,12 +60,25 @@ local function overhead(player: Player, char: Model)
 	end
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "StrengthTag"
-	gui.Size = UDim2.fromOffset(180, 36)
-	gui.StudsOffset = Vector3.new(0, 2.6, 0)
+	gui.Size = UDim2.fromOffset(200, 60)
+	gui.StudsOffset = Vector3.new(0, 3.1, 0)
 	gui.MaxDistance = 90
 	gui.AlwaysOnTop = false
+	-- the title (cosmetic) above the strength; each client writes it in its own language
+	local title = Instance.new("TextLabel")
+	title.Name = "TitleLabel"
+	title.Size = UDim2.fromScale(1, 0.4)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.FredokaOne
+	title.TextScaled = true
+	title.Text = ""
+	title.TextColor3 = Color3.fromRGB(120, 240, 255)
+	title.TextStrokeTransparency = 0
+	title.TextStrokeColor3 = Color3.fromRGB(20, 20, 40)
+	title.Parent = gui
 	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 1)
+	t.Size = UDim2.fromScale(1, 0.6)
+	t.Position = UDim2.fromScale(0, 0.4)
 	t.BackgroundTransparency = 1
 	t.Font = Enum.Font.FredokaOne
 	t.TextScaled = true

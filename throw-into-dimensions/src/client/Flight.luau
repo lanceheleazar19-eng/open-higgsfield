@@ -12,7 +12,6 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Loc = require(Shared.Localization)
 local CourseData = require(Shared.Generated.CourseData)
-local Progress = require(Shared.Progress)
 
 local Audio = require(script.Parent.Audio)
 local Creatures = require(script.Parent.Creatures)
@@ -107,45 +106,8 @@ function Flight.makeCapsule(id: string?): Model
 	return cap
 end
 
--- Cosmetics (v0.3 personalisation): trail colours/width and capsule paint. Used for your own capsule
--- and for other players' capsules (WorldFx), so everyone sees what you unlocked.
-function Flight.dress(cap: Model, trailId: string?, colorId: string?)
-	local root = cap.PrimaryPart
-	if not root then
-		return
-	end
-	local trail = root:FindFirstChildOfClass("Trail")
-	local tdef = trailId and Progress.Trails[trailId]
-	if trail and tdef and tdef.colors then
-		trail.Color = ColorSequence.new(UI.rgb(tdef.colors[1]), UI.rgb(tdef.colors[2]))
-		trail.WidthScale = NumberSequence.new(1.3 * tdef.width, 0.1)
-		trail.Lifetime = 0.7 + (tdef.width - 1) * 0.6
-	end
-	local old = cap:FindFirstChild("Paint")
-	if old then
-		old:Destroy()
-	end
-	local cdef = colorId and Progress.Colors[colorId]
-	if cdef then
-		local hl = Instance.new("Highlight")
-		hl.Name = "Paint"
-		hl.DepthMode = Enum.HighlightDepthMode.Occluded
-		hl.FillTransparency = 0.45
-		hl.OutlineTransparency = 0.6
-		hl.OutlineColor = Color3.new(0, 0, 0)
-		if cdef == "rainbow" then
-			task.spawn(function()
-				while hl.Parent do
-					hl.FillColor = Color3.fromHSV((os.clock() * 0.25) % 1, 0.8, 1)
-					task.wait(0.05)
-				end
-			end)
-		else
-			hl.FillColor = UI.rgb(cdef :: any)
-		end
-		hl.Parent = cap
-	end
-end
+-- Cosmetics live in WorldFx so other players' capsules wear theirs too.
+Flight.dress = WorldFx.dress
 
 local function fx(cap: Model, name: string): ParticleEmitter?
 	return (cap.PrimaryPart :: BasePart):FindFirstChild(name, true) :: ParticleEmitter?
