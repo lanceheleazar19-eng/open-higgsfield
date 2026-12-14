@@ -189,7 +189,7 @@ Los objetivos de la v0.3 se resumen en la tabla siguiente. Los tiempos se valida
 | **0-30 s** | Aparece frente al portal. Una flecha y el botón LAUNCH palpitan. El primer lanzamiento tiene la zona perfecta ancha (tutorial) y está **garantizado**: Ptero-Pip Rare, con revelación azul | Gratificación inmediata y la primera misión completada («Launch your first capsule»), con recompensa |
 | **30 s-5 min** | 5-10 lanzamientos. Las misiones le llevan al Gym («Do 10 reps») y al Lab («Upgrade Power»). Coloca criaturas en su parcela y ve el Éter subir | Objetivos claros, cada uno con recompensa garantizada y una barra de progreso |
 | **5-15 min** | Compra la Bone Kettlebell y las primeras placas. Supera los 400 m (Steam River). Primer Epic garantizado por el **contador de garantía** | Nueva zona, nueva música, primer Epic con cámara orbital. Logros «Steam River» y «Epic» |
-| **15-30 min** | Mejora Power y Range. Amplía el santuario. Primer Legendary (garantía a los ~70 lanzamientos si la suerte no llega antes) | Fanfarria legendaria. Sube posiciones en la clasificación del servidor y desbloquea el primer título |
+| **15-30 min** | Mejora Power y Range. Amplía el santuario. Primer Legendary (mediana simulada: unos 25 min; la garantía salta a los 400 lanzamientos sin Legendary) | Fanfarria legendaria. Sube posiciones en la clasificación del servidor y desbloquea el primer título |
 | **30-60 min** | Llega a Volcano Slopes (600 m) y luego a Origin Crater. Completa las 3 misiones diarias. Desbloquea un rastro de cápsula y un color nuevo | Personalización visible para los demás, competición del servidor y la cuenta atrás hacia el Mítico |
 | **1-3 h** | Barrier (1.000 m), llave de la D2 y **primer Mítico** (objetivo: mediana entre 2 y 3 h) | La cinemática más espectacular y un anuncio a todo el servidor |
 
@@ -197,11 +197,11 @@ Los objetivos de la v0.3 se resumen en la tabla siguiente. Los tiempos se valida
 
 | Sistema | Diseño |
 |---|---|
-| **Misiones de tutorial** (cadena de 12) | Lanzar, entrenar, comprar la kettlebell, mejorar Power, colocar 3 criaturas, llegar a 400 m, etc. Cada una da Éter o Fuerza garantizados |
+| **Misiones de tutorial** (cadena de 16) | Lanzar, entrenar, comprar la kettlebell, mejorar Power, colocar 3 criaturas, llegar a 300, 400, 600, 800 y 1.000 m, etc. Cada una da Éter, Fuerza o lanzamientos con suerte garantizados |
 | **Misiones diarias** (3 al día, reinicio a las 00:00 UTC) | Elegidas de un catálogo de 12 (lanzamientos, Perfects, combo, distancia, rareza, repeticiones, Éter). La recompensa crece con tu progreso |
 | **Logros** (30) | Distancia, descubrimientos, rarezas, tamaños, mutaciones, fuerza, combo y santuario. **Recompensas garantizadas**: Éter, títulos, rastros y colores de cápsula |
 | **Contador de garantía** (pity, transparente) | Epic garantizado como máximo cada 60 lanzamientos sin Epic o superior; Legendary cada 400. Visible en la ventana de probabilidades. **No incluye el Mítico** (se mantiene el objetivo de 2-3 h con la suerte) |
-| **Personalización** | Rastros de cápsula (6), colores de cápsula (8) y títulos (10), todos **ganados** con logros, nunca comprados. Se ven en el lanzamiento y sobre la cabeza |
+| **Personalización** | Rastros de cápsula (6 + el básico), colores de cápsula (7 + el básico) y títulos (7 + «Rookie»), todos **ganados** con logros, nunca comprados. Se ven en el lanzamiento y sobre la cabeza |
 | **Competición amistosa** | Clasificación del servidor de «mejor lanzamiento de la sesión». Récord personal con aviso «NEW RECORD!». Aviso al servidor cuando alguien supera a otro o consigue un Legendary o mejor |
 
 **Sin Robux ni segunda moneda en la v0.3.** La pregunta sigue abierta: decide tú cuándo y si se añaden.
@@ -234,12 +234,11 @@ Todo el audio es **original**, sintetizado por código (`tools/audio/compose.py`
   | Lugar | Sonidos |
   |---|---|
   | Lobby | brisa y pájaros |
-  | Gym | multitud lejana |
   | Santuario | grillos y agua |
   | Portal | zumbido |
 
 - **Mezcla**:
   - tres grupos (`Music`, `SFX`, `Ambience`) con volumen propio en Ajustes, guardado en el perfil;
   - fundido cruzado de 1,5 s al cambiar de zona;
-  - **ducking**: en Legendary, Mythic y Anomaly la música baja a −18 dB en 0,3 s y entra la secuencia exclusiva; luego vuelve en 1,5 s.
+  - **ducking**: al empezar el contador la música baja al 60 % en 0,3 s; en Legendary, Mythic y Anomaly se silencia del todo (0,05-0,2 s) y suena la secuencia exclusiva, que nunca se atenúa; al cerrar la revelación la música vuelve en 1,5 s.
 - **Subida**: el script genera los archivos en `assets/audio/` y la tabla `AudioIds.luau`. Tú subes los archivos desde Studio (Asset Manager → Bulk Import, gratis) y pegas los IDs. Mientras falten, el juego usa los sonidos que incluye Roblox de serie.

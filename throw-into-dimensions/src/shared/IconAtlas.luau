@@ -1,5 +1,5 @@
--- Original icon atlas (tools/icons/render_icons.py renders voxel icons in Blender into one PNG).
--- Upload assets/icons/TID_Icons.png as a Decal/Image and paste its ID in `image`. Until then every
+-- Original icon atlas (tools/icons/render_icons.py draws 34 voxel icons with PIL into one PNG).
+-- Upload assets/icons/TID_Icons.png as an Image (Asset Manager > Images) and paste its ID in `image`. Until then every
 -- icon is drawn with its emoji fallback, so the UI always works.
 local IconAtlas = {
 	image = "",
