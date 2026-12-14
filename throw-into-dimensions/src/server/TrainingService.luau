@@ -46,6 +46,7 @@ local function stop(player: Player)
 	sessions[player] = nil
 	occupied[s.station] = nil
 	player:SetAttribute("Training", nil)
+	player:SetAttribute("Plates", nil)
 	player:SetAttribute("TrainT0", nil)
 	player:SetAttribute("RepAt", nil)
 	player:SetAttribute("Combo", nil)
@@ -87,6 +88,7 @@ local function start(player: Player, stationName: any)
 	root.Anchored = true
 	root.CFrame = holdCFrame(station, eq.pose)
 	player:SetAttribute("Training", eq.pose)
+	player:SetAttribute("Plates", d.equipment[eq.id] or 0) -- everyone sees the weight you lift
 	player:SetAttribute("TrainT0", t0)
 	return { t0 = t0, equipment = eq.id, plates = d.equipment[eq.id], pump = Sync.pump(d), strength = d.strength }
 end

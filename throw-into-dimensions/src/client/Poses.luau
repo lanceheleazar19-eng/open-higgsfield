@@ -24,15 +24,18 @@ local function lerp(a: number, b: number, u: number): number
 	return a + (b - a) * u
 end
 
--- smooth 0..1..0 lift for a rep that happened `s` seconds ago
+-- 0..1..0 lift for a rep that happened `s` seconds ago (v0.3: explosive up, a held top with a small
+-- overshoot so the effort reads, then a controlled way down)
 local function repLift(s: number): number
 	if s < 0 then
 		return 0
-	elseif s < 0.22 then
-		local u = s / 0.22
-		return 1 - (1 - u) * (1 - u)
-	elseif s < 0.7 then
-		local u = (s - 0.22) / 0.48
+	elseif s < 0.16 then
+		local u = s / 0.16
+		return 1 - (1 - u) ^ 3
+	elseif s < 0.3 then
+		return 1 + math.sin((s - 0.16) / 0.14 * math.pi) * 0.06
+	elseif s < 0.75 then
+		local u = (s - 0.3) / 0.45
 		return 1 - u * u * (3 - 2 * u)
 	end
 	return 0
@@ -43,19 +46,24 @@ end
 local POSES = {}
 
 function POSES.pullup(lift: number, t: number): Pose
-	local sway = math.sin(t * 1.3) * 2
+	-- dead hang breathes and swings a little; the pull tucks the knees (a small kip), the chin clears
+	-- the bar at the top, the legs extend again on the way down
+	local hang = math.clamp(1 - lift * 3, 0, 1)
+	local swing = math.sin(t * 1.6) * 6 * hang
+	local kip = math.sin(math.pi * math.clamp(lift, 0, 1)) * 22
+	local breathe = math.sin(t * 2.4) * 2 * hang
 	return {
-		rs = { lerp(172, 150, lift), 0, lerp(-8, -22, lift) },
-		ls = { lerp(172, 150, lift), 0, lerp(8, 22, lift) },
-		re = { lerp(-4, -95, lift), 0, 0 },
-		le = { lerp(-4, -95, lift), 0, 0 },
-		rh = { lerp(-6, 25, lift), 0, 0 },
-		lh = { lerp(-6, 25, lift), 0, 0 },
-		rk = { lerp(-12, -60, lift), 0, 0 },
-		lk = { lerp(-12, -60, lift), 0, 0 },
-		waist = { sway, 0, 0 },
-		neck = { lerp(-8, 12, lift), 0, 0 },
-		lift = lift * 1.9,
+		rs = { lerp(176, 146, lift), 0, lerp(-6, -26, lift) },
+		ls = { lerp(176, 146, lift), 0, lerp(6, 26, lift) },
+		re = { lerp(-3, -110, lift), 0, 0 },
+		le = { lerp(-3, -110, lift), 0, 0 },
+		rh = { lerp(-4, 30, lift) + kip * 0.6 + swing, 0, 0 },
+		lh = { lerp(-4, 30, lift) + kip * 0.6 + swing, 0, 0 },
+		rk = { lerp(-10, -55, lift) - kip, 0, 0 },
+		lk = { lerp(-14, -65, lift) - kip, 0, 0 },
+		waist = { breathe - swing * 0.4 + lift * 6, 0, 0 },
+		neck = { lerp(-10, 18, lift), 0, 0 },
+		lift = lift * 2.1,
 	}
 end
 
@@ -165,6 +173,9 @@ type Rig = {
 	motors: { [string]: Motor6D },
 	weight: number,
 	held: Model?,
+	heldPlates: number?,
+	belt: Model?,
+	beltN: number?,
 }
 
 local rigs: { [Model]: Rig } = {}
@@ -221,7 +232,11 @@ local function rigOf(char: Model): Rig?
 end
 
 -- a small bone kettlebell welded to the hands while training on the kettlebell station
-local function holdKettlebell(char: Model, rig: Rig, on: boolean)
+local function holdKettlebell(char: Model, rig: Rig, on: boolean, plates: number)
+	if on and rig.held and rig.heldPlates ~= plates then
+		rig.held:Destroy()
+		rig.held = nil
+	end
 	if on and not rig.held then
 		local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
 		if not hand then
@@ -231,7 +246,8 @@ local function holdKettlebell(char: Model, rig: Rig, on: boolean)
 		m.Name = "HeldKettlebell"
 		local ball = Instance.new("Part")
 		ball.Shape = Enum.PartType.Ball
-		ball.Size = Vector3.new(1.5, 1.5, 1.5)
+		local d = 1.5 + math.min(plates, 12) * 0.13 -- the bell grows with your plates
+		ball.Size = Vector3.new(d, d, d)
 		ball.Color = Color3.fromRGB(70, 62, 58)
 		ball.Material = Enum.Material.Basalt
 		ball.CanCollide = false
@@ -248,7 +264,7 @@ local function holdKettlebell(char: Model, rig: Rig, on: boolean)
 		handle.Parent = m
 		local hcf = (hand :: BasePart).CFrame * CFrame.new(0, -0.9, 0)
 		handle.CFrame = hcf
-		ball.CFrame = hcf * CFrame.new(0, -0.85, 0)
+		ball.CFrame = hcf * CFrame.new(0, -0.1 - d / 2, 0)
 		for _, p in { ball, handle } do
 			local w = Instance.new("WeldConstraint")
 			w.Part0 = hand :: BasePart
@@ -257,10 +273,54 @@ local function holdKettlebell(char: Model, rig: Rig, on: boolean)
 		end
 		m.Parent = char
 		rig.held = m
+		rig.heldPlates = plates
 	elseif not on and rig.held then
 		rig.held:Destroy()
 		rig.held = nil
 	end
+end
+
+-- weight progression on the pull-up bar: plates hang from a dip belt, one disc per plate (max 8)
+local PLATE_COLORS = { Color3.fromRGB(220, 60, 50), Color3.fromRGB(50, 110, 220), Color3.fromRGB(240, 190, 40), Color3.fromRGB(60, 170, 80) }
+local function holdPlates(char: Model, rig: Rig, plates: number)
+	local n = math.min(plates, 8)
+	if rig.belt and rig.beltN ~= n then
+		rig.belt:Destroy()
+		rig.belt = nil
+	end
+	if n <= 0 or rig.belt then
+		return
+	end
+	local torso = (char:FindFirstChild("LowerTorso") or char:FindFirstChild("Torso")) :: BasePart?
+	if not torso then
+		return
+	end
+	local m = Instance.new("Model")
+	m.Name = "DipBelt"
+	local base = torso.CFrame * CFrame.new(0, -1.9, -0.7)
+	local function piece(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?, mat: Enum.Material?)
+		local p = Instance.new("Part")
+		p.Size = size
+		p.CFrame = cf
+		p.Color = color
+		p.Material = mat or Enum.Material.SmoothPlastic
+		if shape then
+			p.Shape = shape
+		end
+		p.CanCollide, p.CanQuery, p.CanTouch, p.Massless, p.CastShadow = false, false, false, true, false
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = torso
+		w.Part1 = p
+		w.Parent = p
+		p.Parent = m
+	end
+	piece(Vector3.new(0.12, 1.2, 0.12), torso.CFrame * CFrame.new(0, -1.3, -0.65), Color3.fromRGB(60, 60, 66), nil, Enum.Material.Metal) -- chain
+	for i = 1, n do
+		local dsz = 1.6 - (i - 1) * 0.06
+		piece(Vector3.new(0.22, dsz, dsz), base * CFrame.new(0, 0, -0.05 + (i - 1) * 0.24) * CFrame.Angles(0, math.rad(90), 0), PLATE_COLORS[(i - 1) % 4 + 1], Enum.PartType.Cylinder)
+	end
+	m.Parent = char
+	rig.belt, rig.beltN = m, n
 end
 
 local function setJoint(rig: Rig, key: string, a: Angles?, w: number)
@@ -338,7 +398,9 @@ function Poses.start()
 			if name then
 				active[char] = name
 			end
-			holdKettlebell(char, rig, name == "kettlebell")
+			local plates = (player:GetAttribute("Plates") :: number?) or 0
+			holdKettlebell(char, rig, name == "kettlebell", plates)
+			holdPlates(char, rig, if name == "pullup" then plates else 0)
 			if rig.weight > 0.01 then
 				local last = active[char]
 				if last and POSES[last] then
