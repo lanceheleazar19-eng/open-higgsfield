@@ -1,8 +1,16 @@
-# THROW INTO DIMENSIONS: Game Design Document v1.0 (propuesta para aprobar)
+# THROW INTO DIMENSIONS: Game Design Document v1.1
 
-> **Estado:** diseño **pendiente de aprobación**. No se ha escrito código ni se ha generado ninguna imagen.
+> **Estado:** el propietario aprobó la **dirección general** de la v1.0. Esta **v1.1** incorpora sus cambios. **El código sigue bloqueado hasta que se apruebe la estética definitiva** (Puerta P0). No se ha escrito código ni se ha generado ninguna imagen.
 > **Fecha:** 14 de diciembre de 2026 · **Autor del documento:** Claude Code (desarrollador principal) · **Aprueba:** el propietario y director del proyecto · **Dirección de arte:** ChatGPT
-> **Documentos previos:** `INFORME.md` (mercado y 24 competidores) e `INFORME-2-tres-conceptos.md` (estudio de los tres conceptos).
+> **Documentos relacionados:** `INFORME.md` (mercado y 24 competidores), `INFORME-2-tres-conceptos.md` (estudio de los tres conceptos) y **`RECURSOS-VISUALES-chatgpt.md`** (lista definitiva de imágenes para ChatGPT).
+>
+> **Cambios de la v1.1 (decididos por el propietario):**
+> - 3 dimensiones en el prototipo interno y **6 en el lanzamiento público**; se añaden Pharaoh's Curse, Olympus Heights y Starfall Void.
+> - **65 criaturas originales** (60 y 5 Anomalías).
+> - **Inglés como idioma principal y español completo** desde el lanzamiento, con un sistema de localización centralizado (§13.4).
+> - Nombre, logo y marca en inglés.
+> - ChatGPT genera **todas** las referencias visuales.
+> - Economía recalculada para 6 dimensiones (§3.5 y §10); plan y alcance actualizados (§19 y §20).
 
 ## Leyenda de fiabilidad
 
@@ -26,32 +34,41 @@
    - **mundos completos** en lugar de franjas de color;
    - **ancla y sobrecarga**, para que ningún mundo quede obsoleto;
    - **cero suerte de pago**, explicada abiertamente como argumento de confianza.
-3. Encaja con el algoritmo de Roblox, que desde junio de 2026 premia la **retención a 28 días** ✅, gracias a la colección con sentido (bestiario, récords, base y primeros descubrimientos mundiales).
+3. Encaja con el algoritmo de Roblox, que desde junio de 2026 premia la **retención a 28 días** ✅, gracias a la colección con sentido (bestiario, récords, base y primeros descubrimientos mundiales). Con 6 dimensiones, un jugador de 1 h al día tarda **unas 5 semanas** en llegar a la última 🔶, justo la ventana que mide Roblox.
 
-**Alcance MVP (realista):**
-- 3 dimensiones, 30 criaturas y 3 Anomalías secretas.
-- Base personal y visitas dentro del servidor.
-- 11 pantallas de UI en PC, móvil, tableta y mando.
-- Tienda solo cosmética.
-- **Unas 9-11 semanas a tiempo parcial** hasta el lanzamiento público 🔶.
+### Alcance aprobado por el propietario (v1.1)
 
-### Decisiones que necesito que apruebes (resumen; el detalle está en cada sección)
-
-| # | Decisión | Mi recomendación |
+| | Prototipo interno | Lanzamiento público |
 |---|---|---|
-| D1 | Sistema **Ancla + Sobrecarga** en vez de «más lejos = siempre mejor» | ✅ Aprobar (§2.1) |
-| D2 | **3 dimensiones** en el lanzamiento (Isla Primordial, Mares Corsarios y Reino de los Dragones) y el resto como actualizaciones | ✅ Aprobar (§5) |
-| D3 | La «Dimensión Desconocida» pasa a ser un **fenómeno transversal (Anomalías)**, no un mundo | ✅ Aprobar (§6.6) |
-| D4 | Renombrar dimensiones para evitar parecidos con marcas o con la competencia | ✅ Aprobar (§5.3) |
-| D5 | Mutaciones propias (Áurea, **Eco**, **Invertida**, Prisma, **Fractura**) en vez del Gold/Diamond/Rainbow de la competencia | ✅ Aprobar (§6.4) |
-| D6 | **Sin intercambio** entre jugadores en el MVP | ✅ Aprobar (§9) |
-| D7 | Estilo artístico: **vóxel «juguete»** con prueba técnica obligatoria en la Fase 0 | Decidir tras la prueba (§18) |
-| D8 | Título final: mantener «Throw into Dimensions» o una alternativa | Ver opciones (§16) |
-| D9 | No vender Éter (moneda) con Robux en el MVP | ✅ Aprobar (§11) |
-| D10 | Crear un **repositorio nuevo y privado** solo para el juego | ✅ Aprobar (§17.1) |
-| D11 | Anuncios premiados (Rewarded Video) que dan +50 % de Éter de vuelo durante 10 min (nunca suerte), solo a partir de 2.000 visitantes al mes | Opcional; decides tú (§11.2) |
+| Dimensiones | 3: Primordial Isle, Buccaneer Seas y Dragonhold | **6:** las 3 anteriores más **Pharaoh's Curse**, **Olympus Heights** y **Starfall Void** |
+| Criaturas | 30 y 3 Anomalías | **60 y 5 Anomalías = 65 criaturas originales**, sin contar tamaños ni mutaciones |
+| Idiomas | Inglés y español desde el primer día (sistema centralizado) | **Inglés (principal y por defecto) y español completo**; preparado para añadir más |
+| Arte | ChatGPT genera **todas** las referencias visuales originales; Claude las implementa | — |
+| Plazo 🔶 | ~6-7,5 semanas desde que se apruebe la estética | **~12-15,5 semanas** desde que se apruebe la estética |
+| Futuras actualizaciones | — | Neon Grid, Toxic Fallout Fields, Glacier Realm (evento) y dimensiones nuevas por diseñar |
 
----
+**Terminología:** en este documento, **«MVP» = el lanzamiento público** (6 dimensiones). El «prototipo interno» es el hito previo de 3 dimensiones (§20).
+
+**Bloqueo:** **no se programa nada hasta aprobar la estética definitiva** (Puerta P0 del documento de recursos visuales).
+
+### Estado de las decisiones
+
+| # | Decisión | Estado |
+|---|---|---|
+| D1 | Ancla + Sobrecarga | ✅ Aprobada (dirección general) |
+| D2 | Dimensiones | ✅ **Cambiada por el propietario:** 3 en el prototipo y 6 en el lanzamiento (§5) |
+| D3 | La «Dimensión Desconocida» pasa a ser Anomalías | ✅ Aprobada; ahora son **5 Anomalías** (§6.6) |
+| D4 | Renombrar dimensiones | ✅ Aprobada, con el nombre del propietario **Pharaoh's Curse** |
+| D5 | Mutaciones propias | ✅ Aprobada |
+| D6 | Sin intercambio en el lanzamiento | ✅ Aprobada |
+| D7 | Estilo artístico | ⏳ **Pendiente: Puerta P0** (ChatGPT propone y el propietario elige) |
+| D8 | Título | ✅ Nombre, logo y marca **en inglés**: «Throw into Dimensions!». El subtítulo «RIFT» sigue siendo una propuesta |
+| D9 | No vender Éter | ✅ Aprobada |
+| D10 | Repositorio privado solo para el juego | ✅ Aprobada (dirección general) |
+| D11 | Rewarded Video para el Éter de vuelo | ⏳ Pendiente (se decide antes de la Fase 4; no bloquea) |
+| **L1** | **Nombres propios** (dimensiones, criaturas, Anomalías, cápsulas, la NPC) **en inglés en todos los idiomas**; se traduce todo lo demás | ⏳ **Nueva, recomendada** (§13.4) |
+| **L2** | Español **neutro** («tú», sin regionalismos) para España y Latinoamérica | ⏳ **Nueva, recomendada** (§13.4) |
+| **S1** | Plan B de plazo: si las dimensiones 4-6 se retrasan más de 2 semanas, lanzar con 4 y publicar la 5 y la 6 en las 2-3 semanas siguientes | ⏳ **Nueva, recomendada** (§19) |
 
 ## 1. Visión, pilares y público
 
@@ -67,7 +84,7 @@
 5. **Hecho para compartir.** Modo cine, captura de clips y momentos «1 en 75 millones».
 
 **Público objetivo 🔶:** jugadores de Roblox de 9 a 16 años, con mayoría en móvil. Mercados principales: EE. UU., Latinoamérica, España, Brasil y Filipinas, según la audiencia que mostraron los TikTok del primer informe 🟡.
-**Idiomas:** inglés por defecto; español y portugués (Brasil) con LocalizationTable, más la traducción automática de Roblox para el resto.
+**Idiomas:** **inglés** (principal y por defecto) y **español completo** desde el lanzamiento, con detección automática y selector en Ajustes. Un sistema centralizado permite añadir más idiomas, con el portugués de Brasil como candidato. Detalle en el §13.4.
 
 ---
 
@@ -76,22 +93,27 @@
 Me pediste que fuera crítico. Estos son los puntos de la propuesta original que, tal como estaban, **harían daño al juego**, y la alternativa que propongo.
 
 ### 2.1 «Más lejos = más dimensiones» deja obsoletos los mundos anteriores ❌ → Ancla + Sobrecarga ✔️
-- **Problema:** si lo mejor siempre está más lejos, la Isla Primordial deja de importar a la media hora. Es justo el diseño de TFFA ✅ (zonas lineales). Con 10 mundos, el 90 % del arte que pagamos con tiempo de desarrollo se vería unos minutos y se olvidaría.
+- **Problema:** si lo mejor siempre está más lejos, Primordial Isle deja de importar a la media hora. Es justo el diseño de TFFA ✅ (zonas lineales). Con 10 mundos, el 90 % del arte que pagamos con tiempo de desarrollo se vería unos minutos y se olvidaría.
 - **Alternativa:**
   - **Ancla dimensional.** El jugador elige su **destino** entre las dimensiones desbloqueadas, y la cápsula siempre atraviesa en vuelo los mundos anteriores.
   - **Sobrecarga.** Si tu motor es más potente de lo que necesita esa dimensión, la distancia sobrante se convierte en **suerte extra allí**.
   - **Efecto:** volver a un mundo antiguo con un motor de nivel alto completa su bestiario, sus tamaños y sus mutaciones muy rápido. Todo el contenido sigue siendo útil y el jugador siempre tiene una decisión que tomar: ¿más dinero en el mundo nuevo o completar colecciones en el antiguo?
 
-### 2.2 Diez dimensiones en el lanzamiento es inviable ❌ → 3 en el lanzamiento y 1 cada 2-3 semanas ✔️
-- Cada dimensión necesita:
-  - 10 criaturas con modelo, animación y sonido;
-  - 6 módulos de recorrido, un portal, un diorama de aterrizaje y una paleta de iluminación;
-  - glifos, música y un hábitat para la base.
-- Diez a la vez multiplicaría por cuatro el MVP. Además, las **actualizaciones frecuentes** son lo que mantiene vivos a estos juegos: *Throw Lucky Blocks for Brainrots* murió sin contenido nuevo (en una foto posterior, su pico de 24 h era de 20 jugadores 🟡). Tener 7 dimensiones ya diseñadas es tener **un calendario de actualizaciones para 4-5 meses**.
+### 2.2 Diez dimensiones de salida es inviable ❌ → 3 en el prototipo y 6 en el lanzamiento ✔️ (decisión del propietario)
+- **v1.0 proponía 3 dimensiones en el lanzamiento.** El propietario ha decidido **3 para el prototipo interno y 6 para el lanzamiento público**. Es un buen punto medio:
+  - el prototipo valida la diversión con poco contenido;
+  - el lanzamiento llega con **mucho más contenido** que la competencia directa en su estreno, lo que encaja con la retención a 28 días.
+- **Coste de la decisión (para que conste):**
+  - 30 criaturas y 3 dimensiones de entorno más, y unas **3-4 semanas** extra hasta el lanzamiento público.
+  - Si la ola de tendencia «Throw…» se enfría, llegamos más tarde. Por eso propongo el plan B **S1** (§19).
+- **Las otras 4 propuestas de v1.0** (Neon Grid, Toxic Fallout Fields, Glacier Realm y la Desconocida, ahora Anomalías) y las dimensiones nuevas que diseñemos forman el **calendario de actualizaciones**. *Throw Lucky Blocks for Brainrots* demostró que un juego sin contenido nuevo muere en semanas 🟡.
 
-### 2.3 La «Dimensión Desconocida» como mundo ❌ → Anomalías transversales ✔️
+### 2.3 La «Dimensión Desconocida» como mundo ❌ → 5 Anomalías transversales ✔️
 - Un mundo «secreto» al final de la cola lo vería solo el 1 % de los jugadores.
-- **Alternativa:** las **Anomalías** pueden aparecer en **cualquier** dimensión con una probabilidad fija y pública (§6.6). Así cualquier jugador, incluso en su primer minuto, *puede* encontrar un secreto, y eso es lo que genera clips («mi primer lanzamiento y me sale ESTO»).
+- **Alternativa:** las **5 Anomalías** pueden aparecer en **cualquier** dimensión con una probabilidad fija y pública (§6.6). Así cualquier jugador, incluso en su primer minuto, *puede* encontrar un secreto, y eso es lo que genera clips («mi primer lanzamiento y me sale ESTO»).
+- **Identidad separada de Starfall Void:**
+  - **Starfall** es belleza cósmica: estrellas, nebulosas y colores cálidos.
+  - **La Grieta** es la realidad rota: estática, *glitch*, negro y rojo-magenta.
 
 ### 2.4 Solapamientos y riesgos de nombre ❌ → renombrar ✔️ (§5.3)
 - «Nuclear Wasteland» ya es el nombre de una zona de TFFA 🟡.
@@ -171,20 +193,28 @@ Me pediste que fuera crítico. Estos son los puntos de la propuesta original que
 
 Cada dimensión es un tramo de distancia con 5 zonas iguales:
 
-| Zona | Nombre (ej. Isla Primordial) | Suerte de zona |
+| Zona | Nombre (ej. Primordial Isle) | Suerte de zona |
 |---|---|---|
-| 1 | Playa de Ámbar | ×1 |
-| 2 | Selva de Helechos | ×1,5 |
-| 3 | Río de Vapor | ×2,5 |
-| 4 | Laderas del Volcán | ×4 |
-| 5 | **Núcleo**: Cráter de Origen | ×6 |
+| 1 | Amber Beach | ×1 |
+| 2 | Fern Jungle | ×1,5 |
+| 3 | Steam River | ×2,5 |
+| 4 | Volcano Slopes | ×4 |
+| 5 | **Núcleo**: Origin Crater | ×6 |
 
-| Dimensión | Tramo (metros) 🔶 | Llave para desbloquear 🔶 |
-|---|---|---|
-| D1 Isla Primordial | 0 – 1.000 | — |
-| D2 Mares Corsarios | 1.000 – 6.000 | 100.000 Éter (hay que haber alcanzado la Barrera una vez) |
-| D3 Reino de los Dragones | 6.000 – 36.000 | 60.000.000 Éter |
-| D4+ (actualizaciones) | ×6 por dimensión | se ajustará con datos reales |
+| Dimensión | Tramo (metros) 🔶 | Multiplicador de ingreso 🔶 | Llave 🔶 (requiere haber llegado a su Barrera) | En el prototipo |
+|---|---|---|---|---|
+| D1 Primordial Isle | 0 – 1.000 | ×1 | — | ✅ |
+| D2 Buccaneer Seas | 1.000 – 6.000 | ×15 | 100 K Éter | ✅ |
+| D3 Dragonhold | 6.000 – 36.000 | ×200 | 60 M | ✅ |
+| D4 Pharaoh's Curse | 36.000 – 216.000 | ×3.000 | 5 B (5.000 millones) | — |
+| D5 Olympus Heights | 216.000 – 1.296.000 | ×50.000 | 100 B | — |
+| D6 Starfall Void | 1.296.000 – 7.776.000 | ×800.000 | 6 T (6 billones) | — |
+
+**Orden de las dimensiones (por qué este):**
+1. Las tres primeras siguen una escalada de poder: dinosaurios, monstruos marinos y dragones.
+2. **Pharaoh's Curse** abre la segunda mitad con terror suave y un cambio de paleta fuerte (arena y oro).
+3. **Olympus Heights** es el clímax mitológico, la «tierra de los dioses».
+4. **Starfall Void** es el final cósmico: lo más lejos que se puede lanzar.
 
 **Sobrecarga:** si la distancia supera el final de la dimensión de destino, se aterriza en el Núcleo con `Sobrecarga = 1 + min(4, log2(distancia / fin_de_la_dimensión))`, que va de ×1 a ×5 🔶.
 
@@ -206,79 +236,90 @@ El panel «ℹ Probabilidades» muestra **siempre** el valor actual y la tabla r
 | ~3:00 | Primera mejora de Motor (está iluminada) | Bucle de mejora |
 | ~4:00 | Llega a la zona 3 y «suerte ×2,5» se ve en la barra | Entender la zona |
 | 5-8 min | Primer Épico probable (la simulación da un mediana de ~7 min) | Pico de emoción |
-| ~8 min | Se abre el Bestiario: «Has descubierto 6/10 en la Isla Primordial» | Objetivo de colección |
-| ~10 min | Primer choque con la **Barrera** de los Mares Corsarios (se ve el mar al otro lado) | Promesa del siguiente mundo |
+| ~8 min | Se abre el Bestiario: «Has descubierto 6/10 en Primordial Isle» | Objetivo de colección |
+| ~10 min | Primer choque con la **Barrera** de Buccaneer Seas (se ve el mar al otro lado) | Promesa del siguiente mundo |
 | ~29 min | Desbloquea la segunda dimensión (mediana de la simulación) | Primera gran meta |
 
 ---
 
 ## 4. Ritmo objetivo de la progresión (simulación 🔶)
 
-Datos: 40 jugadores virtuales, un lanzamiento cada 10 s, entre un 15 y un 70 % de Perfectos, compra voraz de mejoras y curvas de la §10.
+Datos de la simulación v1.1:
+- **Partidas:** 6 dimensiones; 20 jugadores virtuales para los hitos iniciales y 8 para los largos.
+- **Jugador virtual:** un lanzamiento cada 10 s y entre un 15 y un 70 % de Perfectos.
+- **Economía:** compra voraz de mejoras con las curvas de la §10.
 
 | Hito | Mediana simulada | Objetivo de diseño |
 |---|---|---|
-| Primer Épico | ~7 min | < 10 min |
-| Primer Legendario | ~19 min | 15-30 min |
-| Desbloquear D2 | ~29 min | 30-45 min |
-| Desbloquear D3 | ~3,9 h | 3-4 h |
-| Primer Mítico | ~70 % de los jugadores en 14 h (mediana ~3,5 h) | Que sea un acontecimiento, no algo rutinario |
-| Llegar al Núcleo de D3 | > 14 h | Contenido de largo plazo |
-| Bestiario MVP al 100 % (sin Anomalías) | ~20-40 h (estimado) | Cola larga: tamaños, mutaciones, récords y Anomalías |
+| Primer Épico | ~7-8 min | < 10 min |
+| Primer Legendario | ~20 min | 15-30 min |
+| Desbloquear D2 Buccaneer Seas | ~30 min | 25-35 min |
+| Desbloquear D3 Dragonhold | ~2,7 h | 2,5-3,5 h |
+| Primer Mítico | ~2 h (lo consigue el 70-85 % en 4 h) | Un acontecimiento, no rutina |
+| Desbloquear D4 Pharaoh's Curse | ~8 h | 7-9 h |
+| Desbloquear D5 Olympus Heights | ~15 h | 15-20 h |
+| Desbloquear D6 Starfall Void | ~34 h | 30-40 h |
+| Bestiario al 100 % (60 criaturas, sin Anomalías) | ~60-100 h (estimado) | Cola larga: tamaños, mutaciones, récords y Anomalías |
 
-Una conclusión de la simulación: **la habilidad apenas cambia la velocidad** (D2 a los 34, 34 y 33 min con un 15, 40 y 70 % de Perfectos). Es intencionado. La habilidad se nota en **tamaños, rachas y récords**, que es lo que se presume en TikTok.
+**Lecturas:**
+- **La habilidad apenas cambia la velocidad.** Con un 15 % de Perfectos, la D2 llega a los 32 min; con un 70 %, a los 31. Es intencionado: la habilidad se nota en **tamaños, rachas y récords**, que es lo que se presume en TikTok.
+- **El prototipo de 3 dimensiones usa las mismas curvas.** Un probador llega a Dragonhold en una sesión larga (~2,7 h) y puede valorar los tres mundos.
+- **Con 1 h de juego al día**, la D6 llega hacia el día 30-35. Encaja con la retención a 28 días que mide Roblox ✅.
 
----
+## 5. Dimensiones: prototipo, lanzamiento y actualizaciones
 
-## 5. Dimensiones: lanzamiento frente a actualizaciones
+### 5.1 Plan aprobado
 
-### 5.1 Criterios de elección
-Atractivo para niños, contraste visual entre mundos (paleta), escalada de poder (de dinosaurios a monstruos marinos y a dragones), coste de producción y riesgo de propiedad intelectual.
+| Orden | Dimensión (nombre oficial EN) | ES (solo si se rechaza L1) | Prototipo | Lanzamiento | Temática |
+|---|---|---|---|---|---|
+| D1 | **Primordial Isle** | Isla Primordial | ✅ | ✅ | Dinosaurios y prehistoria |
+| D2 | **Buccaneer Seas** | Mares Corsarios | ✅ | ✅ | Piratas y monstruos marinos |
+| D3 | **Dragonhold** | Reino de los Dragones | ✅ | ✅ | Fantasía medieval y dragones |
+| D4 | **Pharaoh's Curse** | La Maldición del Faraón | — | ✅ | Antiguo Egipto con terror suave |
+| D5 | **Olympus Heights** | Cumbres del Olimpo | — | ✅ | Mitología griega |
+| D6 | **Starfall Void** | Vacío Estelar | — | ✅ | Cosmos |
+| Transversal | **The Rift** (Anomalías) | La Grieta | 3 Anomalías | 5 Anomalías | Realidad rota (*glitch*) |
 
-### 5.2 Evaluación de tus 10 propuestas 🔶
+### 5.2 Calendario de actualizaciones tras el lanzamiento 🔶
 
-| # | Tu propuesta | Atractivo | Contraste visual | Coste | Riesgo de PI o solape | Decisión |
-|---|---|---|---|---|---|---|
-| 1 | Jurassic Island | Muy alto (los dinosaurios funcionan: *Ride a Dino*, de 39 K a 110 K de pico 🟡) | Verde/naranja | Medio | Medio por el nombre | **LANZAMIENTO (D1)**, renombrada |
-| 4 | Pirate Seas | Alto | Turquesa/oro | Medio (agua estilizada) | Bajo | **LANZAMIENTO (D2)** |
-| 5 | Medieval Kingdom (dragones) | Muy alto (techo «legendario» natural) | Púrpura/piedra/fuego | Medio-alto | Bajo | **LANZAMIENTO (D3)** |
-| 3 | Ancient Egypt | Alto (momias, escarabajos, esfinges: terror suave) | Arena/lapislázuli | Medio | Bajo | **Actualización 1** |
-| 6 | Mythical Olympus | Alto | Blanco/oro/cielo | Medio | Bajo (mitología de dominio público) | **Actualización 2** (los grifos se quedan en Dragones; Olimpo se queda con quimera, pegaso, hidra y cancerbero) |
-| 8 | Cybernetic World | Medio-alto | Neón cian/magenta | **Bajo** (geometría simple con brillo) | Bajo | **Actualización 3** |
-| 7 | Nuclear Wasteland | Medio | Verde tóxico | Bajo | **Alto:** ya es una zona de TFFA 🟡 | **Actualización 4**, renombrada |
-| 9 | Cosmic Void | Alto | Negro/violeta/estrellas | Bajo | Se solapaba con la Desconocida | **Actualización 5** (final de temporada) |
-| 2 | Frozen Kingdom | Alto en invierno | Blanco/azul | Medio | Medio por el nombre | **Evento de temporada** (invierno de 2027), renombrada |
-| 10 | Unknown Dimension | Muy alto | — | — | — | **Se convierte en el sistema de Anomalías** (§6.6) |
-
-### 5.3 Nombres propuestos (EN/ES)
-
-| Original | EN | ES |
+| Actualización | Contenido | Nota |
 |---|---|---|
-| Jurassic Island | **Primordial Isle** | **Isla Primordial** |
-| Pirate Seas | **Buccaneer Seas** | **Mares Corsarios** |
-| Medieval Kingdom | **Dragonhold** | **Reino de los Dragones** |
-| Ancient Egypt | **Sands of the Pharaohs** | **Arenas de los Faraones** |
-| Mythical Olympus | **Olympus Heights** | **Cumbres del Olimpo** |
-| Cybernetic World | **Neon Grid** | **Red de Neón** |
-| Nuclear Wasteland | **Toxic Fallout Fields** | **Yermo Mutante** |
-| Cosmic Void | **Starfall Void** | **Vacío Estelar** |
-| Frozen Kingdom | **Glacier Realm** (evento) | **Reino Glaciar** |
-| Unknown Dimension | **The Rift** (Anomalías) | **La Grieta** |
+| +2-3 semanas | **Neon Grid** (mundo ciberdigital) | Barato de producir (geometría con brillo) |
+| +5-6 semanas | **Toxic Fallout Fields** (el «Nuclear Wasteland» renombrado) | El nombre evita la zona homónima de TFFA 🟡 |
+| Invierno de 2027 | **Glacier Realm** (evento de temporada) | Era el «Frozen Kingdom» de v1.0 |
+| Cada 2-3 semanas | Dimensiones nuevas por diseñar (candidatas: islas de faroles espirituales, cielo de relojería, selva de cristal) y eventos | Se decidirá con los datos del lanzamiento |
 
-### 5.4 Identidad audiovisual de cada dimensión del MVP
+### 5.3 Reglas de nombres
+- **Nombres oficiales en inglés.** Siguen la decisión de marca en inglés y la recomendación L1 (§13.4).
+- **Se evitan los nombres de franquicias:**
+  - «Primordial» en lugar de «Jurassic»;
+  - «Glacier» en lugar de «Frozen»;
+  - «Toxic Fallout Fields» en lugar de «Nuclear Wasteland», que ya es una zona de TFFA.
+- **Comprobación antes de cerrarlos:** buscaré cada nombre en Roblox y en internet antes de la producción.
 
-| | Isla Primordial | Mares Corsarios | Reino de los Dragones |
+### 5.4 Identidad audiovisual de las 6 dimensiones
+
+| | Primordial Isle | Buccaneer Seas | Dragonhold |
 |---|---|---|---|
 | Paleta | Verde helecho, naranja lava, ámbar | Turquesa, arena blanca, oro y madera | Púrpura nocturno, piedra gris, fuego y oro |
 | Hora/clima | Amanecer cálido con neblina | Mediodía brillante; tormenta en el Núcleo | Anochecer con lunas dobles |
-| Zonas | Playa de Ámbar → Selva de Helechos → Río de Vapor → Laderas del Volcán → **Cráter de Origen** | Arrecife → Isla del Tesoro → Cementerio de Barcos → Mar de Niebla → **Ojo del Remolino** | Aldea → Murallas → Bosque Espinado → Torres del Fuego → **Trono del Dragón** |
-| Portal de entrada | Anillo de piedra con fósiles y lava | Timón gigante de coral que gira | Arco de castillo con runas encendidas |
+| Zonas | Amber Beach → Fern Jungle → Steam River → Volcano Slopes → **Origin Crater** | Coral Reef → Treasure Cove → Shipwreck Graveyard → Fog Sea → **Eye of the Maelstrom** | Village → Castle Walls → Thorn Forest → Fire Towers → **Dragon Throne** |
+| Portal | Anillo de piedra con fósiles y lava | Timón gigante de coral que gira | Arco de castillo con runas encendidas |
 | Partícula firma | Esporas y ceniza | Espuma y burbujas | Brasas y pétalos de hechizo |
-| Música | Tambores tribales y marimba (original) | Acordeón y violín marinero, ritmo de saloma (original) | Coro y metales épicos, versión «de juguete» (original) |
+| Música (original) | Tambores tribales y marimba | Acordeón, violín y saloma | Coro y metales épicos «de juguete» |
 | Glifos | Huellas y marcas rupestres | Símbolos de mapa y nudos | Runas de escudo |
-| Cielo/iluminación | Atmosphere densa y cálida, Bloom medio | Atmosphere limpia, reflejos y sol fuerte | ColorCorrection fría, Bloom alto en el fuego |
+| Iluminación | Atmosphere densa y cálida, Bloom medio | Atmosphere limpia, sol fuerte | ColorCorrection fría, Bloom alto en el fuego |
 
----
+| | Pharaoh's Curse | Olympus Heights | Starfall Void |
+|---|---|---|---|
+| Paleta | Arena dorada, lapislázuli, turquesa, negro y verde «maldición» | Mármol blanco, azul cielo, oro y verde oliva | Índigo profundo, violeta, magenta y oro estelar |
+| Hora/clima | Atardecer abrasador; en el Núcleo, noche con antorchas | Mediodía sobre un mar de nubes; tormenta eléctrica en el Núcleo | Espacio, con islas de asteroides flotantes |
+| Zonas | Oasis Gate → Dune Sea → Valley of Tombs → Sunken Temple → **Pharaoh's Sanctum** | Marble Stairs → Olive Groves → Cloud Agora → Temple of Storms → **Throne of Lightning** | Moon Dust → Comet Trail → Nebula Reef → Gravity Well → **Heart of the Galaxy** |
+| Portal | Puerta de piedra de tumba con un escarabajo alado (sin símbolos religiosos reales) | Arco de mármol con columnas y laurel | Anillo de estrellas en órbita |
+| Partícula firma | Arena, polvo dorado y volutas verdes de maldición | Plumas, hojas de laurel y chispas de rayo | Polvo estelar y estelas de cometa |
+| Música (original) | Percusión e instrumentos de cuerda de inspiración oriental, con tensión | Arpa y metales heroicos | Sintetizadores de fondo, coro y caja de música |
+| Glifos | Pictogramas **inventados**, de inspiración egipcia (no jeroglíficos reales, para no escribir algo sin querer) | Letras de inspiración griega | Constelaciones de puntos unidos |
+| Iluminación | Neblina cálida y alto contraste; en el Núcleo, luces de antorcha | Bloom alto y nubes suaves | Fondo oscuro con todo emisivo |
 
 ## 6. Criaturas
 
@@ -342,7 +383,7 @@ Las mutaciones se aplican como un **cambio de material o paleta, un efecto o un 
 
 `Éter/s = IngresoBase(rareza) × Tamaño × Mutación × Multiplicador de dimensión × (1 + bonus de investigación)`
 
-Multiplicador de dimensión: D1 ×1 · D2 ×15 · D3 ×200 · D4 ×2.500 (orientativo) 🔶.
+Multiplicador de dimensión: D1 ×1 · D2 ×15 · D3 ×200 · D4 ×3.000 · D5 ×50.000 · D6 ×800.000 🔶 (§3.5).
 
 **Probabilidad combinada visible en la revelación** (ejemplo real con suerte ×10):
 
@@ -350,70 +391,124 @@ Multiplicador de dimensión: D1 ×1 · D2 ×15 · D3 ×200 · D4 ×2.500 (orient
 
 Es un número enorme, ideal para TikTok, y **es verdad**: está calculado con las tablas publicadas.
 
-### 6.6 Anomalías: el secreto transversal («La Grieta»)
-- **Probabilidad:** antes de tirar la rareza se comprueba la Anomalía, **1 en 1.000.000** fija. **La suerte no la afecta.**
-  - Si tienes ese bestiario completo, en esa dimensión pasa a 1 en 250.000 («ya sabes dónde mirar»).
+### 6.6 Anomalías: el secreto transversal (*The Rift*)
+- **Probabilidad:** antes de tirar la rareza se comprueba la Anomalía, **1 en 1.000.000** fija. **La suerte no la afecta.** Si sale, se elige **una de las 5 Anomalías con la misma probabilidad**, así que cada una es 1 en 5.000.000.
+  - Si tienes el bestiario de esa dimensión completo, allí pasa a 1 en 250.000.
   - Durante una **Tormenta de la Grieta** (evento gratuito, §9.4) es 1 en 500.000.
-- **Por qué es fija:** si la suerte la afectara, los jugadores veteranos la acabarían farmeando. Siendo fija, **cualquiera puede ser el afortunado**, y eso alimenta los clips de «mi primer lanzamiento».
+- **Por qué es fija:** si la suerte la afectara, los veteranos la acabarían farmeando. Siendo fija, **cualquiera puede ser el afortunado**, y eso alimenta los clips de «mi primer lanzamiento».
 - **Revelación propia:** la pantalla «falla», el HUD se desordena, el sonido se corta… y aparece.
-- **Aviso global** a todos los servidores (MessagingService) y nombre en el registro de **primeros descubrimientos**.
-- **Las 3 del MVP** (terror suave apto para todos los públicos):
-  - **The Watcher / El Vigía:** un ojo flotante rodeado de ojitos que parpadean a destiempo.
-  - **Glitchmaw / Fauceerror:** una criatura cuya silueta cambia cada segundo entre formas de otras criaturas, con *glitch* de píxeles.
-  - **Voidpuff / Nubevacía:** una bola de pelusa negra con un cielo estrellado dentro, tierna e inquietante a la vez.
+- **Aviso global** en todos los servidores y en el idioma de cada jugador (§13.4), y nombre en el registro de **primeros descubrimientos**.
+- **Las 5 Anomalías** (terror suave apto para todos los públicos; identidad «realidad rota», distinta de Starfall Void):
 
-### 6.7 Plantilla MVP (30 criaturas + 3 Anomalías)
+| # | Nombre | Concepto | En el prototipo |
+|---|---|---|---|
+| A1 | **The Watcher** | Ojo flotante rodeado de ojitos que parpadean a destiempo | ✅ |
+| A2 | **Glitchmaw** | Su silueta cambia cada segundo entre formas de otras criaturas, con *glitch* de píxeles | ✅ |
+| A3 | **Staticpuff** (era Voidpuff) | Bola de pelusa negra con estática de televisión dentro. Se cambia el cielo estrellado de v1.0 para no pisar a Starfall | ✅ |
+| A4 | **Mirrormite** | Criatura de cristal que **copia los colores del avatar** de quien la encuentra (cada copia es única) | — |
+| A5 | **Nullwing** | Pájaro que es un «hueco» en la realidad: silueta blanca plana con contorno que vibra y sin sombra | — |
+
+### 6.7 Plantilla de lanzamiento (60 criaturas + 5 Anomalías = 65)
 
 Reparto por dimensión: 2 Comunes, 2 Poco comunes, 2 Raras, 2 Épicas, 1 Legendaria y 1 Mítica.
 
-**Isla Primordial**
+Los nombres son **provisionales**. Antes de cerrarlos los buscaré uno por uno en Roblox y en internet, para evitar choques con marcas o juegos existentes. Según la recomendación L1, los nombres se mantienen en inglés en todos los idiomas, y la descripción y el lore se traducen.
 
-| Rareza | Nombre (EN / ES) | Concepto y personalidad | Arquetipo de animación |
-|---|---|---|---|
-| Común | Chomplet / Mordisquín | Mini raptor rechoncho; glotón | Bípedo |
-| Común | Mossback / Lomomusgo | Anquilosaurio bebé con musgo; dormilón | Cuadrúpedo |
-| Poco común | Pebblebeak / Picopiedra | Ovirraptor que colecciona piedras; curioso | Bípedo |
-| Poco común | Trikoko | Tricerátops con gola de coco; testarudo | Cuadrúpedo |
-| Raro | Ptero-Pip | Pterosaurio cría; atolondrado | Volador |
-| Raro | Spinosnap / Espinasaco | Espinosaurio pescador; presumido | Bípedo |
-| Épico | Thunderhorn / Truenocuerno | Ceratópsido con cresta eléctrica; protector | Cuadrúpedo |
-| Épico | Prismaback / Lomoprisma | Estegosaurio con placas de cristal; tímido | Cuadrúpedo |
-| Legendario | Volcanorex | Gran depredador de roca y lava; orgulloso | Bípedo grande |
-| Mítico | Brontowhisper / Brontosusurro | Saurópodo colosal con auroras en el cuello; sereno | Cuadrúpedo grande |
+**D1 Primordial Isle**
 
-**Mares Corsarios**
+| ID | Rareza | Nombre | Concepto y personalidad | Arquetipo |
+|---|---|---|---|---|
+| C01 | Común | Chomplet | Mini raptor rechoncho; glotón | Bípedo |
+| C02 | Común | Mossback | Anquilosaurio bebé con musgo; dormilón | Cuadrúpedo |
+| C03 | Poco común | Pebblebeak | Ovirraptor que colecciona piedras; curioso | Bípedo |
+| C04 | Poco común | Trikoko | Tricerátops con gola de coco; testarudo | Cuadrúpedo |
+| C05 | Raro | Ptero-Pip | Pterosaurio cría; atolondrado | Volador |
+| C06 | Raro | Spinosnap | Espinosaurio pescador; presumido | Bípedo |
+| C07 | Épico | Thunderhorn | Ceratópsido con cresta eléctrica; protector | Cuadrúpedo |
+| C08 | Épico | Prismaback | Estegosaurio con placas de cristal; tímido | Cuadrúpedo |
+| C09 | Legendario | Volcanorex | Gran depredador de roca y lava; orgulloso | Bípedo grande |
+| C10 | Mítico | Brontowhisper | Saurópodo colosal con auroras en el cuello; sereno | Cuadrúpedo grande |
 
-| Rareza | Nombre (EN / ES) | Concepto y personalidad | Arquetipo |
-|---|---|---|---|
-| Común | Barnacrab / Cangrepercebe | Cangrejo cubierto de percebes; gruñón | Cuadrúpedo (lateral) |
-| Común | Puffcannon / Globobala | Pez globo que se infla como una bala de cañón; asustadizo | Flotante |
-| Poco común | Gullbeard / Gaviotabarba | Gaviota con «barba» de plumas; ladrona | Volador |
-| Poco común | Sharkhook / Tiburgancho | Tiburón con una aleta en forma de garfio; chulo | Serpiente/nadador |
-| Raro | Lanternjelly / Medusafarol | Medusa farol; soñadora | Flotante |
-| Raro | Anchor Turtle / Tortuancla | Tortuga con caparazón de ancla; sabia | Cuadrúpedo |
-| Épico | Sirenfish / Pezsirena | Anguila con aletas de velo que «canta»; misteriosa | Serpiente |
-| Épico | Bonewhale / Ballenahueso | Ballena fantasma esquelética (terror suave); melancólica | Flotante grande |
-| Legendario | Inkmaw / Fauce de Tinta | Kraken con tentáculos de tinta; teatral | Tentáculos |
-| Mítico | Maelstrom Serpent / Serpiente del Remolino | Leviatán que gira como un remolino; imponente | Serpiente grande |
+**D2 Buccaneer Seas**
 
-**Reino de los Dragones**
+| ID | Rareza | Nombre | Concepto y personalidad | Arquetipo |
+|---|---|---|---|---|
+| C11 | Común | Barnacrab | Cangrejo cubierto de percebes; gruñón | Cuadrúpedo (lateral) |
+| C12 | Común | Puffcannon | Pez globo que se infla como una bala de cañón; asustadizo | Flotante |
+| C13 | Poco común | Gullbeard | Gaviota con «barba» de plumas; ladrona | Volador |
+| C14 | Poco común | Sharkhook | Tiburón con una aleta en forma de garfio; chulo | Serpiente/nadador |
+| C15 | Raro | Lanternjelly | Medusa farol; soñadora | Flotante |
+| C16 | Raro | Anchor Turtle | Tortuga con caparazón de ancla; sabia | Cuadrúpedo |
+| C17 | Épico | Sirenfish | Anguila con aletas de velo que «canta»; misteriosa | Serpiente |
+| C18 | Épico | Bonewhale | Ballena fantasma esquelética; melancólica | Flotante grande |
+| C19 | Legendario | Inkmaw | Kraken con tentáculos de tinta; teatral | Tentáculos |
+| C20 | Mítico | Maelstrom Serpent | Leviatán que gira como un remolino; imponente | Serpiente grande |
 
-| Rareza | Nombre (EN / ES) | Concepto y personalidad | Arquetipo |
-|---|---|---|---|
-| Común | Emberkit / Brasilla | Lagartija-gatito de fuego; juguetona | Cuadrúpedo |
-| Común | Moatfrog / Ranafoso | Rana del foso con yelmo; vaga | Cuadrúpedo (salto) |
-| Poco común | Armordillo / Armadillero | Armadillo-caballero; leal | Cuadrúpedo (rodar) |
-| Poco común | Gargoylet / Gargolita | Gárgola cría; traviesa | Volador |
-| Raro | Wyrmling / Dragoncillo | Dragón recién nacido; torpe | Cuadrúpedo con alas |
-| Raro | Gryphlet / Grifito | Cría de grifo; valiente | Volador |
-| Épico | Hearthdrake / Dragohogar | Dragón de chimenea; amable | Cuadrúpedo con alas |
-| Épico | Basilisk King / Rey Basilisco | Serpiente coronada; arrogante | Serpiente |
-| Legendario | Crownwing / Alacorona | Grifo real gigante; noble | Volador grande |
-| Mítico | Aurelion, el Dragón Monarca | Dragón dorado y antiguo; majestuoso | Volador grande |
+**D3 Dragonhold**
 
-Los nombres son **provisionales**. Antes de cerrarlos los buscaré uno por uno en Roblox y en internet, para evitar choques con marcas o juegos existentes.
+| ID | Rareza | Nombre | Concepto y personalidad | Arquetipo |
+|---|---|---|---|---|
+| C21 | Común | Emberkit | Lagartija-gatito de fuego; juguetona | Cuadrúpedo |
+| C22 | Común | Moatfrog | Rana del foso con yelmo; vaga | Cuadrúpedo (salto) |
+| C23 | Poco común | Armordillo | Armadillo-caballero; leal | Cuadrúpedo (rodar) |
+| C24 | Poco común | Gargoylet | Gárgola cría; traviesa | Volador |
+| C25 | Raro | Wyrmling | Dragón recién nacido; torpe | Cuadrúpedo con alas |
+| C26 | Raro | Gryphlet | Cría de grifo; valiente | Volador |
+| C27 | Épico | Hearthdrake | Dragón de chimenea; amable | Cuadrúpedo con alas |
+| C28 | Épico | Basilisk King | Serpiente coronada; arrogante | Serpiente |
+| C29 | Legendario | Crownwing | Grifo real gigante; noble | Volador grande |
+| C30 | Mítico | Aurelion, the Dragon Monarch | Dragón dorado y antiguo; majestuoso | Volador grande |
 
-### 6.8 Animación por arquetipos (cómo hacer 33 criaturas sin un animador)
+**D4 Pharaoh's Curse** (terror suave: maldiciones, momias, tumbas; siempre «cute-creepy»)
+
+| ID | Rareza | Nombre | Concepto y personalidad | Arquetipo |
+|---|---|---|---|---|
+| C31 | Común | Scarablet | Escarabajo pequeño que empuja una bola de sol; trabajador | Cuadrúpedo (insecto) |
+| C32 | Común | Dunehop | Jerbo saltarín con vendas en las patas; nervioso | Bípedo (salto) |
+| C33 | Poco común | Camelump | Camello rechoncho con jorobas como vasijas apiladas; perezoso | Cuadrúpedo |
+| C34 | Poco común | Cobrette | Cobra pequeña con un ojo dibujado en la capucha; dramática | Serpiente |
+| C35 | Raro | Wrapkitten | Gato sagrado medio vendado como una momia; curioso | Cuadrúpedo |
+| C36 | Raro | Ibisage | Ibis escriba con un pico como un cálamo; sabio | Volador |
+| C37 | Épico | Sphinxling | Cría de esfinge (león alado con tocado); pone acertijos | Cuadrúpedo con alas |
+| C38 | Épico | Wrapwraith | Espíritu flotante de vendas con ojos brillantes; travieso y un poco tétrico | Flotante |
+| C39 | Legendario | Duskjackal | Gran chacal guardián de tumbas con collar de oro; solemne | Cuadrúpedo grande |
+| C40 | Mítico | Sunbearer Scarab | Escarabajo dorado colosal que carga un sol en miniatura; eterno | Volador grande |
+
+**D5 Olympus Heights** (mitología griega de dominio público, con diseños originales)
+
+| ID | Rareza | Nombre | Concepto y personalidad | Arquetipo |
+|---|---|---|---|---|
+| C41 | Común | Olivowl | Mochuelo con una rama de olivo; estudioso | Volador |
+| C42 | Común | Ramblet | Corderito de vellón dorado; presumido | Cuadrúpedo |
+| C43 | Poco común | Pegapony | Potrillo alado; hiperactivo | Cuadrúpedo con alas |
+| C44 | Poco común | Harpeep | Cría de arpía (pájaro con plumas alborotadas); chillona | Volador |
+| C45 | Raro | Cerbepup | Cachorro de tres cabezas, cada una con su personalidad | Cuadrúpedo |
+| C46 | Raro | Minotot | Ternero minotauro; cabezota | Bípedo |
+| C47 | Épico | Chimeroo | Cría de quimera (león, cabra y cola de serpiente); caótica | Cuadrúpedo |
+| C48 | Épico | Hydralet | Hidra cuyas cabezas se multiplican en su movimiento firma; competitiva | Serpiente (varias cabezas) |
+| C49 | Legendario | Zephyrion | Pegaso de tormenta con alas de rayo; majestuoso | Volador grande |
+| C50 | Mítico | Typhonix | Titán de las tormentas con patas de serpiente y nubes por melena; aterrador pero épico | Bípedo grande y serpiente |
+
+**D6 Starfall Void** (belleza cósmica, nada de *glitch*)
+
+| ID | Rareza | Nombre | Concepto y personalidad | Arquetipo |
+|---|---|---|---|---|
+| C51 | Común | Mooncrumb | Bichito de roca lunar con cráteres; dormilón | Cuadrúpedo |
+| C52 | Común | Stardrop | Gota de estrella fugaz con cola; hiperactiva | Flotante |
+| C53 | Poco común | Cometfox | Zorro con cola de cometa; travieso | Cuadrúpedo |
+| C54 | Poco común | Orbitle | Escarabajo con lunitas en órbita a su alrededor; mareado | Cuadrúpedo (insecto) |
+| C55 | Raro | Nebulynx | Lince con el pelaje de nebulosa; misterioso | Cuadrúpedo |
+| C56 | Raro | Astrotoad | Sapo con piel de cráter que salta a cámara lenta; tranquilo | Cuadrúpedo (salto) |
+| C57 | Épico | Cosmoray | Manta raya hecha de estrellas; elegante | Volador (planeador) |
+| C58 | Épico | Quasarmoth | Polilla con alas de luz pulsante; tímida | Volador |
+| C59 | Legendario | Novawhale | Ballena con una galaxia dentro; ancestral | Flotante grande |
+| C60 | Mítico | Astraeon, the Constellation Beast | Bestia hecha de líneas de constelación y estrellas; legendaria | Cuadrúpedo grande |
+
+**Anomalías:** A1-A5 (§6.6).
+
+**Variedad de arquetipos en el lanzamiento** 🔶: 27 cuadrúpedos, 7 bípedos, 14 voladores, 7 serpientes o tentáculos y 10 flotantes, contando las Anomalías. **Los 5 rigs compartidos cubren todo el catálogo**, salvo dos casos especiales que se harán por código: las varias cabezas (Cerbepup, Hydralet) y las criaturas de piezas (Astraeon, Glitchmaw).
+
+### 6.8 Animación por arquetipos (cómo hacer 65 criaturas sin un animador)
 - **5 arquetipos de rig**, con piezas rígidas unidas por Motor6D: Cuadrúpedo, Bípedo, Volador, Serpiente/Tentáculo y Flotante.
 - **Animación procedural** en Luau, con ondas senoidales, *spring* y ruido: respirar, caminar, aletear, ondular y flotar. Cada criatura lleva parámetros propios (amplitud, frecuencia, peso, «rebote»).
 - **Un movimiento firma por criatura** (por ejemplo, Volcanorex ruge escupiendo humo y Globobala se infla), hecho con el Animation Editor sobre el rig compartido o por código.
@@ -528,28 +623,30 @@ Los nombres son **provisionales**. Antes de cerrarlos los buscaré uno por uno e
 | Liberar criatura | 5 s de su ingreso más datos de investigación |
 | Me gusta recibido | 1 % de 10 min de producción |
 
-| Sumidero | Fórmula de coste 🔶 | Efecto | Nivel máx. MVP |
+| Sumidero | Fórmula de coste 🔶 | Efecto | Nivel máx. al lanzar |
 |---|---|---|---|
-| **Motor** | `80 × 1,65^(n−1)` | Distancia máx. `250 × 1,13^(n−1)` m | 45 |
-| **Sintonizador** | `300 × 1,7^(n−1)` | Suerte `1 + 0,08 × (n−1)` | 40 (×4,12) |
+| **Motor** | `300 × 1,55^(n−1)` | Distancia máx. `250 × 1,18^(n−1)` m | 70 |
+| **Sintonizador** | `300 × 1,7^(n−1)` | Suerte `1 + 0,08 × (n−1)` | 50 (×4,92) |
 | **Estabilizador** | `100 × 1,7^(n−1)` | Franja Perfecto del 6 % al 14 % | 20 |
 | **Expositores** | `400 × 2,4^(s−6)` | +1 pedestal (de 6 a 30) | 30 |
-| **Llaves dimensionales** | 100.000 (D2) · 60.000.000 (D3) | Desbloquear dimensión | — |
+| **Llaves dimensionales** | 100 K · 60 M · 5 B · 100 B · 6 T | Desbloquear D2-D6 (§3.5) | — |
 | Contención | Coste fijo escalonado | +50 de capacidad | 300 |
 
+**Formato de números:** las cifras grandes de la economía usan los sufijos **K/M/B/T** en todos los idiomas, como es habitual en el género. En español, «billón» significa 10¹², y traducirlo literalmente crearía confusión. Las **probabilidades exactas** sí usan el formato de cada idioma: «1 in 75,000,000» en inglés y «1 en 75.000.000» en español (§13.4).
+
 ### 10.3 Por qué está equilibrado (análisis 🔶)
-- **Hito a hito:**
-  - Con el motor 13 (≈1.080 m) se llega por primera vez a la Barrera de D2.
-  - Con el motor 27 (≈5.980 m), a la de D3.
-  - Con el 41 (≈33.000 m), al Núcleo de D3.
-- **Equilibrio entre ingreso y coste:** los ingresos crecen ×15 o ×200 al cambiar de dimensión, mientras que los costes crecen de forma exponencial (×1,65 a ×2,4 por nivel). Así, cada dimensión tiene una **meseta de 1-3 h** en la que mejorar la suerte y los expositores compensa más que avanzar.
+- **Hito a hito:** con el motor 10 se llega a la Barrera de D2 (1.000 m); con el 21, a la de D3; con el 31, a la de D4; con el 42, a la de D5; con el 53, a la de D6, y con el 64, al Núcleo de D6.
+- **Ingresos frente a costes:**
+  - Cada dimensión multiplica el ingreso entre ×13 y ×17 (de D4 a D6, ×15-17). Los costes de cada tramo de motor (unos 11 niveles por dimensión) crecen de forma parecida.
+  - Así se crea una **meseta de 1-3 h en las dimensiones tempranas y de 6-19 h en las tardías**. En ella compensa mejorar la suerte, completar colecciones y volver a mundos antiguos con Sobrecarga.
+- **Aprendizaje de la simulación:** en v1.0, la curva del motor (×1,65 por nivel) hacía casi imposible pasar de D4 (más de 40 h). En v1.1, el motor crece más por nivel (×1,18 de distancia) y sus costes crecen más despacio (×1,55), y las llaves marcan el ritmo de las dimensiones tardías.
 - **El tope de suerte ×50** evita que el Mítico se vuelva trivial: con el tope, sigue siendo 1 en 500.
 - **Sin inflación por intercambio**, porque no hay intercambio.
 - **Herramienta:** en la Fase 0 pasaré el simulador a **Luau** (ejecutado con Lune). Las mismas tablas de configuración alimentarán el juego y el simulador, y cada cambio de balance se comprobará antes de publicarse.
 
 ### 10.4 Retención diaria y semanal (sin trampas de diseño)
 - **Recompensa por conectarse:** 7 días con un cosmético el día 7. Perder la racha **no castiga**: se reinicia al día 1 y se conserva lo ganado.
-- **3 encargos diarios del bestiario** (por ejemplo, «Encuentra un Grande en los Mares Corsarios») → Éter y Polvo de Estrellas.
+- **3 encargos diarios del bestiario** (por ejemplo, «Encuentra un Grande en Buccaneer Seas») → Éter y Polvo de Estrellas.
 - **Dimensión destacada del día** y **Tormenta de la Grieta** semanal.
 - **Novedad cada 2-3 semanas** (§19).
 
@@ -641,7 +738,7 @@ Igual o mejor que los tres vídeos de referencia ✅: revelación escalonada, ta
 - **Todo está guiado por datos:** cada revelación es una **línea de tiempo** (una lista de eventos con su tiempo) que lee un «director». Así, añadir o retocar cinemáticas no exige programar de nuevo.
 
 ### 12.5 Descifrado de glifos (identidad propia)
-- El nombre de la criatura aparece primero como una línea de **glifos de esa dimensión** (huellas, nudos o runas) que **se transforman** una a una en letras latinas, de izquierda a derecha y con un sonido «tic» de radio.
+- El nombre de la criatura aparece primero como una línea de **glifos de esa dimensión** (huellas, nudos, runas, pictogramas, letras griegas o constelaciones) que **se transforman** una a una en letras latinas, de izquierda a derecha y con un sonido «tic» de radio. El texto final sale del sistema de localización (§13.4), así que funciona igual en inglés y en español.
 - Es la idea de «interceptar una señal desde otra dimensión». Cumple la misma función de suspense que el «ahorcado» de la competencia, pero **con nuestra temática**.
 
 ### 12.6 Accesibilidad y rendimiento de los efectos
@@ -668,7 +765,7 @@ Igual o mejor que los tres vídeos de referencia ✅: revelación escalonada, ta
 
 ### 13.1 Sistema visual
 - **Estilo:** paneles redondeados con borde grueso (UIStroke de 3-4 px), cabeceras con degradado (UIGradient), sombras planas, botones que se aplastan al pulsarlos con TweenService, e iconos grandes.
-- **Tipografía:** fuentes de Roblox redondeadas y gruesas (por ejemplo, Fredoka One o Luckiest Guy para los títulos y Gotham/Builder Sans para el texto). Comprobaré la disponibilidad en la Fase 0.
+- **Tipografía:** fuentes de Roblox redondeadas y gruesas (por ejemplo, Fredoka One o Luckiest Guy para los títulos y Gotham/Builder Sans para el texto). En la Fase 0 comprobaré que están disponibles y que **incluyen los caracteres del español** (á é í ó ú ü ñ ¿ ¡).
 - **Colores:** uno de marca (violeta dimensional `#7B5CFF`) más cian (`#29E0FF`) para la energía. Las rarezas usan la tabla de la §6.2 y cada dimensión tiñe su panel.
 - **Escala:** UIScale según el tamaño de pantalla, UIAspectRatioConstraint y respeto a las zonas seguras (notch y barra superior de Roblox).
 - **Animaciones de UI:** entradas de 0,15-0,25 s y números que «cuentan». Respetan el ajuste de reducir movimiento.
@@ -687,7 +784,7 @@ Igual o mejor que los tres vídeos de referencia ✅: revelación escalonada, ta
 | 8 | **Estadísticas** | Lanzamientos, Perfectos, mejor racha, distancia máxima, tiempo jugado, descubrimientos por rareza y criatura más rara | — |
 | 9 | **Clasificaciones** | Pestañas: Éter/s, % de bestiario, criatura más grande (m), Estación más querida y descubrimientos de la semana. Global y del servidor | Datos con caché (§17) |
 | 10 | **Descubrimientos** | Feed en vivo de grandes hallazgos (servidor y global), primeros descubrimientos mundiales y «Tus mejores momentos» (grabar o compartir el clip) | Botón «Compartir» = PromptShareCapture |
-| 11 | **Ajustes** | Gráficos, efectos y accesibilidad (§12.6), audio por canal, idioma, controles, privacidad (ocultar mi nombre en los anuncios globales) y códigos | — |
+| 11 | **Ajustes** | Gráficos, efectos y accesibilidad (§12.6), audio por canal, **selector de idioma (Automático / English / Español)**, controles, privacidad (ocultar mi nombre en los anuncios globales) y códigos | El cambio de idioma se aplica al momento, sin reiniciar |
 
 Además: modo edición de la base, ventana de visita, panel de probabilidades, notificaciones y el **modo cine** (oculta la UI, con una barra mínima para grabar).
 
@@ -698,6 +795,72 @@ Además: modo edición de la base, ventana de visita, panel de probabilidades, n
   - en cada pantalla, el foco inicial está definido y nunca queda atrapado;
   - las ayudas de botones cambian automáticamente al último dispositivo usado.
 - **Pruebas** con el emulador de dispositivos de Studio: iPhone SE (pequeño), iPad, 1080p y 4K, más un mando real en la Fase 2.
+
+### 13.4 Localización: inglés principal y español completo (decisión del propietario)
+
+**Requisitos aprobados:**
+- **Idiomas:** inglés como idioma principal y por defecto, y **español completo desde el lanzamiento**.
+- **Elección de idioma:** detección automática y selector en Ajustes.
+- **Alcance:** se traducen **todas** las interfaces, tutoriales, descripciones, notificaciones y cinemáticas.
+- **Sistema centralizado,** pensado para añadir idiomas.
+
+#### 13.4.1 Arquitectura (sistema propio y centralizado)
+- **Catálogo de textos en el repositorio:**
+  - `shared/Locale/en.luau` es la **fuente de verdad**; `shared/Locale/es.luau` contiene las traducciones.
+  - Cada texto tiene una **clave estable** (por ejemplo, `ui.shop.title`, `reveal.odds_line`, `creature.C09.lore`, `tutorial.step3`), y nunca se escribe texto literal en la UI.
+- **Módulo `Localization.luau`:**
+  - `T(clave, parámetros)` con variables (`{name}`, `{odds}`), **plurales** (reglas de inglés y español), formato de números y de fechas por idioma.
+  - Si falta una clave en español, **se usa el inglés y se registra el aviso**.
+- **Cambio de idioma en caliente:** toda la UI está ligada a claves. Al cambiar de idioma se emite un evento y las pantallas se redibujan sin reiniciar.
+- **Mensajes del servidor** (anuncios globales, avisos del chat, notificaciones): el servidor envía **la clave y los parámetros**, no texto. **Cada cliente lo muestra en su idioma**, así que en un mismo servidor cada jugador ve el anuncio de un Mítico en su idioma.
+- **Relación con el sistema de Roblox:**
+  - Nuestras ScreenGui llevan `AutoLocalize = false`, para que la traducción automática de Roblox no sobrescriba nuestros textos revisados.
+  - El catálogo se puede **exportar a CSV o LocalizationTable** para usar el Translator Portal o la traducción automática de Roblox en idiomas futuros ✅ ([Roblox Docs](https://create.roblox.com/docs/production/localization)).
+- **Pruebas automáticas (Lune), que fallan si:**
+  - falta en español una clave que existe en inglés;
+  - los parámetros `{...}` no coinciden;
+  - hay claves que no se usan.
+- **Modo de pseudolocalización (solo en desarrollo):** alarga todos los textos un 35 % y les añade acentos (por ejemplo, «[Ŝĥóp ŵíñðóŵ ···]»). Sirve para detectar textos cortados antes de traducir.
+
+#### 13.4.2 Detección y selector
+1. **Primera sesión:** se lee el idioma de la cuenta de Roblox del jugador (`Player.LocaleId` ✅). Si empieza por `es` (es-es, es-mx…), se usa español; en cualquier otro caso, inglés.
+   - Roblox advierte que `LocaleId` puede ser un idioma que no admite internamente ✅ ([Roblox Docs](https://create.roblox.com/docs/reference/engine/classes/LocalizationService)). Por eso **cualquier valor desconocido usa el inglés**.
+2. Se muestra una notificación breve: «Language: Español · Change in Settings / Cambiar en Ajustes».
+3. **Selector en Ajustes:** «Automático / English / Español». La elección **se guarda en el perfil** y prevalece sobre la detección.
+4. El selector muestra cada idioma **en su propio idioma** («English», «Español») y en la tipografía normal, nunca con banderas (el español no es un solo país).
+
+#### 13.4.3 Contenido que se traduce
+
+| Contenido | Se traduce | Nota |
+|---|---|---|
+| Toda la UI, botones, tutoriales, ayudas y avisos | ✅ | — |
+| Descripciones y lore de criaturas y dimensiones | ✅ | — |
+| Rarezas, tamaños y mutaciones | ✅ | Common/Común, Giant/Gigante, Aureate/Áurea… |
+| Textos de las cinemáticas (títulos de revelación, «SEÑAL DESCONOCIDA», cuenta atrás de eventos) | ✅ | El **descifrado de glifos** termina en el nombre que corresponda en el idioma del jugador |
+| Notificaciones del servidor y anuncios globales | ✅ | Por clave, en el cliente |
+| Tienda: nombres y descripciones de los productos | ✅ | Los nombres de los productos de Roblox (MarketplaceService) también se localizan en la ficha |
+| Ficha del juego en Roblox | Descripción ✅; nombre ❌ (marca) | Iconos y miniaturas **sin texto**, así sirven en los dos idiomas |
+| **Nombres propios** (dimensiones, criaturas, Anomalías, Dr. Vex, skins) | ❌ si se aprueba **L1** | Ver abajo |
+| Texto escrito por los jugadores (nombre de la Estación) | ❌ | Solo pasa por el filtro de TextService |
+| Voces | No hay voces en el lanzamiento | **Decisión deliberada:** evita doblar y deja todo el juego localizable con texto, efectos de sonido y música |
+
+#### 13.4.4 Decisiones que te propongo
+- **L1. Nombres propios en inglés en todos los idiomas (recomendado).**
+  - **Por qué:** la comunidad hispanohablante de Roblox ve los mismos TikTok en inglés que el resto, busca «Volcanorex» y comenta «I got Aurelion». Un nombre único por criatura une a la comunidad, ayuda en la búsqueda y en las wikis, y refuerza la marca en inglés.
+  - **Se traduce todo lo demás,** incluida la descripción («Volcanorex · Legendario · Un depredador de roca y lava…»).
+  - **Alternativa:** traducir también los nombres (los nombres en español de v1.0 se conservan en el §5.1 por si acaso), pero la comunidad se divide.
+- **L2. Español neutro (recomendado).** Tuteo («tú»), sin «vosotros» ni regionalismos («genial» en lugar de «guay» o «chévere»). Cubre España y Latinoamérica con un único texto; si los datos lo piden, se puede añadir una variante después.
+
+#### 13.4.5 Reglas de diseño para que quepa el español
+- **El español ocupa un 20-30 % más** que el inglés 🔶. Todos los botones y paneles usan `AutomaticSize` y `TextScaled` con un tamaño mínimo legible, o un ancho reservado para el texto más largo.
+- **Tipografías:** deben incluir **á é í ó ú ü ñ ¿ ¡**. Lo verificaré en la Fase 0 con las fuentes candidatas; si alguna de títulos falla, se cambia.
+- **Probabilidades y números exactos con el formato de cada idioma:** «1 in 75,000,000» en inglés y «1 en 75.000.000» en español. La economía usa K/M/B/T en los dos (§10.2).
+- **Ninguna imagen de la UI lleva texto incrustado** (regla para ChatGPT). Todo el texto es TextLabel y se traduce.
+
+#### 13.4.6 Proceso de traducción
+1. Yo escribo los textos en inglés (fuente) y en español a la vez, con contexto para cada clave (dónde aparece y cuál es su longitud máxima).
+2. **Tú revisas el español** en la Fase 4, con una lista que se puede leer en el propio juego.
+3. **Idiomas futuros:** el portugués de Brasil sería el siguiente candidato natural (mercado grande en Roblox 🟡), mediante el Translator Portal, traducción profesional o traducción automática revisada. No requiere cambiar el código.
 
 ---
 
@@ -730,18 +893,18 @@ Además: modo edición de la base, ventana de visita, panel de probabilidades, n
 
 ---
 
-## 16. Nombre y título
+## 16. Nombre, marca e idioma de la marca
 
-| Opción | Ventajas | Inconvenientes |
-|---|---|---|
-| **Throw into Dimensions** (actual) | Aprovecha la búsqueda «Throw…» de la tendencia; claro | Genérico y suena a la ola de clones |
-| **Throw into Dimensions! 🌀** con el subtítulo de marca **«RIFT»** en el logo | Lo mejor de ambos: búsqueda más una marca recordable | El subtítulo debe ser visualmente fuerte |
-| **Dimension Throw** | Corto | Peor para buscar |
-| **Capsule Rift** | Marca única | Pierde la búsqueda «Throw» |
+**Decisión del propietario:** el nombre oficial, el logotipo y la identidad de marca van **en inglés**, también para los jugadores hispanohablantes.
 
-**Recomendación:** «**Throw into Dimensions!**» como título en Roblox, con el logo de la cápsula atravesando un portal. Las palabras de la marca dentro del juego serán «Cápsula», «Grieta» y «Estación». Mi búsqueda no encontró ningún juego de Roblox con ese nombre 🟡 (es una búsqueda web, no la búsqueda interna de Roblox; hay que comprobarlo en Roblox antes de publicar).
-
----
+| Elemento | Valor |
+|---|---|
+| Nombre oficial | **Throw into Dimensions!** (idéntico en todos los idiomas) |
+| Subtítulo de marca (propuesta) | «RIFT» en el logo. Opcional: lo decide el propietario al ver las propuestas de logo de ChatGPT |
+| Logo | Solo en inglés. Es el **único texto incrustado en imágenes** permitido en todo el proyecto (§13.4) |
+| Términos de marca (no se traducen) | Throw into Dimensions, The Rift, Dimensional Station, Ether (✦), los nombres de dimensiones, criaturas y Anomalías, y Dr. Vex. Así quedan si se aprueba L1 |
+| Ficha de Roblox | Nombre en inglés en todos los idiomas; **la descripción se traduce al español** (la ficha admite nombre, descripción, icono y miniaturas por idioma ✅ ([Roblox Docs](https://create.roblox.com/docs/production/localization/manual-translations))) |
+| Comprobación | Mi búsqueda web no encontró ningún juego de Roblox con ese nombre 🟡; hay que confirmarlo dentro de Roblox antes de publicar |
 
 ## 17. Arquitectura técnica
 
@@ -763,6 +926,8 @@ src/
     Odds.luau              → tiradas puras (testables) y cálculo de «1 en N»
     Formulas.luau          → distancia, suerte, ingreso, costes
     Net.luau               → definición de remotos
+    Locale/en.luau, es.luau → catálogo de textos (EN = fuente de verdad)
+    Localization.luau      → T(clave, parámetros), plurales, formato de números, idioma activo (§13.4)
   server/                  (ServerScriptService)
     PlayerDataService      → ProfileStore: carga, guardado y migraciones
     LaunchService          → valida la barra y calcula el resultado completo
@@ -849,46 +1014,54 @@ tools/  (simulador de economía y validadores de Config con Lune; script de vóx
 
 ---
 
-## 19. Plan de desarrollo por fases
+## 19. Plan de desarrollo por fases (v1.1)
 
 | Fase | Duración 🔶 | Entregables | Hito de aprobación |
 |---|---|---|---|
-| **0. Cimientos y validación** | 1-1,5 semanas | Repositorio con Rojo, Config de datos, Odds/Formulas con pruebas, simulador en Luau; **greybox jugable**: barra, lanzamiento, vuelo con cinta y portal, revelación Rara y Legendaria con formas sencillas; **prueba de arte** con 2 criaturas (Chomplet y Volcanorex) | Tú pruebas la **sensación** (barra, cámara y revelación) y apruebas el estilo artístico (D7) |
-| **1. Vertical slice: Isla Primordial** | 2-3 semanas | 10 criaturas con animación procedural y movimiento firma, todas las revelaciones (Común a Mítico), tamaños, mutaciones, guardado, base con 6-10 expositores, mejoras, HUD, inventario y mejoras en la UI, PC y móvil | Prueba con 5-10 personas: ¿juegan 20 minutos o más por su cuenta? Publicar 3 clips de prueba en TikTok para medir la reacción |
-| **2. Contenido MVP** | 3 semanas | Mares Corsarios y Reino de los Dragones, 3 Anomalías, Ancla + Sobrecarga, Barrera, bestiario completo, sets, récords, primeros descubrimientos, clasificaciones, Descubrimientos, Ajustes y accesibilidad, mando, personalización y visitas en la base, Tormenta de la Grieta y dimensión destacada | Partida completa de 4 h sin errores graves |
-| **3. Monetización, analítica y pulido** | 1,5-2 semanas | Tienda y 15-20 cosméticos, Paquete Fundador, Estudio de Creador, servidores privados, embudo de analítica, optimización (móvil de gama baja), localización EN/ES/PT, modo cine y captura, icono y miniaturas | **Lanzamiento suave**: público sin anuncios durante 7-10 días, midiendo los KPI (§23) |
-| **4. Lanzamiento y operación** | Continua | Campaña en TikTok, anuncios si los KPI lo justifican, *admin events*, **una actualización cada 2-3 semanas** (Arenas de los Faraones → Cumbres del Olimpo → Red de Neón → Yermo Mutante → Vacío Estelar) y el Pase Dimensional por temporadas | Decidir con datos semana a semana |
+| **A. Aprobación estética** (sin código) | 1-2 semanas (depende de ChatGPT) | ChatGPT entrega la **Puerta P0** (ronda A de estilos y ronda B en el estilo elegido). Yo reviso la **viabilidad técnica** de cada propuesta (polígonos, piezas, legibilidad en móvil) y te mando un informe | **Apruebas la estética definitiva (D7).** Hasta entonces **no se programa** |
+| **0. Cimientos** | 1-1,5 semanas | Repositorio con Rojo; Config de datos; **sistema de localización EN/ES desde el primer día**; Odds y Formulas con pruebas; simulador en Luau; greybox jugable (barra, vuelo, portal, revelación Rara y Legendaria); prueba de arte con 2 criaturas | Tú pruebas la sensación de juego y validas el proceso de arte |
+| **1. Vertical slice: Primordial Isle** | 2-3 semanas | 10 criaturas completas, todas las revelaciones, tamaños, mutaciones, guardado, base, mejoras y la UI principal, en PC y móvil y en **EN y ES** | Prueba con 5-10 personas: ¿juegan 20 minutos o más por su cuenta? 3 clips de prueba en TikTok (EN) |
+| **2. Prototipo interno: 3 dimensiones** | 3 semanas | Buccaneer Seas y Dragonhold, Anomalías A1-A3, Ancla + Sobrecarga, Barrera, bestiario, sets, récords, primeros descubrimientos, clasificaciones, Ajustes (con selector de idioma), mando, personalización y visitas en la base, y eventos | **Prueba interna** de una partida de 4 h en los dos idiomas. Se decide si se avanza a las dimensiones 4-6 |
+| **3. Dimensiones de lanzamiento 4-6** | 3-4 semanas | Pharaoh's Curse, Olympus Heights y Starfall Void (30 criaturas), Anomalías A4-A5 y rebalanceo con el simulador | Una partida de 6 dimensiones sin bloqueos. **Si se retrasa más de 2 semanas, se activa el plan B S1** |
+| **4. Monetización, pulido y lanzamiento suave** | 2 semanas | Tienda y 20-25 cosméticos, Paquete Fundador, Estudio de Creador, servidores privados, analítica, optimización para móviles de gama baja, **revisión completa del español por el propietario**, modo cine y captura, icono y miniaturas | Lanzamiento suave: público, sin anuncios y durante 7-10 días, midiendo los KPI (§23) |
+| **5. Lanzamiento y operación** | Continua | Campaña en TikTok (EN primero), anuncios si los KPI lo justifican, *admin events*, actualizaciones cada 2-3 semanas (§5.2) y el Pase Dimensional | Decisiones semanales con datos |
 
-**Total hasta el lanzamiento público: unas 9-11 semanas** 🔶, a tiempo parcial y según la disponibilidad del propietario para probar y del arte de ChatGPT.
-**Riesgo de plazo:** el arte. Si ChatGPT entrega las hojas P0 en la primera semana, el plan se cumple.
+**Plazos 🔶** (a tiempo parcial, desde que apruebes la estética):
+- **~6-7,5 semanas** hasta el prototipo interno.
+- **~12-15,5 semanas** hasta el lanzamiento público.
+- Si la estética se aprueba a finales de diciembre de 2026, el lanzamiento público caería entre **finales de marzo y mediados de abril de 2027**.
 
----
+**Plan B (S1):** si las dimensiones 4-6 se retrasan más de 2 semanas, se lanza con 4 (añadiendo Pharaoh's Curse) y se publican Olympus Heights y Starfall Void en las 2-3 semanas siguientes. Es una red de seguridad, no el plan principal.
 
-## 20. Alcance realista del MVP
+**Riesgo de plazo:** el ritmo de entrega de las imágenes. La Puerta P0 bloquea todo, y luego cada fase necesita su lote (ver el calendario de entregas del documento de recursos visuales).
 
-| ENTRA ✅ | NO ENTRA ❌ (se pospone) |
-|---|---|
-| 3 dimensiones con 5 zonas cada una | Las otras 7 dimensiones |
-| 30 criaturas y 3 Anomalías | Intercambio |
-| 6 tamaños y 5 mutaciones (una por criatura) | Mutaciones combinadas |
-| Ancla, Sobrecarga y Barrera | Lanzamiento cooperativo |
-| 4 mejoras, llaves y expositores (6-30) | Visitas entre servidores |
-| Bestiario, investigación, sets, récords y primeros descubrimientos | Clanes o grupos dentro del juego |
-| Base con hábitats, 20 decoraciones, 5 temas y visitas en el servidor | Base de varias plantas |
-| 11 pantallas en PC, móvil, tableta y mando | Suscripción y Rewarded Video (se añaden en la Fase 4) |
-| Tormenta de la Grieta y dimensión destacada | Pase Dimensional (llega en la primera actualización) |
-| Tienda cosmética (15-20 objetos), Fundador, Estudio de Creador y servidor privado | Evento de invierno (Reino Glaciar) |
-| Ajustes de accesibilidad y efectos | El «Impulso de portal» salvo que el *playtest* lo pida |
-| Modo cine y compartir clips | — |
-| EN/ES/PT | Otros idiomas (traducción automática de Roblox) |
+## 20. Alcance: prototipo interno frente a lanzamiento público
 
----
+| Elemento | Prototipo interno | Lanzamiento público |
+|---|---|---|
+| Dimensiones | 3 | **6** |
+| Criaturas | 30 y 3 Anomalías | **60 y 5 Anomalías (65)** |
+| Tamaños y mutaciones | 6 y 5 | 6 y 5 |
+| Ancla, Sobrecarga y Barrera | ✅ | ✅ |
+| Mejoras, llaves y expositores | ✅ (hasta la llave de D3) | ✅ (hasta la de D6) |
+| Bestiario, investigación, sets, récords y primeros descubrimientos | ✅ | ✅ |
+| Base con hábitats | 3 hábitats y unas 10 decoraciones | 6 hábitats, unas 20 decoraciones y 5 temas |
+| Visitas en el servidor | ✅ | ✅ |
+| 11 pantallas en PC, móvil, tableta y mando | ✅ | ✅ |
+| **Idiomas** | **EN y ES completos** | **EN (por defecto) y ES completos**, con selector y detección automática |
+| Tormenta de la Grieta y dimensión destacada | ✅ | ✅ |
+| Tienda | Desactivada (solo pruebas) | 20-25 cosméticos, Fundador, Estudio de Creador y servidor privado |
+| Modo cine y compartir clips | Básico | Completo |
+| **No entra en el lanzamiento** | — | Intercambio, cooperativo, visitas entre servidores, clanes, mutaciones combinadas, suscripción, Rewarded Video (pendiente de D11), Pase Dimensional (llega en la primera actualización), Glacier Realm y otros idiomas (la estructura ya está preparada) |
 
 ## 21. Estrategia de lanzamiento en TikTok
 
-### 21.1 Cuentas
-- **Cuenta principal en inglés** y **secundaria en español** (también se publica en YouTube Shorts con la misma pieza).
-- Formato vertical 9:16, grabado con el modo cine y el texto del juego en el idioma de la cuenta.
+### 21.1 Cuentas e idioma (prioridad del inglés)
+- **Cuenta principal en inglés.** Recibe el primer y mejor contenido: tráileres, revelaciones y anuncios de actualizaciones.
+- **Cuenta secundaria en español.** Reutiliza los mismos clips con los textos superpuestos y la voz (si la hay) en español, y añade el *devlog* personal («hago un juego con 50 €»), que conecta mejor en español.
+- **Miniaturas, icono, tráilers y promoción internacional, en inglés.** Las imágenes promocionales se piden a ChatGPT **sin texto** (salvo el logo), para que sirvan en todos los idiomas. Los textos se añaden después en el editor de vídeo, en cada idioma.
+- **YouTube Shorts:** las mismas piezas en inglés, más las del canal en español.
+- Formato vertical 9:16, grabado con el modo cine. **El juego se graba en inglés para la cuenta principal y en español para la secundaria**, gracias al selector de idioma.
 
 ### 21.2 Fases
 
@@ -932,6 +1105,7 @@ tools/  (simulador de economía y validadores de Config con Lune; script de vóx
 | **Robux para pruebas** (comprar tus propios productos en pruebas reales y crear un grupo si hace falta) | ~5-10 € | Las compras en Studio son simuladas y gratuitas; en el servidor real, conviene una prueba de extremo a extremo |
 | **Ads Manager** (anuncios de Roblox) | **~30-40 €** | **Solo si** el lanzamiento suave da D1 ≥ 25 %. Mínimo oficial: 10 créditos (5 al día durante 2 días); evaluar a los 7-10 días ✅ ([DevForum](https://devforum.roblox.com/t/leveling-up-ads-manager-with-new-features/3587640)) |
 | Reserva | ~0-5 € | Imprevistos |
+| Traducción al español | 0 € | La escribe Claude y la revisa el propietario |
 | **Total** | **≤ 50 €** | Sin pagar nada antes de validar |
 
 ### 22.2 Escenarios mensuales de ingresos (todos 🔶; **no son predicciones**)
@@ -972,7 +1146,10 @@ tools/  (simulador de economía y validadores de Config con Lune; script de vóx
 
 | Riesgo | Probabilidad 🔶 | Impacto | Mitigación |
 |---|---|---|---|
-| **La ola «Throw…» se agota** antes del lanzamiento (marzo de 2027) | Media-alta | Alto | La identidad no depende de la ola (mundos, colección); se puede cambiar el título; lanzar cuanto antes y con un alcance contenido |
+| **La ola «Throw…» se agota** antes del lanzamiento (finales de marzo-abril de 2027, por las 6 dimensiones) | Media-alta | Alto | La identidad no depende de la ola (mundos, colección); plan B S1 (lanzar con 4 dimensiones si hay retraso); clips de TikTok desde el prototipo para crear expectación |
+| **El contenido (65 criaturas y 6 mundos) retrasa el lanzamiento** | Media | Alto | Proceso de arte validado en la Fase 0; fichas de criatura en dos etapas; arquetipos compartidos; plan B S1 |
+| **Ritmo de entrega de las imágenes de ChatGPT** (unas 630 imágenes) | Media | Alto | Entregas por lotes ligadas a cada fase; hojas de vistas combinadas (4 vistas en 1 imagen); prioridades P0 > P1 > P2 |
+| **Textos cortados o mal traducidos** en español | Media | Medio | Pseudolocalización, pruebas automáticas de claves y revisión del propietario en la Fase 4 |
 | **Se percibe como otro clon** | Media | Alto | Enseñar portales y mundos en el icono, el tráiler y TikTok; mensaje de «0 suerte de pago» |
 | **El proceso de arte no da la calidad** | Media | Alto | Prueba en la Fase 0 con plan B (construcción por bloques o *low-poly*) |
 | **Ampliación del alcance** | Alta | Alto | Este documento fija el MVP; todo lo demás se pospone |
@@ -986,105 +1163,33 @@ tools/  (simulador de economía y validadores de Config con Lune; script de vóx
 
 ---
 
-## 25. Lista de imágenes para ChatGPT (por prioridad)
+## 25. Recursos visuales que genera ChatGPT
 
-> **Regla:** yo **no** genero imágenes. Esta lista es el encargo para ChatGPT como director de arte. El nombre de archivo indica la prioridad y el orden.
+La **lista definitiva y priorizada** está en un documento aparte: **`RECURSOS-VISUALES-chatgpt.md`**. Contiene:
+- la Puerta P0 de aprobación estética, que bloquea el código;
+- los lotes P1 (prototipo interno), P2 (lanzamiento público) y P3 (después del lanzamiento);
+- las especificaciones técnicas, la plantilla de cada tipo de imagen, la ficha de las 65 criaturas y el calendario de entregas.
 
-### 25.1 Especificaciones comunes (obligatorias)
-- **Formato:** PNG de 1024×1024 o más (las *key art* en 16:9, de 1920×1080).
-- **Referencias de modelo** (criaturas, cápsula, objetos):
-  - **vista ortográfica**, sin perspectiva;
-  - **luz plana**, sin sombras proyectadas;
-  - **fondo gris neutro liso** (`#808080`);
-  - la misma escala en todas las vistas;
-  - **sin texto** dentro de la imagen.
-- **Rejilla de píxeles** (si aprobamos el estilo vóxel): cada vista sobre una cuadrícula visible de 32×32 (criaturas pequeñas) o 64×64 (grandes), con colores planos y como máximo **12-16 colores por criatura**, con la paleta en HEX al lado.
-- **Hoja de despiece:** cada pieza móvil separada (cabeza, torso, patas, alas, cola, mandíbula) con sus puntos de unión marcados.
-- **Prohibido:** personajes, logos o estilos reconocibles de terceros (Pokémon, Jurassic Park, Disney, Minecraft, juegos de la competencia) y marcas de agua.
-- **Coherencia:** las mismas proporciones de «juguete», el mismo grosor de contorno y la misma familia de paletas en todo el proyecto.
-- **Nombre de archivo:** `P0-08b_chomplet_ortho_front.png`, es decir, `prioridad-número_nombre_tipo_vista`.
+**Resumen:**
 
-### 25.2 Plantilla de prompt (en inglés, que suele dar mejores resultados)
-
-```
-Orthographic [FRONT / BACK / LEFT / RIGHT / TOP] view of [CREATURE NAME], an original cute-but-cool
-[ANIMAL CONCEPT] creature for a Roblox game, chunky toy-like voxel style, [32x32 / 64x64] pixel grid visible,
-flat colors, max [12] colors, palette: [HEX LIST], flat even lighting, no shadows, no perspective,
-plain #808080 background, centered, full body, same scale as previous views, no text, no watermark,
-not resembling any existing franchise.
-```
-
-Variantes: «exploded parts sheet with joints marked», «4 key poses: idle, walk, signature move [X], reveal pose», «turnaround 3/4 view for color reference».
-
-### 25.3 P0: imprescindibles para la Fase 0 y el inicio de la Fase 1 (unas 50 imágenes)
-
-| # | Imagen | Cantidad | Para qué |
-|---|---|---|---|
-| P0-01 | **Exploración de estilo:** la misma criatura (Chomplet) y la cápsula en 3 estilos (vóxel juguete, *low-poly* facetado e híbrido juguete de vinilo) | 3 | Decidir D7 |
-| P0-02 | **Logo** «Throw into Dimensions!» con el subtítulo RIFT y la cápsula atravesando un portal; fondo transparente | 3 opciones | Identidad |
-| P0-03 | **Cápsula dimensional base:** vistas ortográficas (frente, lado, arriba, atrás), vista 3/4 y despiece (carcasa, núcleo, aletas, anillo de luz) | 6 | Modelo principal |
-| P0-04 | **Secuencia de apertura de la cápsula** | 4 fotogramas | Animación de revelación |
-| P0-05 | **Pose de lanzamiento del avatar** (preparación, tensión, suelta, seguimiento) | 4-6 fotogramas | Animación del lanzamiento |
-| P0-06 | **Muelle de Lanzamiento:** concepto, planta cenital y plataforma individual en ortográfica | 3 | Mapa central |
-| P0-07 | **Mapa del servidor** visto desde arriba: el Muelle central y 8 parcelas en círculo | 1 | Distribución |
-| P0-08 | **Isla Primordial:** *key art*, hoja de paleta y luz, **6 módulos de recorrido** vistos de lado (playa, selva, río, volcán, nidos y cráter), referencia de cielo y diorama de aterrizaje | ~10 | Vertical slice |
-| P0-09 | **Portal de la Isla Primordial** (frente y 3/4) | 2 | Transición |
-| P0-10 | **Hojas completas de 2 criaturas de prueba (Chomplet y Volcanorex):** 5 vistas ortográficas sobre rejilla, despiece, paleta, 4 poses clave y vista 3/4 a color | ~2 × 9 | Prueba del proceso de arte |
-| P0-11 | **Storyboards de revelación:** Común, Raro, Legendario y Mítico | 6-8 viñetas cada uno | Dirección de cinemáticas |
-| P0-12 | **Sistema visual de rarezas:** colores, formas de icono, marcos de tarjeta, insignias y muestras de tipografía | 2 | UI y VFX |
-| P0-13 | **HUD** en maqueta: móvil horizontal y PC 16:9, más los estados de la barra (cargando, franja, Perfecto, fallo) | 4 | UI principal |
-| P0-14 | **Alfabeto de glifos** de las 3 dimensiones (26 glifos por mundo, en rejilla) | 3 | Descifrado de señal |
-| P0-15 | **Tarjeta de revelación** (nombre, rareza, tamaño en metros, mutación y «1 en N») | 2 | UI de revelación |
-
-### 25.4 P1: producción del MVP (Fases 1-2) (unas 150-180 imágenes)
-
-| # | Imagen | Cantidad |
+| Prioridad | Para qué | Imágenes (aprox.) 🔶 |
 |---|---|---|
-| P1-01 | Hojas completas de las otras **8 criaturas** de la Isla Primordial (como P0-10) | 8 hojas |
-| P1-02 | **Mares Corsarios:** *key art*, paleta y luz, 6 módulos, portal, cielo y diorama | ~10 |
-| P1-03 | Hojas completas de las **10 criaturas** de los Mares Corsarios | 10 hojas |
-| P1-04 | **Reino de los Dragones:** *key art*, paleta y luz, 6 módulos, portal, cielo y diorama | ~10 |
-| P1-05 | Hojas completas de las **10 criaturas** del Reino de los Dragones | 10 hojas |
-| P1-06 | Hojas de las **3 Anomalías** más el storyboard de la revelación «glitch» | 3 hojas + 8 viñetas |
-| P1-07 | **Hoja de mutaciones:** Volcanorex en las 5 mutaciones, con notas de material, brillo y partículas | 1-2 |
-| P1-08 | **Comparativa de tamaños:** los 6 tamaños junto a un avatar de Roblox, más la regla holográfica | 2 |
-| P1-09 | **Barrera dimensional** (intacta, agrietada y rota) | 3 |
-| P1-10 | **Pantallas de UI:** Inventario, Tienda, Bestiario (lista y ficha), Mejoras, Selección de cápsula, Índice de dimensiones, Estadísticas, Clasificaciones, Descubrimientos, Ajustes, Panel de probabilidades, Edición de base y Visita, en móvil y PC | ~26 |
-| P1-11 | **Conjunto de iconos** (Éter, mejoras, rarezas, tamaños, mutaciones, dimensiones, menús) | ~40 iconos en 2-3 hojas |
-| P1-12 | **Estación Dimensional:** concepto, planta, pedestal base y 3 hábitats (uno por dimensión) | ~6 |
-| P1-13 | **Decoraciones de base** (20 objetos en vistas 3/4 y ortográficas sencillas) | ~6 hojas |
-| P1-14 | **Temas de Estación** (5: suelo, pared y luz) | 5 |
-| P1-15 | **Skins de cápsula** (6 de tienda, 3 ganables y la de Fundador) en ortográfica | ~10 |
-| P1-16 | **Estelas de lanzamiento** (5) y **marcos de revelación** (3) | ~8 |
-| P1-17 | **NPC Doctora Vex** (holograma guía): hoja de personaje y 3 expresiones | 2 |
-| P1-18 | **Hojas de poses de los 5 arquetipos** (idle, andar o volar, ataque o firma) como referencia de animación | 5 |
-| P1-19 | **Tormenta de la Grieta:** cielo, efectos y banner del evento | 3 |
+| **P0: Puerta estética** | Aprobar el estilo definitivo antes de programar | ~25 |
+| **P1: Prototipo interno** | 3 dimensiones, 33 criaturas, vestíbulo, base, cápsula, UI completa y cinemáticas | ~330 |
+| **P2: Lanzamiento público** | 3 dimensiones más, 32 criaturas, tienda, cosméticos y marketing en inglés | ~280 |
+| **P3: Después del lanzamiento** | Actualizaciones, eventos y temporadas | Por lotes |
 
-### 25.5 P2: lanzamiento y operación (Fases 3-4)
+**Reglas clave:**
+1. Ninguna imagen lleva texto incrustado, salvo el logo (en inglés). Así todo se traduce en el juego.
+2. Las fichas de cada criatura se piden **en dos etapas** (concepto → aprobación → hojas de producción), para no producir dibujos de criaturas que luego se descartan.
+3. Claude **no** genera imágenes.
 
-| # | Imagen | Cantidad |
-|---|---|---|
-| P2-01 | **Icono del juego** en Roblox (512×512): 3 opciones para pruebas A/B | 3 |
-| P2-02 | **Miniaturas** 16:9 (1920×1080): portales, revelación Mítica, base y comparativa de tamaños | 5 |
-| P2-03 | **Plantillas y overlays para TikTok** (9:16): marco de clip, portada y texto de *hook* | 5 |
-| P2-04 | Banner y logo del **grupo de Roblox** | 2 |
-| P2-05 | **Insignias** (*badges*) de logros | ~20 |
-| P2-06 | Pantalla de carga | 1-2 |
-| P2-07 | **Arte del Pase Dimensional** (temporada 1) | 2 |
-| P2-08 | **Conceptos de las dimensiones futuras:** Arenas de los Faraones, Cumbres del Olimpo, Red de Neón, Yermo Mutante, Vacío Estelar y Reino Glaciar (*key art* y 3 siluetas de criaturas cada una) | ~24 |
-| P2-09 | Producto del **Paquete Fundador** y estatua de base | 2 |
-
-**Orden de entrega recomendado:** P0-01 → P0-03 → P0-10 → P0-12/13 → el resto de P0. **No hace falta P1 hasta que esté aprobado el estilo (D7).**
-
----
-
-## 26. Próximos pasos tras tu aprobación
-1. Apruebas (o corriges) las decisiones D1-D11 de este documento.
-2. Mientras tanto, ChatGPT genera **P0-01, P0-03 y P0-10** para la prueba de arte.
-3. Creamos el repositorio privado del juego (D10) y empiezo la **Fase 0**. Solo entonces empiezo a programar.
-4. Al final de la Fase 0 te envío un greybox jugable en Studio con instrucciones de sincronización y una lista de pruebas de 10 minutos.
-
----
+## 26. Próximos pasos
+1. **ChatGPT genera la ronda A de la Puerta P0** (exploración de 3 estilos).
+2. **Tú eliges un estilo**, y ChatGPT genera la ronda B (el paquete de aprobación en ese estilo).
+3. **Yo reviso la viabilidad técnica** de la ronda B (si se puede construir en Roblox y si rinde bien en móvil) y te mando mis notas.
+4. **Apruebas la estética definitiva** y decides L1, L2 y S1.
+5. Entonces, y solo entonces, creamos el repositorio privado y empiezo la **Fase 0**.
 
 ## Fuentes
 
@@ -1105,6 +1210,13 @@ Variantes: «exploded parts sheet with joints marked», «4 key poses: idle, wal
 - [Ads Manager](https://create.roblox.com/docs/production/promotion/ads-manager)
 - [Ads Manager (DevForum)](https://devforum.roblox.com/t/leveling-up-ads-manager-with-new-features/3587640)
 - [Cube 3D en Studio (beta)](https://devforum.roblox.com/t/beta-cube-3d-generation-tools-and-apis-for-creators/3558947)
+
+**Localización (oficiales):**
+- [Localización en Roblox](https://create.roblox.com/docs/production/localization)
+- [Traducciones manuales e información de la experiencia por idioma](https://create.roblox.com/docs/production/localization/manual-translations)
+- [Localizar con scripts](https://create.roblox.com/docs/production/localization/localizing-with-scripting)
+- [LocalizationService](https://create.roblox.com/docs/reference/engine/classes/LocalizationService)
+- [Traducción automática](https://create.roblox.com/docs/production/localization/automatic-translations)
 
 **Competencia (terceros 🟡; detalle en `INFORME.md`):**
 - [TFFA (Rotrends)](https://www.rotrends.com/game/10766972131/Throw-Food-For-Animals)
