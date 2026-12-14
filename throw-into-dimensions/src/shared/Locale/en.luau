@@ -214,4 +214,7 @@ return {
 	["dev_mutation"] = "Mutation",
 	["odds_luck"] = "Your luck now: ×{v} (Power × Streak). Zones multiply it: ×1 / ×1.5 / ×2.5 / ×4 / ×6.",
 	["loading"] = "Opening the portal to Primordial Isle...",
+	["btn_quests"] = "Quests",
+	["btn_style"] = "Style",
+	["luck_word"] = "LUCK",
 }

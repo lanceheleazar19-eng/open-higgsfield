@@ -214,4 +214,7 @@ return {
 	["dev_mutation"] = "Mutación",
 	["odds_luck"] = "Tu suerte ahora: ×{v} (Potencia × Racha). Las zonas la multiplican: ×1 / ×1,5 / ×2,5 / ×4 / ×6.",
 	["loading"] = "Abriendo el portal a Primordial Isle...",
+	["btn_quests"] = "Misiones",
+	["btn_style"] = "Estilo",
+	["luck_word"] = "SUERTE",
 }

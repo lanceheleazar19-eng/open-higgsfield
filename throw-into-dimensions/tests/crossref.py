@@ -24,5 +24,27 @@ for name, p in files.items():
                 if mem not in defs[mod]:
                     print(f"{p}:{i}: {alias}.{mem} not defined in {mod}")
                     bad += 1
+# localization keys used literally in the code must exist in en.luau and es.luau
+loc = {}
+for lang in ("en", "es"):
+    loc[lang] = set(re.findall(r'^\s*\["([^"]+)"\]\s*=', (root / "shared" / "Locale" / f"{lang}.luau").read_text(), re.M))
+used = set()
+for p in root.rglob("*.luau"):
+    if "Locale" in p.parts or "Generated" in p.parts:
+        continue
+    s = p.read_text()
+    used |= {(k, p) for k in re.findall(r'\bT\(\s*"([A-Za-z0-9_]+)"', s)}
+    used |= {(k, p) for k in re.findall(r'\bbind\([^,()]+,\s*"([A-Za-z0-9_]+)"', s)}
+    used |= {(k, p) for k in re.findall(r'\bkey\s*=\s*"([A-Za-z0-9_]+)"', s)}
+    used |= {(k, p) for k in re.findall(r'"((?:btn|go|sign|settings|quest|ach|title|trail|color)_[A-Za-z0-9_]+)"', s)}
+seen = set()
+for k, p in sorted(used, key=lambda x: x[0]):
+    if k.endswith("_") or k in seen or k[0].isupper():
+        continue
+    seen.add(k)
+    for lang in ("en", "es"):
+        if k not in loc[lang]:
+            print(f"{p}: localization key '{k}' missing in {lang}.luau")
+            bad += 1
 print(f"checked {sum(len(v) for v in defs.values())} definitions; " + ("cross-module references ok" if not bad else f"{bad} problems"))
 sys.exit(1 if bad else 0)
