@@ -1,0 +1,12 @@
+milestone              trains  no training   reached (train/no)
+first_epic              7 min        6 min   40/40 / 40/40
+first_legendary        26 min       40 min   40/40 / 40/40
+unlock_D2              30 min       37 min   40/40 / 40/40
+unlock_D3               2.5 h        3.2 h   40/40 / 40/40
+first_mythic            4.3 h        5.7 h   40/40 / 40/40
+unlock_D4               7.4 h        9.3 h   40/40 / 40/40
+unlock_D5              14.2 h       18.1 h   40/40 / 40/40
+unlock_D6              32.4 h       43.8 h   40/40 / 40/40
+time spent training (trainers): 12 %
+first Mythic within 4 h (trains): 19/40
+first Mythic within 4 h (no training): 18/40

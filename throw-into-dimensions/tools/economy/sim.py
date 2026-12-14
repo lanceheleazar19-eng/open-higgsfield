@@ -1,0 +1,302 @@
+"""Economy and pacing simulator for GDD v1.4 (Training Zone, Capsule Lab, Creature Sanctuary).
+
+Virtual players launch every 10 s, buy greedily and (optionally) train when their Pump is full.
+It answers one question: with these parameters, when does a player reach each milestone?
+All numbers are design estimates to be validated with real players.
+
+Usage: python3 sim.py [players] [hours]
+"""
+
+import math
+import random
+import statistics
+import sys
+from dataclasses import dataclass, field
+
+# ------------------------------------------------------------------ dimensions (GDD 3.5)
+DIM_START = [0, 1e3, 6e3, 36e3, 216e3, 1.296e6]
+DIM_END = [1e3, 6e3, 36e3, 216e3, 1.296e6, 7.776e6]
+DIM_MULT = [1, 15, 200, 3000, 5e4, 8e5]
+KEY_COST = [0, 1e5, 6e7, 5e9, 1e11, 6e12]
+ZONE_LUCK = [1, 1.5, 2.5, 4, 6]
+
+# ------------------------------------------------------------------ creatures (GDD 6.2-6.5)
+RARITY_ONE_IN = [None, None, 25, 150, 1500, 25000]  # Common..Mythic
+RARITY_INCOME = [1, 3, 10, 40, 200, 1500]
+SIZES = [(50000, 40), (2500, 12), (250, 5), (30, 2.5), (6, 1.5)]  # (oneIn, mult), rarest first
+MUTATIONS = [(20000, 25), (2000, 10), (400, 5), (120, 3), (40, 2)]
+LUCK_CAP = 50
+
+# ------------------------------------------------------------------ Training Zone (GDD 8B)
+STR_START = 10_000  # Strength; maximum distance at 100 % power = 2.5 x sqrt(Strength) metres (10K -> 250 m)
+
+
+def max_distance(strength):
+    return 2.5 * math.sqrt(strength)
+# equipment: (name, dimension needed (0-based), Ether cost, Strength per rep)
+EQUIPMENT = [  # calibrated with calibrate.py, then rounded
+    ("Pull-up Bar", 0, 0, 8),
+    ("Bone Kettlebell", 0, 1_500, 25),
+    ("Anchor Hoist", 1, 60_000, 180),
+    ("Dragon Egg Squat", 2, 25e6, 3_000),
+    ("Obelisk Pull", 3, 2.5e9, 80_000),
+    ("Titan Column Press", 4, 6e10, 850_000),
+    ("Meteor Gravity Ring", 5, 3e12, 10_000_000),
+]
+# plate prices scale with the dimension the equipment belongs to
+PLATE_BASE = [max(100, e[2] * 0.0125) for e in EQUIPMENT]  # first plate = 1.25 % of the piece, then x1.6
+LAUNCH_REPS = 5  # every launch counts as 5 reps of your current equipment (passive training)
+PLATES_MAX = 10  # weight plates per equipment piece, bought with Ether
+PLATE_MULT = 1.2  # each plate: x1.2 Strength per rep (x6.2 with all 10)
+
+
+def plate_cost(first_plate, p):  # cost of plate p+1 on an equipment piece
+    return first_plate * 1.6 ** p
+PUMP_MAX = 20
+PUMP_REGEN_SECONDS = 30  # +1 Pump every 30 s, and +1 per launch
+PUMP_BONUS = 2  # a rep with Pump gives x2
+TIMING_BONUS = 1.2  # average bonus from hitting the rhythm ring (x1 miss .. x1.5 perfect)
+REP_SECONDS = 1.0
+
+# ------------------------------------------------------------------ Capsule Lab (GDD 8C)
+TIER_COST = [0, 3e4, 1.8e7, 1.5e9, 3e10, 1.8e12]  # tier k needs dimension k unlocked
+CAP_POWER = [12, 22, 30, 38, 45, 50]
+CAP_STAB = [5, 8, 11, 14, 17, 20]
+CAP_RANGE = [4, 8, 12, 15, 18, 21]
+
+
+def power_cost(n):  # cost of level n -> n+1 (former Tuner curve)
+    return 300 * 1.7 ** (n - 1)
+
+
+def stab_cost(n):
+    return 100 * 1.7 ** (n - 1)
+
+
+def range_cost(n):
+    return 1000 * 1.75 ** (n - 1)
+
+
+def luck_from_power(n):
+    return 1 + 0.12 * (n - 1)
+
+
+def width_from_stab(n):
+    return 0.06 + 0.08 * (n - 1) / 19
+
+
+def overcharge_cap(n):
+    return 1.5 + 0.175 * (n - 1)
+
+
+# ------------------------------------------------------------------ Sanctuary (GDD 8A)
+SLOTS_START, SLOTS_MAX = 6, 30
+
+
+def slot_cost(s):  # cost of slot s+1
+    return 400 * 2.4 ** (s - SLOTS_START)
+
+
+@dataclass
+class Player:
+    skill: float  # base Perfect rate
+    trains: bool
+    rng: random.Random
+    t: float = 0
+    ether: float = 0
+    strength: float = STR_START
+    pump: float = PUMP_MAX
+    unlocked: int = 0
+    tier: int = 0
+    equipment: int = 0
+    plates: int = 0
+    power: int = 1
+    stab: int = 1
+    rng_lvl: int = 1
+    slots: int = SLOTS_START
+    streak: int = 0
+    display: list = field(default_factory=list)
+    barrier: bool = False
+    events: dict = field(default_factory=dict)
+    trained_seconds: float = 0
+
+    def mark(self, k):
+        self.events.setdefault(k, self.t)
+
+    # ---------------------------------------------------------- one launch
+    def launch(self):
+        width = width_from_stab(self.stab)
+        perfect = self.rng.random() < min(0.95, self.skill + 2.5 * (width - 0.06))
+        power = self.rng.uniform(0.7, 0.95) if perfect else self.rng.uniform(0.45, 1.0)
+        d = max_distance(self.strength) * (0.55 + 0.45 * power) * (1.08 if perfect else 1)
+        self.streak = self.streak + 1 if perfect else 0
+        k = self.unlocked
+        over = 1.0
+        if d < DIM_START[k]:
+            k = max(i for i in range(k + 1) if DIM_START[i] <= d)
+        if d >= DIM_END[k]:
+            zone = 4
+            over = min(overcharge_cap(self.rng_lvl), 1 + math.log2(d / DIM_END[k]))
+            if k == self.unlocked:
+                self.barrier = True
+        else:
+            zone = int((d - DIM_START[k]) / (DIM_END[k] - DIM_START[k]) * 5)
+        luck = min(LUCK_CAP, ZONE_LUCK[zone] * luck_from_power(self.power) * over * (1 + 0.05 * min(self.streak, 5)))
+        # rarity
+        r = None
+        for i in range(5, 1, -1):
+            if self.rng.random() < luck / RARITY_ONE_IN[i]:
+                r = i
+                break
+        if r is None:
+            r = 1 if self.rng.random() < 1 / 3 else 0
+        if r >= 3:
+            self.mark("first_epic")
+        if r >= 4:
+            self.mark("first_legendary")
+        if r == 5:
+            self.mark("first_mythic")
+        size = 1
+        bonus = 1.5 if perfect else 1
+        for one_in, m in SIZES:
+            if self.rng.random() < bonus / one_in:
+                size = m
+                break
+        mut = 1
+        for one_in, m in MUTATIONS:
+            if self.rng.random() < 1 / one_in:
+                mut = m
+                break
+        income = RARITY_INCOME[r] * size * mut * DIM_MULT[k]
+        self.display.append(income)
+        self.display.sort(reverse=True)
+        del self.display[self.slots :]
+        self.ether += 2 * DIM_MULT[k] * (1 + zone + 1)
+        self.strength += LAUNCH_REPS * self.gain()
+        self.pump = min(PUMP_MAX, self.pump + 1)
+        self.wait(10)
+
+    def wait(self, seconds):
+        self.ether += sum(self.display) * seconds
+        self.pump = min(PUMP_MAX, self.pump + seconds / PUMP_REGEN_SECONDS)
+        self.t += seconds
+
+    def gain(self):
+        return EQUIPMENT[self.equipment][3] * PLATE_MULT ** self.plates
+
+    def train(self):
+        reps = int(self.pump)
+        self.strength += reps * self.gain() * PUMP_BONUS * TIMING_BONUS
+        self.pump -= reps
+        self.trained_seconds += reps * REP_SECONDS
+        self.wait(reps * REP_SECONDS)
+
+    # ---------------------------------------------------------- greedy shopping
+    def shop(self):
+        while True:
+            options = []
+            nxt = self.unlocked + 1
+            key_wanted = self.barrier and nxt < 6
+            if key_wanted:
+                options.append((KEY_COST[nxt], "key"))
+            if self.tier < self.unlocked:
+                options.append((TIER_COST[self.tier + 1], "tier"))
+            e = self.equipment + 1
+            if e < len(EQUIPMENT) and EQUIPMENT[e][1] <= self.unlocked:
+                options.append((EQUIPMENT[e][2], "equip"))
+            if self.plates < PLATES_MAX:
+                options.append((plate_cost(PLATE_BASE[self.equipment], self.plates), "plate"))
+            if self.power < CAP_POWER[self.tier]:
+                options.append((power_cost(self.power), "power"))
+            if self.stab < CAP_STAB[self.tier]:
+                options.append((stab_cost(self.stab), "stab"))
+            if self.rng_lvl < CAP_RANGE[self.tier]:
+                options.append((range_cost(self.rng_lvl), "range"))
+            if self.slots < SLOTS_MAX:
+                options.append((slot_cost(self.slots), "slot"))
+            if not options:
+                return
+            if key_wanted and self.ether >= KEY_COST[nxt]:
+                choice = (KEY_COST[nxt], "key")
+            else:
+                choice = min(options)
+                # saving for a key: only small purchases
+                if key_wanted and choice[0] > 0.02 * KEY_COST[nxt]:
+                    return
+            cost, kind = choice
+            if cost > self.ether:
+                return
+            self.ether -= cost
+            if kind == "key":
+                self.unlocked = nxt
+                self.barrier = False
+                self.mark(f"unlock_D{nxt + 1}")
+            elif kind == "tier":
+                self.tier += 1
+            elif kind == "equip":
+                self.equipment += 1
+                self.plates = 0
+            elif kind == "plate":
+                self.plates += 1
+            elif kind == "power":
+                self.power += 1
+            elif kind == "stab":
+                self.stab += 1
+            elif kind == "range":
+                self.rng_lvl += 1
+            elif kind == "slot":
+                self.slots += 1
+
+
+def run(skill, trains, seed, hours):
+    p = Player(skill=skill, trains=trains, rng=random.Random(seed))
+    while p.t < hours * 3600 and "unlock_D6" not in p.events:
+        p.launch()
+        if trains and p.pump >= PUMP_MAX:
+            p.train()
+        p.shop()
+    p.events["_train_share"] = p.trained_seconds / max(1, p.t)
+    return p.events
+
+
+MILESTONES = ["first_epic", "first_legendary", "unlock_D2", "unlock_D3", "first_mythic", "unlock_D4", "unlock_D5", "unlock_D6"]
+
+
+def fmt(sec):
+    if sec is None:
+        return "  --  "
+    return f"{sec / 60:5.0f} min" if sec < 3600 else f"{sec / 3600:5.1f} h"
+
+
+def report(players=20, hours=60):
+    out = {}
+    for trains in (True, False):
+        rows = {m: [] for m in MILESTONES}
+        share = []
+        for i in range(players):
+            skill = 0.15 + 0.55 * i / max(1, players - 1)
+            ev = run(skill, trains, 1000 + i, hours)
+            share.append(ev["_train_share"])
+            for m in MILESTONES:
+                rows[m].append(ev.get(m))
+        out[trains] = (rows, statistics.mean(share))
+    print(f"{'milestone':18s} {'trains':>10s} {'no training':>12s}   reached (train/no)")
+    for m in MILESTONES:
+        cells = []
+        reached = []
+        for trains in (True, False):
+            vals = [v for v in out[trains][0][m] if v is not None]
+            cells.append(fmt(statistics.median(vals)) if len(vals) > players / 2 else "  --  ")
+            reached.append(f"{len(vals)}/{players}")
+        print(f"{m:18s} {cells[0]:>10s} {cells[1]:>12s}   {reached[0]} / {reached[1]}")
+    print(f"time spent training (trainers): {out[True][1] * 100:.0f} %")
+    for trains in (True, False):
+        m = [v for v in out[trains][0]["first_mythic"] if v is not None and v <= 4 * 3600]
+        print(f"first Mythic within 4 h ({'trains' if trains else 'no training'}): {len(m)}/{players}")
+    return out
+
+
+if __name__ == "__main__":
+    n = int(sys.argv[1]) if len(sys.argv) > 1 else 20
+    h = float(sys.argv[2]) if len(sys.argv) > 2 else 60
+    report(n, h)

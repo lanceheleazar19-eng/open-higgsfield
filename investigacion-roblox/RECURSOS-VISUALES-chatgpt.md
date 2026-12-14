@@ -1,4 +1,4 @@
-# THROW INTO DIMENSIONS: lista definitiva de recursos visuales para ChatGPT (v1.2)
+# THROW INTO DIMENSIONS: lista definitiva de recursos visuales para ChatGPT (v1.3)
 
 > **Para quién:** ChatGPT, como director de arte, y el propietario, que aprueba.
 > **Qué es:** la lista **completa y priorizada** de todas las referencias visuales originales que necesita el juego: criaturas, mutaciones, mapas, portales, cápsulas, interfaces, tienda, vestíbulo, logotipo, marketing y secuencias cinematográficas.
@@ -6,7 +6,9 @@
 > - **Claude no genera imágenes.**
 > - **No se piden lotes grandes hasta aprobar la revisión visual en Studio del prototipo de Primordial Isle (GDD §18.0.4 y §19.0).**
 > - Presupuesto actual: **0 €**. ChatGPT hace todas las referencias. Claude construye los modelos vóxel por código y los previsualiza en Blender.
-> - Basado en el GDD v1.3 (`GDD-throw-into-dimensions.md`).
+> - Basado en el GDD v1.4 (`GDD-throw-into-dimensions.md`).
+>
+> **Cambios de la v1.3:** nuevas referencias para las tres instalaciones del lobby: **Training Zone, Capsule Lab y Creature Sanctuary** (§4.4, unas 33 imágenes en 3 lotes; solo el lote I-1, de 15, se pide ahora).
 >
 > **Cambios de la v1.2 (decididos por el propietario):**
 > - **Estilo vóxel definitivo** (§2.4). Las imágenes *low-poly* y de vinilo ya entregadas solo sirven como referencia de concepto, color, distribución y composición.
@@ -28,10 +30,11 @@
 | Prioridad | Cuándo | Contenido | Imágenes 🔶 |
 |---|---|---|---|
 | **P0: Puerta estética** | **Ya** | Ronda A ✅ hecha. **Paquete PC3D (14, ahora)**. Resto de la ronda B (~12) después de la PC3D | **~32** |
+| **Instalaciones (v1.3)** | Lote I-1 tras la revisión del prototipo; I-2 y I-3 con sus fases | Lobby, Training Zone (7 equipos), Capsule Lab (6 cápsulas), Creature Sanctuary | **~33** |
 | **P1: Prototipo interno** | Fases 0-2 (3 dimensiones) | 33 criaturas, 3 mundos, cápsula, vestíbulo, base, la UI completa, iconos, mutaciones, tamaños y cinemáticas | **~305** |
 | **P2: Lanzamiento público** | Fases 3-4 (6 dimensiones) | 32 criaturas, 3 mundos, tienda, cosméticos y marketing en inglés | **~285** |
 | **P3: Después del lanzamiento** | Fase 5 | Neon Grid, Toxic Fallout Fields, Glacier Realm, temporadas y eventos | Por lotes |
-| **Total hasta el lanzamiento** | | | **~620** (sin cambios: Chomplet y la cápsula pasan de P1 a la PC3D) |
+| **Total hasta el lanzamiento** | | | **~650** (~620 de la v1.1 + ~33 de las instalaciones; ya no hay PC3D) |
 
 Las cifras son aproximadas: si alguna imagen hay que rehacerla, suben.
 
@@ -324,6 +327,69 @@ Los conceptos A de Ptero-Pip, Volcanorex y The Watcher (antes P0-B07) y el fotog
 
 ---
 
+### 4.4 (v1.3) Instalaciones del lobby: Training Zone, Capsule Lab y Creature Sanctuary
+
+**Para qué:** las tres instalaciones nuevas del GDD v1.4 (§8). ChatGPT diseña el aspecto; Claude las construye en vóxel por código y las anima.
+
+**Reglas para estas imágenes:**
+- **Estilo vóxel de la §2.4.** Adjuntar siempre `referencias-visuales/01-estilo-voxel-definitivo/` y, para el lobby, `06-lobby-bases-tienda/` (solo como guía de distribución).
+- **Diseños originales:** no copiar los gimnasios, cápsulas ni parcelas de los juegos de referencia; solo la idea general de «entrenar para lanzar más lejos».
+- **Fondo y texto:**
+  - Las hojas técnicas van sobre fondo `#808080`, sin texto salvo los HEX.
+  - Las maquetas de UI llevan solo texto provisional en inglés.
+- **Cada equipo y cada cápsula siguen la paleta de su dimensión** (§8 de las fichas).
+- **Lotes pequeños:** el lote I-1 se pide ahora; el I-2 y el I-3, cuando llegue su fase.
+
+**Lote I-1 (Fase 1; se pide tras la revisión de las capturas, §4.2) — 15 imágenes**
+
+| ID | Imagen | Tipo | Qué necesito ver |
+|---|---|---|---|
+| INS-01 | **Plano cenital del lobby**: Muelle de Lanzamiento con portal en el centro, Capsule Lab, Training Zone, tablero de clasificaciones y el anillo de 8 parcelas del santuario | [REF] | Distribución, caminos y escala (las tres instalaciones a menos de 15 s andando) |
+| INS-02 | **Vista 3/4 del lobby** a la hora dorada | [REF] | Ambiente, colores y lectura de cada edificio desde lejos |
+| INS-03 | **Training Zone**: gimnasio vóxel abierto, con 4 puestos por equipo, tablero de Fuerza y zona de pose | [REF] | Que se vea social y divertido, no un gimnasio realista |
+| INS-04 | **Pull-up Bar** y **Bone Kettlebell**: 3/4, frente y lateral, con 0, 5 y 10 discos; paleta HEX | [REF] | Piezas, cómo se ven los discos y punto de agarre del avatar |
+| INS-05 | **Poses de entrenamiento** (storyboard de 8 viñetas): dominada (4 fotogramas), balanceo con la pesa (2), pose de fuerza y pose de «Cansado» | [STORY] | Lo que debo animar en R15 |
+| INS-06 | **HUD de entrenamiento** (móvil horizontal): botón TRAIN con anillo de ritmo, barra de Bombeo, contador de Fuerza, «Max range», combo y textos «+N» | [REF] | Jerarquía y tamaño de los números |
+| INS-07 | **Capsule Lab**: exterior e interior (taller de Dr. Vex, pedestal giratorio de las cápsulas, brazo robótico) | [REF] | El edificio y dónde está la vista previa |
+| INS-08 | **Mk I «Amber Pod»**: concepto 3/4 y ortográfica 2×2 | [REF] | Cápsula inicial vóxel (ámbar, hueso y verde) |
+| INS-09 | **Mk II «Tide Runner»**: concepto 3/4 y ortográfica 2×2 | [REF] | Latón, turquesa y madera; se distingue del Mk I a simple vista |
+| INS-10 | **UI del Capsule Lab**: carrusel, comparativa de topes, 3 tarjetas de mejora (Core Power, Range, Stability) y botón Try | [REF] | Que se entienda que el nivel no se pierde al cambiar |
+| INS-11 | **Equipar cápsula** (storyboard de 4 viñetas): rayo tractor, abrazaderas, anillos encendidos y pose del avatar | [STORY] | Animación de 2,5 s |
+| INS-12 | **Parcela del santuario** inicial (24×24): valla, puerta, 6 criaturas, 1 hábitat de D1 y el Silo de Éter; cenital y 3/4 | [REF] | Escala de criaturas y espacio libre |
+| INS-13 | **Ampliaciones** (4 miniaturas: 24, 32, 40 y 48) y **hoja de 10 decoraciones** de Primordial Isle | [REF] | Cómo crece la parcela |
+| INS-14 | **UI del santuario** y ventana de **Ganancias sin conexión** (orbes traídos por las criaturas) | [REF] | Recompensa al volver |
+| INS-15 | **Pedestal XXL** para Colossal/Titanic, con el holograma de tamaño real junto al avatar | [REF] | Cómo enseñar un tamaño enorme en poco espacio |
+
+**Lote I-2 (Fase 2) — unas 8 imágenes**
+- **Anchor Hoist** y **Dragon Egg Squat:** hoja y poses de cada uno.
+- **Mk III «Drake Shell»:** concepto y ortográfica.
+- **Hábitats** de Buccaneer Seas y Dragonhold.
+- **10 decoraciones** más.
+
+**Lote I-3 (Fase 3) — unas 10 imágenes**
+- **Obelisk Pull**, **Titan Column Press** y **Meteor Gravity Ring**.
+- **Mk IV «Scarab Vessel»**, **Mk V «Aether Chariot»** y **Mk VI «Nova Seed».**
+- **Hábitats** de D4-D6.
+
+**Prompt de ejemplo (INS-04):**
+```
+Equipment sheet for a Roblox voxel game "training zone": (1) a chunky voxel pull-up bar on two stone-and-bone
+posts, (2) a voxel kettlebell carved from a dinosaur bone with amber details. For each: 3/4 view, front and side,
+shown with 0, 5 and 10 round voxel weight plates. Prehistoric palette (amber, bone, fern green, volcanic grey).
+[STYLE from §2.4]. Plain #808080 background, flat even lighting, hex palette swatches at the bottom, no other text.
+Original design, not resembling any existing game.
+```
+
+**Prompt de ejemplo (INS-01):**
+```
+Top-down map of the lobby of a Roblox voxel game: a central launch dock with 8 launch pads around a glowing
+dimensional portal; north a "capsule lab" workshop building; west an open-air voxel gym; east a leaderboard
+monument; around everything a ring of 8 fenced creature sanctuary plots, each with a gate facing the dock.
+Short paths between buildings, bright colorful palette, [STYLE from §2.4]. No text, no logos.
+```
+
+---
+
 ## 5. P1: prototipo interno (3 dimensiones)
 
 Se entregan **en 3 lotes**, cada uno antes de la fase que lo necesita.
@@ -549,6 +615,8 @@ La cápsula y Chomplet ya se hacen en la PC3D, así que salen de este lote.
 | **P0, ronda A** | ✅ Hecha | 6 | Híbrido elegido |
 | ~~Paquete PC3D~~ | Cancelado (v1.2) | 0 | El vóxel se convierte de forma directa |
 | **Revisión del prototipo** | **Ya (diciembre)** | 0 nuevas (revisión de capturas) | §4.2 |
+| **Instalaciones, lote I-1** | Fase 1 (tras la revisión) | 15 | §4.4 |
+| Instalaciones, lotes I-2 e I-3 | Fases 2 y 3 | ~18 | §4.4 |
 | P0, resto de la ronda B | Tras la PC3D (lo que no es modelo, en paralelo) | ~12 | Aprobación estética definitiva |
 | P1, lote 1 | Inicio de la Fase 1 | ~25 | Después de aprobar la PC3D |
 | P1, lote 2 | Inicio de la Fase 1 | ~120 | Los conceptos A primero y la producción B después |
@@ -561,11 +629,11 @@ La cápsula y Chomplet ya se hacen en la PC3D, así que salen de este lote.
 - **No hace falta tener todo un lote para empezar su fase:** basta con las imágenes de los primeros elementos. Por ejemplo, para la Fase 1 bastan la cápsula y Chomplet (de la PC3D), Volcanorex y el entorno de D1.
 - **No pedir cientos de imágenes antes de aprobar la PC3D.**
 
-## 10. Siguiente acción concreta (v1.2)
+## 10. Siguiente acción concreta (v1.3)
 1. El propietario abre `throw-into-dimensions/build/ThrowIntoDimensions.rbxlx` en Roblox Studio y graba la lista de capturas y vídeos del README.
 2. ChatGPT las revisa con el prompt de la §4.2.
-3. Claude aplica las correcciones.
-4. Se piden las siguientes referencias vóxel por lotes pequeños: lobby, base y tienda.
+3. ChatGPT genera el **lote I-1 de instalaciones** (§4.4, 15 imágenes). Orden recomendado: INS-01 y 02 (lobby), INS-03 a 06 (Training Zone), INS-07 a 11 (Capsule Lab) e INS-12 a 15 (santuario).
+4. Claude construye el lobby y las tres instalaciones en vóxel y aplica las correcciones de la revisión.
 
 *Plan anterior (v1.1, ya no aplica):*
 1. Pegar en ChatGPT la **§2.4** (estilo) y la **§4.2** y generar **PC3D-01 a PC3D-14**, adjuntando la imagen de la ronda A.

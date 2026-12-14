@@ -1,9 +1,10 @@
-# THROW INTO DIMENSIONS: Game Design Document v1.3
+# THROW INTO DIMENSIONS: Game Design Document v1.4
 
 > **Estado:**
 > - Dirección general aprobada (v1.0), con los cambios de la v1.1.
 > - v1.2: presupuesto actual de 0 € y promoción orgánica.
 > - **v1.3: estética definitiva VÓXEL** (decisión del propietario, §18.0). El estilo «Faceted Vinyl» de la v1.2 queda como referencia de concepto, color y composición.
+> - **v1.4: tres instalaciones nuevas en el lobby: Training Zone, Creature Sanctuary y Capsule Lab** (§8). La economía se ha recalculado con un simulador nuevo (§4 y §10).
 > - **Desarrollo iniciado (G1):** prototipo jugable 0.1.0 de Primordial Isle en `throw-into-dimensions/` (§19.0). Claude no genera imágenes de referencia.
 > **Fecha:** 14 de diciembre de 2026 · **Autor del documento:** Claude Code (desarrollador principal) · **Aprueba:** el propietario y director del proyecto · **Dirección de arte:** ChatGPT
 > **Documentos relacionados:** `INFORME.md` (mercado y 24 competidores), `INFORME-2-tres-conceptos.md` (estudio de los tres conceptos) y **`RECURSOS-VISUALES-chatgpt.md`** (lista definitiva de imágenes para ChatGPT).
@@ -29,6 +30,22 @@
 > - **G1 concedido:** empieza el desarrollo por Primordial Isle, su mapa, sus 10 criaturas y el ciclo completo de lanzamiento y descubrimiento (§19.0).
 > - Referencias visuales organizadas por categorías en `referencias-visuales/` con su `INDEX.md`.
 > - La PC3D se simplifica: en vóxel, la conversión es directa (§18.0.4).
+>
+> **Cambios de la v1.4 (pedidos por el propietario tras jugar a uno de los juegos de referencia):**
+> - **Training Zone** (§8.1):
+>   - barra de dominadas y 6 equipos más, uno por dimensión;
+>   - estadística de **Fuerza** visible;
+>   - repeticiones rítmicas con Bombeo;
+>   - entrenamiento pasivo en cada lanzamiento, para que no sea obligatorio.
+> - **Creature Sanctuary** (§8.2): sustituye a la Estación. Parcela propia con criaturas vivas en 3D, Éter fuera de línea con tope, ampliaciones, decoración y visitas.
+> - **Capsule Lab** (§8.3): 6 niveles de cápsula con Éter y tres mejoras (Potencia, Alcance y Estabilidad), vista previa y animación de equipamiento.
+> - **Sin duplicados:**
+>   - el **Motor se elimina**: la distancia sale solo de la Fuerza;
+>   - el Sintonizador pasa a ser la **Potencia** de la cápsula;
+>   - el Estabilizador pasa a ser la **Estabilidad**;
+>   - los expositores pasan a ser los **huecos del santuario**;
+>   - el **Alcance** (nuevo) limita la Sobrecarga.
+> - Nuevo simulador de economía (`throw-into-dimensions/tools/economy/sim.py`): los hitos de la §4 se mantienen y el primer Mítico se retrasa (§4).
 
 ## Leyenda de fiabilidad
 
@@ -44,7 +61,8 @@
 
 ## 0. Resumen ejecutivo
 
-**Qué es:** lanzas una **cápsula dimensional** con una barra de potencia y precisión. La cámara la persigue a través de **portales entre mundos** y, donde aterriza, un **descifrado de señal** cinematográfico revela la criatura que has capturado, con su rareza, su tamaño exacto en metros y su mutación. La criatura va a tu **Estación Dimensional**, donde genera Éter, cuenta para el **Bestiario** y se puede exhibir y visitar.
+**Qué es:** lanzas una **cápsula dimensional** con una barra de potencia y precisión. La cámara la persigue a través de **portales entre mundos** y, donde aterriza, un **descifrado de señal** cinematográfico revela la criatura que has capturado, con su rareza, su tamaño exacto en metros y su mutación. La criatura va a vivir a tu **Creature Sanctuary**, donde genera Éter (también, con límites, mientras no juegas), cuenta para el **Bestiario** y se puede visitar.
+En el lobby, la **Training Zone** aumenta tu **Fuerza**, que decide la distancia, y el **Capsule Lab** fabrica y mejora tus cápsulas: Potencia (suerte), Alcance (Sobrecarga) y Estabilidad (franja Perfecto). Todo se consigue jugando y nada de esto se vende (§8 y §11).
 
 **Por qué puede funcionar** 🔶:
 1. Usa una fórmula validada por el mercado: TFFA tiene un pico de ~2,4 M de jugadores simultáneos 🟡 y Snipe For Animals llegó a ~164-860 K 🟡.
@@ -91,6 +109,12 @@
 | **B0** | **Presupuesto actual: 0 €.** Solo herramientas y recursos gratuitos, sin publicidad y sin comprar modelos, animaciones, sonidos ni plugins. Cuando haya presupuesto, se decidirá en qué invertir según las necesidades reales (§22) | ✅ **Nueva condición del propietario** |
 | **P1** | **Promoción orgánica** en TikTok y YouTube Shorts, primero en inglés (§21) | ✅ **Nueva condición del propietario** |
 | **G1** | **Permiso para programar** | ✅ **Concedido (v1.3).** Prototipo 0.1.0 de Primordial Isle en marcha (§19.0) |
+| **I1** | **Training Zone, Creature Sanctuary y Capsule Lab** (§8) | ✅ **Pedido por el propietario (v1.4)** |
+| D12 | La Fuerza sustituye al Motor, con `AlcanceMáx = 2,5 × √Fuerza` (§8.1.1) | ⏳ Propuesta, pendiente de tu visto bueno |
+| D13 | Sintonizador y Estabilizador pasan a la cápsula (Potencia y Estabilidad) y se añade el Alcance (§8.3) | ⏳ Propuesta, pendiente de tu visto bueno |
+| D14 | Éter fuera de línea: 25 % de la producción, tope de 2 h ampliable a 8 h con el Silo (§8.2.2) | ⏳ Propuesta, pendiente de tu visto bueno |
+| D15 | Ritmo del primer Mítico: mediana de ~4 h (antes ~2 h). Si se prefiere antes, se sube la Potencia por nivel (§4) | ⏳ Pendiente (no bloquea) |
+| L3 | Nombres de instalaciones, equipos y cápsulas en inglés como nombres propios (como L1); estadísticas y textos traducidos (§13.4) | ⏳ Propuesta, pendiente de tu visto bueno |
 
 ## 1. Visión, pilares y público
 
@@ -169,8 +193,10 @@ Me pediste que fuera crítico. Estos son los puntos de la propuesta original que
 ```
 [1] Elegir destino (ancla) → [2] Cargar y soltar (barra) → [3] Vuelo cinematográfico entre portales
         ↑                                                                    ↓
-[6] Mejorar: motor, sintonizador, estabilizador, expositores, llaves ← [5] Exhibir/guardar/liberar ← [4] Aterrizaje + REVELACIÓN
+[6] Mejorar: Fuerza (Training Zone), cápsula (Capsule Lab), huecos del santuario, llaves ← [5] La criatura va al Sanctuary ← [4] Aterrizaje + REVELACIÓN
 ```
+
+**Bucle secundario (opcional, v1.4):** cuando la barra de **Bombeo** se llena (unos 20 lanzamientos o unos 10 minutos), el HUD sugiere una **ráfaga de 20-30 s** en la Training Zone. Después se vuelve a lanzar (§8.1.2).
 
 | Fase | Duración | Qué hace el jugador | Qué se siente |
 |---|---|---|---|
@@ -178,12 +204,12 @@ Me pediste que fuera crítico. Estos son los puntos de la propuesta original que
 | Vuelo | 3-7 s (más lejos = más largo) | Mira (y en una fase posterior puede tocar el «Impulso de portal», §3.4) | Viaje y espectáculo |
 | Aterrizaje | 0,5 s | — | Impacto |
 | Revelación | 1,2 s (Común) a 12 s (Anomalía) | Mira; puede pulsar para acelerar | Suspense y recompensa |
-| Decisión | 1-2 s | Exhibir, Guardar o Liberar (o automático) | Propiedad |
+| Decisión | 1-2 s | La criatura va al santuario (automático) o a la Contención; se puede Liberar | Propiedad |
 
 ### 3.2 La barra de potencia y precisión
 - **Potencia:** una aguja recorre la barra de 0 a 100 % y vuelve («ping-pong»), a unas 1,1 vueltas por segundo 🔶.
-- **Precisión:** en cada lanzamiento aparece una **franja dorada** en una posición aleatoria entre el 70 y el 95 %. Su anchura base es el 6 % de la barra y el Estabilizador la amplía hasta el 14 %.
-- **Fórmula de distancia** 🔶: `distancia = MotorMax × (0,55 + 0,45 × potencia) × (1,08 si Perfecto)`.
+- **Precisión:** en cada lanzamiento aparece una **franja dorada** en una posición aleatoria entre el 70 y el 95 %. Su anchura base es el 6 % de la barra y la **Estabilidad** de la cápsula la amplía hasta el 14 % (§8.3).
+- **Fórmula de distancia** 🔶 (v1.4): `distancia = AlcanceMáx × (0,55 + 0,45 × potencia) × (1,08 si Perfecto)`, con `AlcanceMáx = 2,5 × √Fuerza` metros (§8.1.1). Sustituye a `MotorMax`.
   - Un Perfecto en la franja (por ejemplo, al 85 %) ≈ la misma distancia que el 100 % de potencia, **más** sus bonus. Por eso siempre conviene buscar la franja: no es un dilema confuso.
 - **Perfecto** da tres cosas:
   1. +8 % de distancia.
@@ -238,11 +264,11 @@ Cada dimensión es un tramo de distancia con 5 zonas iguales:
 3. **Olympus Heights** es el clímax mitológico, la «tierra de los dioses».
 4. **Starfall Void** es el final cósmico: lo más lejos que se puede lanzar.
 
-**Sobrecarga:** si la distancia supera el final de la dimensión de destino, se aterriza en el Núcleo con `Sobrecarga = 1 + min(4, log2(distancia / fin_de_la_dimensión))`, que va de ×1 a ×5 🔶.
+**Sobrecarga:** si la distancia supera el final de la dimensión de destino, se aterriza en el Núcleo con `Sobrecarga = min(TopeAlcance, 1 + log2(distancia / fin_de_la_dimensión))`. El tope lo pone el **Alcance** de la cápsula: va de ×1,5 a ×5 (§8.3) 🔶.
 
 ### 3.6 Suerte total (fórmula pública, visible en el juego)
 
-`Suerte = Zona × Sintonizador × Sobrecarga × Racha × Evento`, con un **tope de ×50** en el MVP 🔶.
+`Suerte = Zona × Potencia (cápsula) × Sobrecarga × Racha × Evento`, con un **tope de ×50** en el MVP 🔶.
 
 El panel «ℹ Probabilidades» muestra **siempre** el valor actual y la tabla resultante (§7).
 
@@ -250,12 +276,14 @@ El panel «ℹ Probabilidades» muestra **siempre** el valor actual y la tabla r
 
 | Tiempo | Qué pasa | Objetivo |
 |---|---|---|
-| 0:00 | Aparece en su **Estación** (vacía, con 6 pedestales). Un NPC holográfico, **Dr. Vex** (original), dice una sola frase: «Mantén y suelta». Una flecha apunta al botón LANZAR | Jugar en menos de 10 s, sin texto largo |
+| 0:00 | Aparece en su plataforma, frente a su **Creature Sanctuary** (vacío, con 6 huecos). Un NPC holográfico, **Dr. Vex** (original), dice una sola frase: «Mantén y suelta». Una flecha apunta al botón LANZAR | Jugar en menos de 10 s, sin texto largo |
 | 0:10 | **Primer lanzamiento guiado:** la franja dorada es muy ancha y está garantizado un Perfecto. Revelación completa | Primer «wow» |
 | 0:30 | **El primer lanzamiento siempre da un Raro** (Ptero-Pip), y **se dice abiertamente** en el tutorial («Tu primera señal está calibrada») | Enganche honesto: no es azar falso, es tutorial anunciado |
-| 0:45 | Se exhibe la criatura en un pedestal y empieza a dar Éter/s | Entender la economía |
+| 0:45 | La criatura sale de la cápsula, **entra andando en su santuario** y empieza a dar Éter/s | Entender la economía |
+| ~2:00 | Dr. Vex señala la **Training Zone**: 10 dominadas guiadas en la Pull-up Bar. La Fuerza sube en el HUD y el Alcance máximo pasa de 250 m a más | Entender la Fuerza |
 | 1:00-3:00 | Lanzamientos libres; aparece la primera criatura Grande | Variedad |
-| ~3:00 | Primera mejora de Motor (está iluminada) | Bucle de mejora |
+| ~3:00 | **Capsule Lab:** primera mejora de Estabilidad o de Potencia (está iluminada); vista previa de la Tide Runner, que «se desbloquea en Buccaneer Seas» | Bucle de mejora y meta visible |
+| ~6:00 | Compra el Bone Kettlebell con Éter | El equipo acelera la Fuerza |
 | ~4:00 | Llega a la zona 3 y «suerte ×2,5» se ve en la barra | Entender la zona |
 | 5-8 min | Primer Épico probable (la simulación da un mediana de ~7 min) | Pico de emoción |
 | ~8 min | Se abre el Bestiario: «Has descubierto 6/10 en Primordial Isle» | Objetivo de colección |
@@ -265,6 +293,36 @@ El panel «ℹ Probabilidades» muestra **siempre** el valor actual y la tabla r
 ---
 
 ## 4. Ritmo objetivo de la progresión (simulación 🔶)
+
+> **v1.4:** la tabla de abajo es la nueva simulación, con Training Zone, Capsule Lab y Sanctuary. La de la v1.1 queda reemplazada.
+
+Datos de la simulación v1.4 (`throw-into-dimensions/tools/economy/sim.py`, con 40 jugadores virtuales):
+- **Jugador virtual:** un lanzamiento cada 10 s y entre un 15 y un 70 % de Perfectos (más con Estabilidad).
+- **Dos perfiles:**
+  - **«Entrena»:** hace una ráfaga cuando el Bombeo está lleno. Pasa en el gimnasio el **12 % del tiempo**.
+  - **«No entrena nunca»:** solo gana Fuerza por los lanzamientos.
+- **Compras:** voraces, ahorrando para la llave al llegar a la Barrera.
+- **No incluye** las ganancias fuera de línea ni los Me gusta: las sesiones son seguidas.
+
+| Hito | Entrena (mediana) | No entrena nunca | Objetivo de diseño |
+|---|---|---|---|
+| Primer Épico | ~7 min | ~6 min | < 10 min |
+| Primer Legendario | ~26 min | ~40 min | 15-30 min |
+| Desbloquear D2 Buccaneer Seas | ~30 min | ~37 min | 25-35 min |
+| Desbloquear D3 Dragonhold | ~2,5 h | ~3,2 h | 2,5-3,5 h |
+| Primer Mítico | ~4,3 h (lo consigue el 48 % en 4 h) | ~5,7 h | Un acontecimiento, no rutina (ver D15) |
+| Desbloquear D4 Pharaoh's Curse | ~7,4 h | ~9,3 h | 7-9 h |
+| Desbloquear D5 Olympus Heights | ~14,2 h | ~18,1 h | 15-20 h |
+| Desbloquear D6 Starfall Void | ~32,4 h | ~43,8 h | 30-40 h |
+
+**Lecturas de la v1.4:**
+- **Entrenar es recomendable, no obligatorio:** quien no entra nunca al gimnasio llega a cada dimensión entre un 23 y un 35 % más tarde, pero llega.
+- **El primer Mítico llega más tarde que en la v1.1** (mediana de ~4,3 h frente a ~2 h). Ahora la suerte depende de los topes de la cápsula.
+  - Si se prefiere antes, se sube la Potencia por nivel: con +0,15 por nivel salió ~3,7 h (D15).
+  - Es un número muy variable: con pocas tiradas raras, cada jugador virtual cuenta mucho.
+- Estos números son una **estimación del diseño** 🔶, que se ajustará con jugadores reales.
+
+<details><summary>Simulación v1.1 (histórico)</summary>
 
 Datos de la simulación v1.1:
 - **Partidas:** 6 dimensiones; 20 jugadores virtuales para los hitos iniciales y 8 para los largos.
@@ -287,6 +345,8 @@ Datos de la simulación v1.1:
 - **La habilidad apenas cambia la velocidad.** Con un 15 % de Perfectos, la D2 llega a los 32 min; con un 70 %, a los 31. Es intencionado: la habilidad se nota en **tamaños, rachas y récords**, que es lo que se presume en TikTok.
 - **El prototipo de 3 dimensiones usa las mismas curvas.** Un probador llega a Dragonhold en una sesión larga (~2,7 h) y puede valorar los tres mundos.
 - **Con 1 h de juego al día**, la D6 llega hacia el día 30-35. Encaja con la retención a 28 días que mide Roblox ✅.
+
+</details>
 
 ## 5. Dimensiones: prototipo, lanzamiento y actualizaciones
 
@@ -577,7 +637,7 @@ Los nombres son **provisionales**. Antes de cerrarlos los buscaré uno por uno e
 
 ## 7. Probabilidades transparentes (requisito)
 - **Panel «ℹ Probabilidades»**, a un toque del HUD. Muestra:
-  - la suerte actual, desglosada (Zona × Sintonizador × Sobrecarga × Racha × Evento);
+  - la suerte actual, desglosada (Zona × Potencia × Sobrecarga × Racha × Evento), y el Alcance máximo que da tu Fuerza;
   - la tabla de rareza, tamaño y mutación con su «1 en N» **exacto** para el destino y la zona actuales;
   - una vista por especie: probabilidad de cada criatura de la dimensión.
 - **Página pública de probabilidades** en la descripción del juego y en el grupo, actualizada en cada versión.
@@ -588,27 +648,224 @@ Los nombres son **provisionales**. Antes de cerrarlos los buscaré uno por uno e
 
 ---
 
-## 8. Estación Dimensional (base personal)
+## 8. El lobby y sus tres instalaciones (v1.4)
 
-### 8.1 Distribución
-- **Cada servidor tiene 8 parcelas** dispuestas en círculo alrededor del **Muelle de Lanzamiento**, que es central y compartido (cada jugador lanza desde su propia plataforma del anillo).
-- **Cada Estación tiene:**
-  - **Expositores** (pedestales): empiezan en 6 y se amplían hasta 30. Las criaturas expuestas generan Éter/s y muestran un número flotante con un «pop».
-  - **Cámara de Contención** (almacén): 100 criaturas, ampliable a 300, con filtros para liberar automáticamente (por ejemplo, «liberar Comunes repetidas que no sean récord ni estén mutadas»).
-  - **Terminal del Bestiario**, **Taller de Mejoras** y **Panel de Ancla**: son objetos físicos en la base, además de estar en la UI.
-- **Hábitats temáticos.** Cada pedestal puede llevar un hábitat de dimensión (roca volcánica, arena con cofre o almena de castillo). Tres o más criaturas de la misma dimensión sobre sus hábitats activan **Bioma: +10 % de Éter** para ellas 🔶. Así la decoración tiene un sentido mecánico pequeño, pero nunca obligatorio.
+> **v1.4:** sustituye a la antigua «Estación Dimensional». Lo que valía de ella (expositores, contención, hábitats, bioma, personalización y visitas) pasa al **Creature Sanctuary** (§8.2).
 
-### 8.2 Personalización
-- Suelo, paredes y temas de iluminación (5 en el MVP, la mayoría **ganables**: sets y logros).
-- Decoraciones colocables en una rejilla (unas 20 en el MVP).
-- Nombre de la Estación, con filtrado obligatorio mediante TextService.
-- Modo edición: rejilla, giro de 90° y deshacer.
+### 8.0 Distribución del lobby e integración (sin mejoras duplicadas)
 
-### 8.3 Visitas
-- **MVP:** visitar las Estaciones del **mismo servidor** caminando.
-- **Botón «⭐ Me gusta»:** una vez al día por Estación. Al dueño le da Éter (+1 % de su producción de 10 min) y cuenta para la clasificación **«Estación más querida»**.
-- **Modo foto** en cualquier Estación.
-- **Fase 4:** visitas a amigos en otros servidores con TeleportService y servidores reservados; un «Escaparate» semanal con las mejores Estaciones.
+**Distribución del lobby** (un servidor de 8 jugadores). Se basa en la referencia `referencias-visuales/06-lobby-bases-tienda/` y se construye en vóxel:
+
+```
+                    [ Capsule Lab ]
+                           |
+ [Training Zone] —— [ Muelle de Lanzamiento + Portal ] —— [ Tablero de clasificaciones ]
+                           |
+   Anillo exterior: 8 parcelas del Creature Sanctuary (una por jugador)
+```
+
+- **Muelle de Lanzamiento:**
+  - Es central y compartido.
+  - Cada jugador tiene su plataforma, que mira a su parcela.
+  - El portal está en el centro.
+- **Desplazamiento:** las tres instalaciones están a menos de 15 s andando. Además, hay **atajos gratuitos** en el HUD («Ir al Laboratorio», «Ir a entrenar», «Mi santuario»), para que nadie tenga que caminar si no quiere.
+
+**Una sola fuente para cada efecto.** Esta es la regla que evita duplicar mejoras:
+
+| Qué mejora | **Única** fuente | Dónde | Cómo se consigue |
+|---|---|---|---|
+| **Distancia** (alcance máximo) | **Fuerza** (Strength) | Training Zone y **cada lanzamiento** (entrenamiento pasivo) | Repeticiones y lanzamientos. El equipo y los discos se compran con Éter |
+| **Suerte** | **Potencia** del núcleo de la cápsula (Core Power) | Capsule Lab | Éter |
+| **Sobrecarga máxima** | **Alcance** de la cápsula (Range) | Capsule Lab | Éter |
+| **Franja Perfecto** | **Estabilidad** de la cápsula (Stability) | Capsule Lab | Éter |
+| **Éter/s** | Criaturas que viven en el santuario (§6.5) y el bioma | Creature Sanctuary | Lanzando. Huecos y ampliaciones con Éter |
+| **Probabilidad de tamaño** | Perfecto (habilidad) | Barra de lanzamiento | — |
+
+**Qué pasa con las mejoras de la v1.3:**
+
+| Antes (v1.3) | Ahora (v1.4) | Por qué |
+|---|---|---|
+| **Motor** (distancia, con Éter) | **Eliminado → Fuerza** | La distancia sale solo de la Fuerza. Motor y Fuerza serían la misma mejora con dos nombres |
+| **Sintonizador** (suerte) | **Potencia** de la cápsula | El núcleo dimensional «atrae» criaturas raras. Tiene más sentido en la cápsula |
+| **Estabilizador** (franja) | **Estabilidad** de la cápsula | Una cápsula más estable se controla mejor al soltar |
+| **Expositores** (6 a 30 pedestales) | **Huecos del santuario** (6 a 30 criaturas vivas) | La misma economía, pero las criaturas están vivas en 3D |
+| — | **Alcance** de la cápsula (nuevo) | Antes, la Sobrecarga llegaba a ×5 gratis. Ahora es una mejora que da sentido a volver a mundos antiguos |
+
+### 8.1 Training Zone (zona de entrenamiento)
+
+**Qué es:** un **gimnasio vóxel público** en el lobby, con 4 puestos por cada equipo. Todos ven a los demás entrenar y su Fuerza sobre la cabeza, lo que da ambiente social y presume.
+
+#### 8.1.1 La estadística de Fuerza 💪
+- **Fórmula** 🔶: `AlcanceMáx (m) = 2,5 × √Fuerza`. La Fuerza inicial es **10.000**, que equivale a 250 m.
+- **Por qué la raíz cuadrada** (resultado de la simulación, §10.3):
+  - Cada dimensión es 6 veces más larga que la anterior, así que pide **×36 de Fuerza**.
+  - Así la Fuerza crece hasta cifras enormes (miles de millones), como es habitual en el género y como queda bien en TikTok.
+  - La distancia sigue la curva aprobada.
+- **Dónde se ve:**
+  - En el **HUD**, junto al Éter.
+  - En la **lista de jugadores** de Roblox (leaderstats).
+  - En un **cartel sobre la cabeza**.
+  - En el tablero del gimnasio.
+  - **Encima de la barra de lanzamiento**, como «Alcance máx. 1.250 m».
+- **Hitos de Fuerza:**
+
+| Para llegar a la Barrera de… | Fuerza ≈ 🔶 |
+|---|---|
+| Buccaneer Seas (1.000 m) | 160 K |
+| Dragonhold (6.000 m) | 5,8 M |
+| Pharaoh's Curse (36 km) | 207 M |
+| Olympus Heights (216 km) | 7,5 B |
+| Starfall Void (1.296 km) | 269 B |
+| Núcleo de Starfall Void (7.776 km) | 9,7 T |
+
+  Al cruzar cada hito sale un cartel grande: «¡Ya llegas a Buccaneer Seas!».
+
+#### 8.1.2 Cómo se entrena (satisfactorio y corto)
+- **Repetición rítmica**, con un solo botón grande, **ENTRENAR**, o Espacio, clic o R2:
+  - Un anillo se cierra sobre el botón a 1 repetición por segundo.
+  - **Fallar** da ×0,5, **Bien** ×1 y **Perfecto** ×1,5.
+  - No hay castigo: fallar también cuenta.
+- **Bombeo (Pump):**
+  - Una barra de 20 cargas.
+  - Cada repetición con Bombeo vale **×2**.
+  - Se recarga **+1 por cada lanzamiento** y +1 cada 30 s.
+  - Sin Bombeo, el avatar está **«Cansado»** y cada repetición vale ×0,25. Aparece el aviso «¡Lanza para recuperar el Bombeo!».
+  - **Resultado:** entrenar es una **ráfaga de 20-30 s entre lanzamientos**, no una sesión de clics. Entrenar sin Bombeo rinde menos que lanzar, así que nadie sale ganando si se queda horas clicando.
+- **Entrenamiento pasivo:** cada lanzamiento cuenta como **5 repeticiones** del equipo actual, con valor ×1.
+  - **Quien no entra nunca al gimnasio sigue progresando.** En la simulación llega a cada dimensión entre un 23 y un 35 % más tarde (§4).
+- **Respuesta al jugador:**
+  - Números que saltan («+3.000 💪») y un contador que sube en el HUD.
+  - Golpe de cámara suave y sonido que sube de tono con el combo.
+  - Gotas de sudor vóxel.
+  - Cada 10 Perfectos seguidos: **pose de fuerza** del avatar y confeti.
+  - El equipo brilla según el combo.
+- **Sin AFK:** cada repetición necesita una pulsación. No se vende ni se regala un «autoentrenamiento». El servidor acepta como máximo 1,5 repeticiones por segundo (§17.3).
+
+#### 8.1.3 Equipos desbloqueables (uno por dimensión, más la barra inicial)
+Los nombres son propios, en inglés (L1). Requieren haber desbloqueado su dimensión. Cada equipo nuevo da **entre ×3 y ×27** más Fuerza por repetición que el anterior.
+
+| # | Equipo | Dimensión | Precio (Éter) 🔶 | Fuerza por repetición 🔶 | Ritmo y animación |
+|---|---|---|---|---|---|
+| 1 | **Pull-up Bar** (barra de dominadas) | D1 | Gratis | 8 | Dominada: toque arriba |
+| 2 | **Bone Kettlebell** | D1 | 1,5 K | 25 | Balanceo: doble toque |
+| 3 | **Anchor Hoist** | D2 | 60 K | 180 | Tirar de la cuerda de un ancla: mantener y soltar arriba |
+| 4 | **Dragon Egg Squat** | D3 | 25 M | 3.000 | Sentadillas con un huevo gigante que brilla con el combo |
+| 5 | **Obelisk Pull** | D4 | 2,5 B | 80 K | Arrastrar un obelisco de runas: toques alternos |
+| 6 | **Titan Column Press** | D5 | 60 B | 850 K | Empujar una columna de mármol hacia arriba |
+| 7 | **Meteor Gravity Ring** | D6 | 3 T | 10 M | Girar un anillo de gravedad: ritmo circular |
+
+- **Discos de peso** (Weight Plates):
+  - Cada equipo admite **10 discos**. Cada disco da **×1,2** de Fuerza por repetición (×6,2 con los 10).
+  - **Precio:** el primero cuesta el 1,25 % del equipo y cada siguiente ×1,6.
+  - **Se ven:** los discos aparecen en el modelo vóxel del equipo cuando lo usas.
+  - Al comprar el equipo siguiente, sus discos empiezan de 0, pero el equipo nuevo ya rinde más que el anterior con todos los discos.
+- **Animaciones del avatar (R15):**
+  - Las crea Claude con el Animation Editor de Studio (gratuito) y las publica el propietario: una animación en bucle y una de «flexión» por equipo.
+  - Mientras dura la serie, el avatar queda fijado al equipo.
+- **Relación con el lanzamiento:** el gesto de lanzar se vuelve más exagerado con la Fuerza. Hay un aura del color de la dimensión más lejana que alcanzas.
+
+### 8.2 Creature Sanctuary (santuario de criaturas)
+
+**Qué es:** la **parcela personal** de cada jugador, una de las 8 del servidor, asignada al entrar. Las criaturas **viven en ella en 3D**, se mueven, generan Éter y se pueden visitar.
+
+#### 8.2.1 Criaturas vivas
+- **Huecos activos:** se empieza con 6 y se amplía hasta 30, con un coste de `400 × 2,4^(s−6)`, igual que los antiguos expositores.
+  - Solo las criaturas de los huecos generan Éter. El resto va a la **Contención** (100, ampliable a 300).
+- **Comportamiento**, con la animación procedural del prototipo y sin PathfindingService, para que sea barato:
+  - reposo y respiración, paseo a puntos al azar dentro de su hábitat, mirar alrededor y dormir;
+  - **reaccionar al dueño**: cuando se acerca, saltan y lo miran.
+  - Se pueden tocar para abrir su ficha: rareza, tamaño en metros, mutación, «1 entre N» y Éter/s.
+- **Tamaños enormes:**
+  - Una Brontowhisper Titanic mide 96-144 m y no cabe en una parcela. En el santuario, las Colossal y Titanic se muestran **a escala reducida, sobre un pedestal XXL**.
+  - Al tocarlas, un holograma muestra su **tamaño real** junto al avatar. La ficha siempre da el tamaño real.
+- **Selección automática** (como en el prototipo) de las 30 mejores por Éter/s, con opción de fijar o cambiar criaturas a mano.
+
+#### 8.2.2 Éter con el tiempo y fuera de línea
+- **En línea:** `Éter/s = Σ ingreso de las criaturas de los huecos` (§6.5) × bioma. Sobre cada criatura sale un número con un «pop».
+- **Fuera de línea** 🔶:
+  - Se gana el **25 % de la producción** hasta un tope de horas.
+  - **El tope base es de 2 h.** El **Silo de Éter** del santuario lo amplía a 4, 6 y 8 h, con Éter.
+  - El porcentaje nunca sube. Así se anima a volver sin premiar el abandono, y quien juega no queda por detrás de quien deja el juego abierto.
+  - El servidor calcula el tiempo con su propia hora (`os.time()` al guardar y al entrar). Solo cuenta a partir de 5 minutos desconectado.
+  - Al volver, las criaturas «traen» orbes de Éter a la puerta del santuario. El jugador ve una animación y la cifra, y recoge con un toque.
+
+#### 8.2.3 Ampliar y personalizar
+- **Ampliaciones de la parcela** (Éter) 🔶:
+  - De 24×24 studs se pasa a 32×32, 40×40 y 48×48.
+  - Cada ampliación añade espacio para decorar y un hábitat más. No dan Éter directamente, para que sean opcionales.
+- **Hábitats temáticos** de cada dimensión: roca volcánica, arena con cofre, almena…
+  - Con 3 o más criaturas de la misma dimensión en su hábitat se activa **Bioma: +10 % de Éter** para ellas.
+- **Decoración:**
+  - Suelo, valla, caminos y temas de iluminación.
+  - Unos 20 objetos vóxel colocables en rejilla, la mayoría **ganables** con sets y logros.
+  - Packs **solo decorativos** de pago (§11).
+- **Nombre del santuario**, filtrado con TextService.
+- **Modo edición:** rejilla, giro de 90° y deshacer.
+
+#### 8.2.4 Visitas
+- **En el mismo servidor**, andando o desde el menú «Visitar».
+- **Botón «⭐ Me gusta»:**
+  - Se puede dar una vez al día por santuario.
+  - Al dueño le da el 1 % de su producción de 10 minutos.
+  - Cuenta para la clasificación «Santuario más querido».
+- **Modo foto** en cualquier santuario.
+- Los visitantes **no pueden tocar** las criaturas ajenas ni recoger su Éter.
+- **Fase 4:** visitar a amigos en otros servidores con TeleportService y un «Escaparate» semanal.
+
+#### 8.2.5 Rendimiento (requisito técnico)
+- **El problema:** 8 parcelas con 30 criaturas son 240 criaturas, unas **70.000 piezas** con el sistema actual de una pieza por bloque. No es viable.
+- **Solución obligatoria antes de construir el santuario:**
+  - **Convertir cada criatura vóxel en MeshParts**, una por cada grupo articulado (de 6 a 12 por criatura). Se hace en Blender, que es gratuito.
+  - Los colores van en una textura de paleta pequeña por dimensión.
+  - Así cada criatura queda en unas 10 piezas 🔶.
+- **Nivel de detalle:**
+  - Tu parcela: animación completa.
+  - Parcelas a menos de 60 studs: animación a 15 Hz.
+  - Parcelas lejanas: sin animación (pose fija).
+- Las parcelas usan StreamingEnabled con streaming por modelo.
+
+### 8.3 Capsule Lab (laboratorio de cápsulas)
+
+**Qué es:** el edificio del lobby donde **Dr. Vex** fabrica las cápsulas. Hace de **tienda de cápsulas con Éter** (nunca con Robux, §11) y de taller de mejoras.
+
+#### 8.3.1 Niveles de cápsula (6, uno por dimensión)
+Los nombres son propios, en inglés (L1). Todas las cápsulas son vóxel, con el tema de su dimensión, y cada una tiene su estela, su sonido de despegue y su **animación de apertura en la revelación**.
+
+| Nivel | Cápsula | Requiere | Precio (Éter) 🔶 | Tope de Potencia | Tope de Alcance | Tope de Estabilidad |
+|---|---|---|---|---|---|---|
+| Mk I | **Amber Pod** | — | Gratis | 12 | 4 | 5 |
+| Mk II | **Tide Runner** | D2 | 30 K | 22 | 8 | 8 |
+| Mk III | **Drake Shell** | D3 | 18 M | 30 | 12 | 11 |
+| Mk IV | **Scarab Vessel** | D4 | 1,5 B | 38 | 15 | 14 |
+| Mk V | **Aether Chariot** | D5 | 30 B | 45 | 18 | 17 |
+| Mk VI | **Nova Seed** | D6 | 1,8 T | 50 | 21 | 20 |
+
+- **El nivel solo sube los topes y cambia el aspecto.** Los niveles de mejora **se conservan** al cambiar de cápsula, así que no se pierde nada de lo invertido.
+
+#### 8.3.2 Las tres mejoras de la cápsula
+
+| Mejora | Efecto 🔶 | Coste del nivel n 🔶 | Máx. |
+|---|---|---|---|
+| **Potencia** (Core Power) | Suerte `1 + 0,12 × (n−1)` (nivel 50: ×6,88) | `300 × 1,7^(n−1)` | 50 |
+| **Alcance** (Range) | Tope de Sobrecarga `1,5 + 0,175 × (n−1)` (de ×1,5 a ×5) | `1.000 × 1,75^(n−1)` | 21 |
+| **Estabilidad** (Stability) | Franja Perfecto del 6 % al 14 % | `100 × 1,7^(n−1)` | 20 |
+
+- Botones «Comprar ×1 / ×10 / Máx.».
+- Cada mejora muestra el valor actual y el siguiente («Suerte ×2,32 → ×2,44»).
+
+#### 8.3.3 Vista previa, equipamiento y lanzamiento
+- **Vista previa antes de comprar:**
+  - Carrusel 3D en un ViewportFrame, que se gira con el dedo o con el stick.
+  - Tabla comparativa con la cápsula actual (topes, estela y nivel).
+  - Botón **«Probar»**: reproduce en la vista previa un minilanzamiento con su estela y su apertura.
+- **Animación de equipamiento:**
+  1. La cápsula nueva baja a tu plataforma con un rayo tractor.
+  2. Unas abrazaderas la fijan.
+  3. Se encienden los anillos de su color.
+  4. Suena su firma sonora.
+  - La cápsula anterior sube y desaparece. Dura unos 2,5 s y se puede saltar.
+- **Lanzamiento:** cada nivel tiene su **despegue**, su **estela** y su **apertura** propios, así el nivel se ve en los clips.
+- **Skins de pago** (§11): cambian solo el aspecto. La **insignia del nivel** («Mk III») y el color de su anillo se ven siempre, para no confundir nivel con skin.
 
 ---
 
@@ -618,11 +875,12 @@ Los nombres son **provisionales**. Antes de cerrarlos los buscaré uno por uno e
 |---|---|---|
 | Servidores de 8 jugadores con parcelas | ✅ | — |
 | Ver las cápsulas de los demás (estela simple, sin su cámara) | ✅ | — |
-| **Haz de señal**: un Épico o superior hace subir una columna de luz del color de su rareza desde la Estación del jugador | ✅ | — |
+| **Haz de señal**: un Épico o superior hace subir una columna de luz del color de su rareza desde el santuario del jugador | ✅ | — |
 | Anuncios en el chat del servidor (Legendario o superior) | ✅ | — |
 | Anuncios globales en todos los servidores (Mítico, Anomalía o primer descubrimiento mundial) | ✅ (MessagingService) | — |
 | Clasificaciones globales | ✅ (§13) | Temporadas |
-| Visitas y Me gusta | ✅ en el mismo servidor | Entre servidores |
+| Visitas y Me gusta (Creature Sanctuary, §8.2.4) | ✅ en el mismo servidor | Entre servidores |
+| Ver a los demás entrenar en la Training Zone, con su Fuerza encima | ✅ | Récords de Fuerza semanales |
 | **Intercambio** | ❌ | Quizá tras el lanzamiento, con sistema anti-estafa |
 | Lanzamiento cooperativo («Doble cápsula» con un amigo: ambos se quedan una copia) | ❌ | Actualización, si la retención lo pide |
 | Eventos en vivo («Tormenta de la Grieta») | ✅ | Más tipos |
@@ -642,7 +900,8 @@ Los nombres son **provisionales**. Antes de cerrarlos los buscaré uno por uno e
 ## 10. Economía y progresión
 
 ### 10.1 Monedas
-- **Éter (✦):** la moneda principal. Se gana con las criaturas expuestas (Éter/s), con el vuelo y con los Me gusta, y se gasta en mejoras, llaves y expositores. **No se vende con Robux** (§11).
+- **Éter (✦):** la moneda principal. Se gana con las criaturas expuestas (Éter/s), con el vuelo y con los Me gusta, y se gasta en equipo y discos de entrenamiento, cápsulas y sus mejoras, huecos y ampliaciones del santuario, y llaves. **No se vende con Robux** (§11).
+- **Fuerza (💪)** (v1.4): **no es una moneda**, es una estadística. Se gana entrenando y lanzando, y no se gasta (§8.1).
 - **Polvo de Estrellas** (solo cosmético, opcional en la Fase 3): se gana con logros, misiones diarias y el pase gratuito, y sirve para comprar cosméticos en la tienda rotativa. Es la vía gratuita para conseguir cosméticos.
 
 ### 10.2 Fuentes y sumideros de Éter
@@ -651,22 +910,45 @@ Los nombres son **provisionales**. Antes de cerrarlos los buscaré uno por uno e
 |---|---|
 | Criaturas expuestas | Suma de los Éter/s (§6.5) |
 | Vuelo | `2 × MultDim × (1 + zona)` por lanzamiento (rescata el principio de partida) |
-| Fuera de línea | 25 % de la producción, hasta 2 h (anima a volver sin premiar el abandono) |
+| Fuera de línea | 25 % de la producción, hasta 2 h, ampliable a 8 h con el Silo de Éter del santuario (§8.2.2) |
 | Liberar criatura | 5 s de su ingreso más datos de investigación |
 | Me gusta recibido | 1 % de 10 min de producción |
 
-| Sumidero | Fórmula de coste 🔶 | Efecto | Nivel máx. al lanzar |
+| Sumidero (v1.4) | Fórmula de coste 🔶 | Efecto | Máx. |
 |---|---|---|---|
-| **Motor** | `300 × 1,55^(n−1)` | Distancia máx. `250 × 1,18^(n−1)` m | 70 |
-| **Sintonizador** | `300 × 1,7^(n−1)` | Suerte `1 + 0,08 × (n−1)` | 50 (×4,92) |
-| **Estabilizador** | `100 × 1,7^(n−1)` | Franja Perfecto del 6 % al 14 % | 20 |
-| **Expositores** | `400 × 2,4^(s−6)` | +1 pedestal (de 6 a 30) | 30 |
+| **Equipo de entrenamiento** (7) | 0 · 1,5 K · 60 K · 25 M · 2,5 B · 60 B · 3 T | Fuerza por repetición: 8 · 25 · 180 · 3.000 · 80 K · 850 K · 10 M | 1 por dimensión (§8.1.3) |
+| **Discos de peso** | 1,25 % del equipo × `1,6^p` | ×1,2 de Fuerza por repetición | 10 por equipo |
+| **Nivel de cápsula** (Mk II-VI) | 30 K · 18 M · 1,5 B · 30 B · 1,8 T | Sube los topes de las mejoras y cambia el aspecto | 6 (§8.3.1) |
+| **Potencia** | `300 × 1,7^(n−1)` | Suerte `1 + 0,12 × (n−1)` | 50 (×6,88) |
+| **Alcance** | `1.000 × 1,75^(n−1)` | Tope de Sobrecarga `1,5 + 0,175 × (n−1)` | 21 (×5) |
+| **Estabilidad** | `100 × 1,7^(n−1)` | Franja Perfecto del 6 % al 14 % | 20 |
+| **Huecos del santuario** | `400 × 2,4^(s−6)` | +1 criatura viva que genera Éter | 30 |
+| **Ampliación de la parcela** | Por definir, sin efecto en el Éter (no está simulada) | Espacio y un hábitat más | 3 ampliaciones |
+| **Silo de Éter** | Por definir (no está simulado) | Tope fuera de línea: 2 → 4 → 6 → 8 h | 3 niveles |
 | **Llaves dimensionales** | 100 K · 60 M · 5 B · 100 B · 6 T | Desbloquear D2-D6 (§3.5) | — |
 | Contención | Coste fijo escalonado | +50 de capacidad | 300 |
 
 **Formato de números:** las cifras grandes de la economía usan los sufijos **K/M/B/T** en todos los idiomas, como es habitual en el género. En español, «billón» significa 10¹², y traducirlo literalmente crearía confusión. Las **probabilidades exactas** sí usan el formato de cada idioma: «1 in 75,000,000» en inglés y «1 en 75.000.000» en español (§13.4).
 
 ### 10.3 Por qué está equilibrado (análisis 🔶)
+
+**v1.4: qué cambió y qué enseñó la simulación**
+
+1. **Primer intento:** la Fuerza era igual a la distancia y había un equipo por dimensión.
+   - Al quitar el Motor, desaparecía el gran sumidero de Éter: el Éter sobraba y las llaves marcaban todo el ritmo (D6 en ~10 h).
+   - Una sola pieza por dimensión daba un crecimiento demasiado plano.
+2. **Discos de peso:** vuelven a dar un sumidero de Éter continuo y visible.
+   - Pero con la Fuerza lineal, cada equipo nuevo tenía que ser **más débil** que el anterior para cuadrar el ritmo. Eso no se puede vender a un jugador.
+3. **Raíz cuadrada (`AlcanceMáx = 2,5 × √Fuerza`):** cada dimensión pide ×36 de Fuerza.
+   - Con ella, la calibración da **saltos crecientes** entre equipos (×3, ×7, ×17, ×27, ×11 y ×12): cada equipo nuevo se nota mucho.
+   - Los hitos de la §4 se cumplen.
+4. **Potencia de +0,08 a +0,12 por nivel:** con los topes por nivel de cápsula, la suerte subía demasiado despacio y el primer Mítico tardaba más de 6 h.
+5. **Herramientas:**
+   - `tools/economy/calibrate.py` reajusta las ganancias de los equipos.
+   - `tools/economy/sim.py` imprime la tabla de la §4.
+   - Antes de cada cambio de equilibrio se vuelven a ejecutar.
+
+**El análisis siguiente es de la v1.1** (Motor). Se conserva como histórico.
 - **Hito a hito:** con el motor 10 se llega a la Barrera de D2 (1.000 m); con el 21, a la de D3; con el 31, a la de D4; con el 42, a la de D5; con el 53, a la de D6, y con el 64, al Núcleo de D6.
 - **Ingresos frente a costes:**
   - Cada dimensión multiplica el ingreso entre ×13 y ×17 (de D4 a D6, ×15-17). Los costes de cada tramo de motor (unos 11 niveles por dimensión) crecen de forma parecida.
@@ -687,21 +969,21 @@ Los nombres son **provisionales**. Antes de cerrarlos los buscaré uno por uno e
 ## 11. Monetización (sin pagar por ganar y sin azar de pago)
 
 ### 11.1 Reglas
-1. **Nunca** se vende suerte, potencia, Éter, expositores, mejoras ni tiradas.
+1. **Nunca** se vende suerte, potencia, Éter, mejoras ni tiradas. Tampoco **Fuerza, equipos o discos de entrenamiento, multiplicadores de entrenamiento («×2 Strength»), niveles de cápsula ni sus mejoras, huecos del santuario ni horas fuera de línea** (v1.4).
 2. **Nunca** hay cajas, huevos ni packs con contenido aleatorio de pago. Todo lo que se compra se ve **antes** de comprarlo.
-3. Todo lo que da ventaja (expositores, ancla, lanzamiento automático, saltar animaciones o reducir efectos) es **gratuito**.
+3. Todo lo que da ventaja (huecos del santuario, ancla, lanzamiento automático, atajos a las instalaciones, saltar animaciones o reducir efectos) es **gratuito**.
 4. El dinero sale de: **expresión** (cosméticos), **comodidad social** (servidores privados) y **apoyo** (paquete de fundador).
 
 ### 11.2 Catálogo del MVP (precios orientativos 🔶; se probarán con la optimización de precios de Roblox)
 
 | Producto | Tipo | Precio | Contenido (conocido) |
 |---|---|---|---|
-| Skins de cápsula (6 en el lanzamiento) | Producto de desarrollador | 49-249 R$ | Modelo, sonido de lanzamiento y apertura propios |
+| Skins de cápsula (6 en el lanzamiento) | Producto de desarrollador | 49-249 R$ | Modelo, sonido de lanzamiento y apertura propios. **Solo aspecto:** el nivel Mk y sus topes no cambian, y la insignia del nivel se ve siempre (§8.3.3) |
 | Estelas de lanzamiento (5) | Producto de desarrollador | 49-149 R$ | Estela y partículas del vuelo |
 | Marcos de revelación (3) | Producto de desarrollador | 79 R$ | Marco animado alrededor de la tarjeta de revelación |
 | Poses de lanzamiento y celebración (4) | Producto de desarrollador | 49 R$ | Animación del avatar |
 | Packs de decoración de base (3) | Producto de desarrollador | 99-199 R$ | 5-8 decoraciones temáticas |
-| Tema de Estación «Laboratorio Neón» | Producto de desarrollador | 199 R$ | Suelo, paredes e iluminación |
+| Tema de santuario «Laboratorio Neón» | Producto de desarrollador | 199 R$ | Suelo, valla e iluminación (solo decorativo; no cuenta para el bioma) |
 | **Paquete Fundador** (solo el primer mes) | Producto de desarrollador | 299 R$ | Skin «Prototipo 001», estela, título «Fundador» y estatua para la base |
 | **Estudio de Creador** | Game pass | 149 R$ | Modo cine avanzado: cámara libre, recorridos de cámara, filtros y marcas de agua personalizadas. *El modo cine básico y la captura son gratuitos* |
 | **Pase Dimensional** (temporada de ~6 semanas) | Producto de desarrollador | 299 R$ | Pista de cosméticos premium con su contenido visible. La pista gratuita existe y da Polvo de Estrellas y cosméticos |
@@ -739,6 +1021,18 @@ Igual o mejor que los tres vídeos de referencia ✅: revelación escalonada, ta
 | Destino | — | Desacelera; se ven las zonas | Plano cenital inclinado; las zonas pasan con su nombre en pantalla | Música del mundo |
 | Barrera | — | Choca, la pared se agrieta y rebota | Sacudida, cámara lenta de 0,4 s y un vistazo al mundo siguiente | Cristal roto y graves |
 | Aterrizaje | — | Impacto | Corte a un plano bajo | Cráter con polvo de la paleta del mundo |
+
+### 12.2-bis Animaciones de las instalaciones (v1.4)
+
+| Momento | Avatar | Objeto | Cámara | VFX/SFX |
+|---|---|---|---|---|
+| Repetición (Training Zone) | Bucle del equipo (dominada, balanceo…) | Los discos se mueven con el peso | Golpe suave en cada Perfecto | «+N 💪», sudor vóxel y un tono que sube con el combo |
+| Combo de 10 | Pose de fuerza | El equipo brilla | Pequeño zoom | Confeti y acorde |
+| Hito de Fuerza (llegas a una dimensión nueva) | Pose de victoria | — | Plano de la Barrera de esa dimensión | Cartel grande |
+| Comprar un disco o un equipo | — | El disco aparece con un «pop»; el equipo cae del cielo y rebota | — | Golpe metálico y polvo |
+| Equipar una cápsula (Capsule Lab) | Saludo | Rayo tractor, abrazaderas y anillos de su color | Plano de la plataforma | Firma sonora del nivel (2,5 s, se puede saltar) |
+| Criatura llega al santuario | — | Sale de la cápsula y entra andando por la puerta | Plano breve de la parcela | Número de Éter/s con un «pop» |
+| Volver tras estar fuera de línea | — | Las criaturas traen orbes a la puerta | Plano de la parcela | Contador de Éter recogido |
 
 ### 12.3 Revelación por niveles (el corazón del juego)
 
@@ -802,7 +1096,7 @@ Igual o mejor que los tres vídeos de referencia ✅: revelación escalonada, ta
 - **Escala:** UIScale según el tamaño de pantalla, UIAspectRatioConstraint y respeto a las zonas seguras (notch y barra superior de Roblox).
 - **Animaciones de UI:** entradas de 0,15-0,25 s y números que «cuentan». Respetan el ajuste de reducir movimiento.
 
-### 13.2 Las 11 pantallas
+### 13.2 Las pantallas (11 + 2 en la v1.4)
 
 | # | Pantalla | Contenido clave | Notas para móvil y mando |
 |---|---|---|---|
@@ -810,11 +1104,13 @@ Igual o mejor que los tres vídeos de referencia ✅: revelación escalonada, ta
 | 2 | **Inventario / Contención** | Rejilla de criaturas con filtros (dimensión, rareza, tamaño, mutación), orden, Exhibir, Liberar, liberación masiva con confirmación y **candado** | Selección con mando por rejilla; mantener pulsado para la selección múltiple en móvil |
 | 3 | **Tienda** | Pestañas: Cápsulas, Estelas, Marcos, Base y Pase. **Vista previa en 3D antes de comprar**, el precio y un «Lo que recibes» explícito | Un solo botón de compra; nunca diseños engañosos |
 | 4 | **Bestiario** | Pestañas por dimensión, rejilla de siluetas, ficha detallada (§6.9) y progreso de los sets | El modelo 3D gira con el dedo o el stick derecho |
-| 5 | **Mejoras** | 4 tarjetas (Motor, Sintonizador, Estabilizador y Expositores) con el nivel, el efecto actual y el siguiente, el coste y «Comprar ×1 / ×10 / Máx.» | Sin compras con Robux aquí |
-| 6 | **Selección de cápsula** | Skins que tienes, la equipada y la vista previa del lanzamiento | — |
+| 5 | **Capsule Lab** (v1.4) | Carrusel de los 6 niveles con vista previa 3D, comparativa y «Probar»; 3 tarjetas de mejora (Potencia, Alcance y Estabilidad) con el efecto actual y el siguiente, el coste y «Comprar ×1 / ×10 / Máx.» | Sin compras con Robux aquí |
+| 6 | **Selección de cápsula** | Nivel equipado y skins que tienes; la skin cambia solo el aspecto | — |
+| 12 | **Training Zone** (v1.4) | Botón ENTRENAR con el anillo de ritmo, barra de Bombeo, Fuerza y Alcance máximo, combo; lista de equipos (bloqueado, comprar o usar) y sus discos | Botón ≥ 120 px; R2 en mando |
+| 13 | **Creature Sanctuary** (v1.4) | Huecos usados (n/30), Éter/s, Silo (horas fuera de línea), ampliar, modo edición, Visitar y Me gusta; ficha al tocar una criatura | Modo edición con rejilla y mando |
 | 7 | **Índice de dimensiones (ancla)** | Tarjetas de cada mundo: progreso del bestiario, mejor zona alcanzada, Sobrecarga actual, «Destacada hoy» y llave/coste de las bloqueadas, con un vistazo a las futuras («Próximamente») | Es también el selector de destino |
 | 8 | **Estadísticas** | Lanzamientos, Perfectos, mejor racha, distancia máxima, tiempo jugado, descubrimientos por rareza y criatura más rara | — |
-| 9 | **Clasificaciones** | Pestañas: Éter/s, % de bestiario, criatura más grande (m), Estación más querida y descubrimientos de la semana. Global y del servidor | Datos con caché (§17) |
+| 9 | **Clasificaciones** | Pestañas: Éter/s, **Fuerza**, % de bestiario, criatura más grande (m), santuario más querido y descubrimientos de la semana. Global y del servidor | Datos con caché (§17) |
 | 10 | **Descubrimientos** | Feed en vivo de grandes hallazgos (servidor y global), primeros descubrimientos mundiales y «Tus mejores momentos» (grabar o compartir el clip) | Botón «Compartir» = PromptShareCapture |
 | 11 | **Ajustes** | Gráficos, efectos y accesibilidad (§12.6), audio por canal, **selector de idioma (Automático / English / Español)**, controles, privacidad (ocultar mi nombre en los anuncios globales) y códigos | El cambio de idioma se aplica al momento, sin reiniciar |
 
@@ -873,12 +1169,28 @@ Además: modo edición de la base, ventana de visita, panel de probabilidades, n
 | Tienda: nombres y descripciones de los productos | ✅ | Los nombres de los productos de Roblox (MarketplaceService) también se localizan en la ficha |
 | Ficha del juego en Roblox | Descripción ✅; nombre ❌ (marca) | Iconos y miniaturas **sin texto**, así sirven en los dos idiomas |
 | **Nombres propios** (dimensiones, criaturas, Anomalías, Dr. Vex, skins) | ❌ si se aprueba **L1** | Ver abajo |
-| Texto escrito por los jugadores (nombre de la Estación) | ❌ | Solo pasa por el filtro de TextService |
+| Texto escrito por los jugadores (nombre del santuario) | ❌ | Solo pasa por el filtro de TextService |
 | Voces | No hay voces en el lanzamiento | **Decisión deliberada:** evita doblar y deja todo el juego localizable con texto, efectos de sonido y música |
 
 #### 13.4.4 Decisiones aprobadas (v1.2)
 - **L1 ✅. Nombres propios en inglés en todos los idiomas:** dimensiones, criaturas, Anomalías, Dr. Vex y cápsulas. Se traduce todo lo demás, incluidas descripciones, lore, rarezas, tamaños y mutaciones. Así la comunidad comparte los mismos nombres en TikTok, en las búsquedas y en las wikis.
 - **L2 ✅. Español neutro:** tuteo, sin «vosotros» y sin regionalismos. Un único texto para España y Latinoamérica.
+
+#### 13.4.4-bis Términos nuevos de la v1.4 (propuesta L3)
+
+| Inglés (fuente) | Español | Tipo |
+|---|---|---|
+| Training Zone · Creature Sanctuary · Capsule Lab | **Igual en inglés**, con un subtítulo descriptivo en el panel: «Zona de entrenamiento», «Santuario de criaturas», «Laboratorio de cápsulas» | Nombre propio (L3) |
+| Pull-up Bar, Bone Kettlebell, Anchor Hoist… | Igual en inglés; la descripción se traduce («Barra de dominadas…») | Nombre propio (L3) |
+| Amber Pod, Tide Runner, Drake Shell… · Mk I-VI | Igual en inglés | Nombre propio (L1) |
+| Strength | Fuerza | Estadística |
+| Max range | Alcance máx. | Estadística |
+| Core Power · Range · Stability | Potencia · Alcance · Estabilidad | Mejora |
+| Pump · Tired | Bombeo · Cansado | Estado |
+| Rep · Weight plate · TRAIN | Repetición · Disco · ENTRENAR | UI |
+| Slot · Habitat · Expansion · Ether Silo | Hueco · Hábitat · Ampliación · Silo de Éter | UI |
+| Offline earnings | Ganancias sin conexión | UI |
+| Visit · Like | Visitar · Me gusta | UI |
 
 #### 13.4.5 Reglas de diseño para que quepa el español
 - **El español ocupa un 20-30 % más** que el inglés 🔶. Todos los botones y paneles usan `AutomaticSize` y `TextScaled` con un tamaño mínimo legible, o un ancho reservado para el texto más largo.
@@ -962,8 +1274,10 @@ src/
     PlayerDataService      → ProfileStore: carga, guardado y migraciones
     LaunchService          → valida la barra y calcula el resultado completo
     RollService            → RNG en el servidor (Random.new)
-    EconomyService         → Éter/s, fuera de línea, compras de mejoras
-    BaseService            → parcelas, pedestales, decoración, Me gusta
+    EconomyService         → Éter/s, fuera de línea (con tope del Silo), compras
+    SanctuaryService       → parcelas, huecos, ampliaciones, decoración, visitas y Me gusta (v1.4; sustituye a BaseService)
+    TrainingService        → repeticiones, Bombeo, Fuerza, equipos y discos (v1.4)
+    CapsuleService         → niveles de cápsula, Potencia, Alcance y Estabilidad, equipar (v1.4)
     BestiaryService        → investigación, sets, récords
     DiscoveryService       → primeros descubrimientos mundiales, feed global (MessagingService y MemoryStore)
     LeaderboardService     → OrderedDataStore con caché
@@ -972,7 +1286,8 @@ src/
     AnalyticsService       → embudo y eventos personalizados (API por verificar en el sprint de diciembre)
   client/                  (StarterPlayerScripts)
     InputController, LaunchController (barra), FlightDirector (trayectoria + cinta + cámara),
-    RevealDirector (líneas de tiempo), UIController, BaseController, SettingsController,
+    RevealDirector (líneas de tiempo), UIController, SanctuaryController (criaturas que pasean, LOD),
+    TrainingController (ritmo y animaciones), CapsuleLabController (vista previa y equipar), SettingsController,
     AudioController, CaptureController (modo cine y CaptureService)
 assets/ (modelos, mallas y audio importados en Studio; referencias por ID en Config)
 tools/  (simulador de economía y validadores de Config con Lune; script de vóxeles para el arte)
@@ -987,6 +1302,11 @@ tools/  (simulador de economía y validadores de Config con Lune; script de vóx
    - Un lanzamiento activo por jugador y un ritmo mínimo controlado por el servidor.
    - Límite de peticiones por remoto.
    - Cualquier valor del cliente se trata como sospechoso.
+- **Entrenamiento (v1.4):**
+  - El servidor guarda el Bombeo y la Fuerza y acepta como máximo 1,5 repeticiones por segundo.
+  - La valoración del ritmo (Fallo, Bien o Perfecto) se comprueba con la hora de inicio de la serie que da el servidor, con la misma tolerancia que la barra.
+  - Las compras de equipos, discos, cápsulas y mejoras se validan en el servidor.
+- **Fuera de línea (v1.4):** el tiempo se calcula solo con la hora del servidor al guardar y al cargar. El cliente no envía ninguna hora.
 - **Riesgo residual aceptado:** un bot podría acertar siempre el Perfecto. Su ventaja se limita a tamaños y rachas, y el patrón es detectable con estadísticas (por ejemplo, 100 % de Perfectos durante horas).
 
 ### 17.4 Vuelo sin física («cinta de correr»)
@@ -1003,6 +1323,12 @@ tools/  (simulador de economía y validadores de Config con Lune; script de vóx
   - Bestiario por especie: copias, mejor tamaño y mutaciones (máscara de bits).
   - Cosméticos y equipados, disposición de la base, ajustes y estadísticas.
   - Recibos procesados y versión del esquema (con migraciones).
+- **Nuevo en la v1.4:**
+  - Fuerza, equipo actual y discos de cada equipo, y Bombeo.
+  - Nivel de cápsula y niveles de Potencia, Alcance y Estabilidad.
+  - Huecos, ampliaciones, Silo y decoración del santuario.
+  - `lastOnline`, la hora del servidor al guardar.
+  - Migración del prototipo 0.1.0: el nivel de Motor se convierte en la Fuerza equivalente (misma distancia), el Sintonizador en Potencia y el Estabilizador en Estabilidad.
 - **Tamaño estimado:** con 400 criaturas, menos de 100 KB por perfil 🔶, muy lejos del límite de 4 MB por clave.
 - **Primeros descubrimientos mundiales:** una clave de DataStore por especie, escrita con `UpdateAsync`, que solo guarda si la clave está vacía (operación atómica).
 - **Clasificaciones:** OrderedDataStore, actualizadas cada pocos minutos con caché para respetar los límites de peticiones.
@@ -1028,6 +1354,7 @@ tools/  (simulador de economía y validadores de Config con Lune; script de vóx
 | Bases de otros jugadores | StreamingEnabled y animación solo de lo cercano (§6.8) |
 | Escenario de vuelo | Local de cada cliente, con un *pool* de 6 módulos por dimensión y vegetación instanciada de pocos triángulos |
 | Memoria del cliente | Se medirá en el móvil del propietario en la Prueba de Conversión 3D y en la Fase 1 |
+| **Creature Sanctuary (v1.4)** | 240 criaturas en un servidor lleno: **es obligatorio pasar las criaturas a MeshParts** (unas 10 piezas por criatura) y usar nivel de detalle por distancia (§8.2.5) |
 
 ### 17.7 Captura y compartir ✅ (requiere verificarlo en directo)
 - CaptureService permite:
@@ -1278,7 +1605,14 @@ Lo honesto: **ningún juego de Roblox iguala un render de concepto con iluminaci
 1. **El propietario abre el lugar en Studio**, juega y graba las capturas y vídeos de la lista del `README.md`, más el FPS y los errores de *Output*.
 2. Corrijo lo que salga en Studio.
 3. ChatGPT revisa la calidad visual.
-4. Siguiente bloque: lobby, bases personales, tienda, audio gratuito de la Creator Store y pruebas en móvil.
+4. **Siguiente bloque (v1.4):**
+   - migrar el prototipo al nuevo modelo: la Fuerza sustituye al Motor y la cápsula pasa a tener tres mejoras;
+   - **Training Zone** con la Pull-up Bar y el Bone Kettlebell;
+   - **Capsule Lab** con Mk I y Mk II, vista previa y animación de equipamiento;
+   - **Creature Sanctuary** con criaturas que pasean, Éter fuera de línea y visitas;
+   - conversión de las criaturas vóxel a MeshParts (§8.2.5);
+   - lobby que una las tres instalaciones;
+   - audio gratuito de la Creator Store y pruebas en móvil.
 
 **Lo que no se ha comprobado todavía:**
 - el comportamiento real en Roblox;
@@ -1311,13 +1645,14 @@ Para aprovechar diciembre propongo **dos líneas en paralelo**. La línea B nece
 
 | Fase | Duración 🔶 | Contenido | Hito |
 |---|---|---|---|
-| **1. Vertical slice: Primordial Isle** | 2-3 semanas (enero) | ChatGPT produce el lote de D1. Las 10 criaturas reales, el entorno de D1, todas las revelaciones, la UI principal, EN y ES | Prueba con 5-10 personas y clips en TikTok |
-| **2. Prototipo interno: 3 dimensiones** | 3 semanas | Buccaneer Seas, Dragonhold, Anomalías A1-A3 y los sistemas completos (§20) | Prueba interna de 4 h en los dos idiomas |
-| **3. Dimensiones de lanzamiento 4-6** | 3-4 semanas | Pharaoh's Curse, Olympus Heights, Starfall Void y A4-A5 | Partida de 6 dimensiones; plan B S1 si hay retraso |
+| **1. Vertical slice: Primordial Isle** | 3-4 semanas (enero; +1 semana por la v1.4) | ChatGPT produce el lote de D1 y las referencias de las tres instalaciones. Las 10 criaturas reales, el entorno de D1, todas las revelaciones, la UI principal, EN y ES, y el **lobby con Training Zone (2 equipos), Capsule Lab (Mk I-II) y Creature Sanctuary** | Prueba con 5-10 personas y clips en TikTok |
+| **2. Prototipo interno: 3 dimensiones** | 3 semanas | Buccaneer Seas, Dragonhold, Anomalías A1-A3, equipos 3-4, Mk III, ampliaciones y Silo del santuario, y los sistemas completos (§20) | Prueba interna de 4 h en los dos idiomas |
+| **3. Dimensiones de lanzamiento 4-6** | 3-4 semanas | Pharaoh's Curse, Olympus Heights, Starfall Void y A4-A5, con sus equipos (5-7) y cápsulas (Mk IV-VI) | Partida de 6 dimensiones; plan B S1 si hay retraso |
 | **4. Pulido, tienda y lanzamiento suave** | 2 semanas | Tienda cosmética, optimización, revisión del español, icono y miniaturas | KPI del lanzamiento suave (§23) |
 | **5. Lanzamiento y operación** | Continua | Promoción orgánica, actualizaciones cada 2-3 semanas y anuncios solo si hay presupuesto y los KPI lo justifican | Decisiones con datos |
 
 **Plazo** 🔶: si la PC3D se aprueba a principios de enero, el lanzamiento público caería entre **finales de marzo y mediados de abril de 2027**.
+**v1.4:** las tres instalaciones añaden unas **2 semanas** en total: 1 en la Fase 1 y el resto repartido en las Fases 2 y 3. El plazo realista pasa a ser **de mediados a finales de abril de 2027** 🔶.
 **Lo que cambiaría el presupuesto del mes que viene:** no cambia el plan por defecto. Solo se invierte donde la PC3D o las métricas demuestren una necesidad (§22).
 
 ## 20. Alcance: prototipo interno frente a lanzamiento público
@@ -1328,10 +1663,12 @@ Para aprovechar diciembre propongo **dos líneas en paralelo**. La línea B nece
 | Criaturas | 30 y 3 Anomalías | **60 y 5 Anomalías (65)** |
 | Tamaños y mutaciones | 6 y 5 | 6 y 5 |
 | Ancla, Sobrecarga y Barrera | ✅ | ✅ |
-| Mejoras, llaves y expositores | ✅ (hasta la llave de D3) | ✅ (hasta la de D6) |
+| Llaves | ✅ (hasta la llave de D3) | ✅ (hasta la de D6) |
+| **Training Zone** (v1.4) | Pull-up Bar y 3 equipos (D1-D3), discos y Bombeo | Los 7 equipos |
+| **Capsule Lab** (v1.4) | Mk I-III, Potencia, Alcance y Estabilidad, vista previa y equipar | Mk I-VI |
 | Bestiario, investigación, sets, récords y primeros descubrimientos | ✅ | ✅ |
-| Base con hábitats | 3 hábitats y unas 10 decoraciones | 6 hábitats, unas 20 decoraciones y 5 temas |
-| Visitas en el servidor | ✅ | ✅ |
+| **Creature Sanctuary** (v1.4): criaturas vivas, hábitats y bioma | 3 hábitats, unas 10 decoraciones, 1 ampliación y Silo hasta 4 h | 6 hábitats, unas 20 decoraciones, 5 temas, 3 ampliaciones y Silo hasta 8 h |
+| Éter fuera de línea y visitas en el servidor | ✅ | ✅ |
 | 11 pantallas en PC, móvil, tableta y mando | ✅ | ✅ |
 | **Idiomas** | **EN y ES completos** | **EN (por defecto) y ES completos**, con selector y detección automática |
 | Tormenta de la Grieta y dimensión destacada | ✅ | ✅ |
@@ -1467,6 +1804,9 @@ Para aprovechar diciembre propongo **dos líneas en paralelo**. La línea B nece
 | **Ampliación del alcance** | Alta | Alto | Este documento fija el MVP; todo lo demás se pospone |
 | **Ingresos bajos sin suerte de pago** | Media | Medio | Catálogo cosmético amplio y deseable, pase de temporada, servidores privados; aceptarlo como decisión de marca |
 | **Dependencia de tus pruebas en Studio** (yo no puedo ejecutar Studio) | Segura | Medio | Lógica probada con Lune; listas de prueba cortas; vídeos de pantalla |
+| **El entrenamiento se vuelve repetitivo o un «clicker»** (v1.4) | Media | Alto | Bombeo (ráfagas cortas), entrenar «Cansado» rinde menos que lanzar, entrenamiento pasivo en cada lanzamiento, sin AFK; se medirá el % de tiempo en el gimnasio (objetivo ~10-15 %) |
+| **Rendimiento del santuario con 240 criaturas** (v1.4) | Alta si no se convierte a mallas | Alto | MeshParts por grupo, nivel de detalle y streaming (§8.2.5); medir en móvil antes de la Fase 2 |
+| **Más alcance que retrasa el lanzamiento** (v1.4) | Media | Medio | Las instalaciones crecen por fases (§20); los equipos y cápsulas de D4-D6 se pueden mover a una actualización si hace falta (plan B S1) |
 | **Pérdida de datos o duplicados** | Baja | Muy alto | ProfileStore, guardado antes de la animación, ProcessReceipt idempotente y versiones del esquema |
 | **Exploits** | Media | Medio | Autoridad del servidor (§17.3) |
 | **Normativa de Roblox y edad** (terror suave, compras) | Baja | Alto | Terror solo «cute-creepy»; rellenar con cuidado el cuestionario de madurez; nada de azar de pago (evita la obligación de publicar probabilidades de cajas de pago y conflictos legales en algunos países) |
@@ -1486,7 +1826,8 @@ La **lista definitiva y priorizada** está en un documento aparte: **`RECURSOS-V
 
 | Prioridad | Para qué | Imágenes (aprox.) 🔶 |
 |---|---|---|
-| **P0: Puerta estética** | Ronda A ✅ hecha (híbrido elegido); **paquete PC3D (14 imágenes)** y después el resto de la ronda B | ~6 hechas + 14 + ~12 |
+| **P0: Puerta estética** | ✅ Estilo vóxel decidido (v1.3); revisión de las capturas de Studio del prototipo | Revisión (0 nuevas) |
+| **P0-bis: Instalaciones (v1.4)** | Lobby, Training Zone (7 equipos), Capsule Lab (6 cápsulas) y Creature Sanctuary, por lotes pequeños (`RECURSOS-VISUALES-chatgpt.md` §4.4) | ~30 |
 | **P1: Prototipo interno** | 3 dimensiones, 33 criaturas, vestíbulo, base, cápsula, UI completa y cinemáticas | ~305 |
 | **P2: Lanzamiento público** | 3 dimensiones más, 32 criaturas, tienda, cosméticos y marketing en inglés | ~285 |
 | **P3: Después del lanzamiento** | Actualizaciones, eventos y temporadas | Por lotes |
@@ -1496,12 +1837,12 @@ La **lista definitiva y priorizada** está en un documento aparte: **`RECURSOS-V
 2. Las fichas de cada criatura se piden **en dos etapas** (concepto → aprobación → hojas de producción), para no producir dibujos de criaturas que luego se descartan.
 3. Claude **no** genera imágenes.
 
-## 26. Próximos pasos
-1. **ChatGPT genera el paquete PC3D** (14 imágenes, sección 4.2 de `RECURSOS-VISUALES-chatgpt.md`).
-2. **El propietario responde a G1**, el permiso para programar en diciembre los sistemas que no dependen del arte.
-3. **Yo modelo la cápsula, Chomplet y Aurelion** y te entrego las hojas de comparación y los archivos para Studio.
-4. **El propietario importa y prueba en Studio y en su móvil**, y valora la fidelidad.
-5. **Se aprueba la estética definitiva** y empieza la producción por lotes.
+## 26. Próximos pasos (v1.4)
+1. **El propietario revisa la v1.4** y decide D12-D15 y L3: Fuerza en lugar de Motor, mejoras de la cápsula, Éter fuera de línea, ritmo del Mítico y nombres en inglés.
+2. **El propietario prueba el prototipo 0.1.0 en Studio** y graba capturas y vídeos (README del juego, §4).
+3. **ChatGPT revisa esas capturas** y genera el **lote 1 de instalaciones**: lobby, Pull-up Bar, Bone Kettlebell, Mk I-II y parcela del santuario (`RECURSOS-VISUALES-chatgpt.md` §4.4).
+4. **Yo programo el siguiente bloque** (§19.0): migración a Fuerza y cápsula, Training Zone, Capsule Lab, Creature Sanctuary y conversión a MeshParts.
+5. **Nueva ronda de pruebas en Studio y en el móvil**, con FPS, y ajuste del equilibrio con el simulador.
 
 ## Fuentes
 

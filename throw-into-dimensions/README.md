@@ -102,6 +102,7 @@ src/shared/Generated/       modelos vóxel y mapa generados (no editar a mano)
 src/server/                 DataService (guardado), GameService (lanzamiento autoritativo)
 src/client/                 World, Hud, Flight, Reveal, Creatures, Display, Panels, CameraRig, UI, Sfx
 tools/voxel/                fuente de los modelos vóxel en Python + vistas previas en Blender
+tools/economy/              simulador y calibración de la economía (GDD v1.4, §4 y §10): python3 sim.py
 tests/                      pruebas con Lune
 previews/                   vistas previas en Blender (NO son capturas de Roblox)
 ```
