@@ -8,6 +8,7 @@ local Net = require(Shared.Net)
 
 local DataService = require(script.Parent.DataService)
 local Sync = require(script.Parent.Sync)
+local ProgressService = require(script.Parent.ProgressService)
 
 local TrainingService = {}
 
@@ -82,7 +83,7 @@ local function start(player: Player, stationName: any)
 	end
 	occupied[station] = player
 	local t0 = now()
-	sessions[player] = { station = station, equipment = eq.id, t0 = t0, lastRep = 0, combo = 0 }
+	sessions[player] = { station = station, equipment = eq.id, t0 = t0, lastRep = 0, combo = 0, reps = 0, challengeAt = nil }
 	root.Anchored = true
 	root.CFrame = holdCFrame(station, eq.pose)
 	player:SetAttribute("Training", eq.pose)
@@ -90,14 +91,25 @@ local function start(player: Player, stationName: any)
 	return { t0 = t0, equipment = eq.id, plates = d.equipment[eq.id], pump = Sync.pump(d), strength = d.strength }
 end
 
-local function rep(player: Player, clientTime: any)
+function TrainingService.comboMult(combo: number): number
+	local m = 1
+	for _, tier in TR.comboTiers do
+		if combo >= tier.at then
+			m = tier.mult
+		end
+	end
+	return m
+end
+
+local function rep(player: Player, clientTime: any, auto: any)
 	local d = DataService.get(player)
 	local s = sessions[player]
 	if not d or not s or type(clientTime) ~= "number" then
 		return nil
 	end
 	local t = now()
-	if t - s.lastRep < 1 / TR.maxRepsPerSecond then
+	local minGap = if auto == true then TR.autoPeriod - 0.15 else 1 / TR.maxRepsPerSecond
+	if t - s.lastRep < minGap or s.challengeAt then
 		return nil -- rate limit: max 1.5 reps per second, no auto-clickers
 	end
 	s.lastRep = t
@@ -105,21 +117,45 @@ local function rep(player: Player, clientTime: any)
 	if clientTime <= t + 0.05 and clientTime >= t - TR.latencyTolerance and clientTime >= s.t0 then
 		pressAt = clientTime
 	end
-	local quality = Formulas.repQuality(pressAt - s.t0)
+	local quality = if auto == true then "good" else Formulas.repQuality(pressAt - s.t0)
 	local pump = Sync.pump(d)
 	local pumped = pump >= 1
 	if pumped then
 		d.pump -= 1
 	end
 	local plates = d.equipment[s.equipment] or 0
-	local gain = Formulas.repGain(s.equipment, plates, pumped, quality)
+	if quality == "perfect" then
+		s.combo += 1
+	elseif auto ~= true then
+		s.combo = 0
+	end
+	local mult = if auto == true then TR.autoMult else TrainingService.comboMult(s.combo)
+	local gain = Formulas.repGain(s.equipment, plates, pumped, quality) * mult
 	local reachBefore = Formulas.maxReach(d.strength)
 	d.strength += gain
 	d.reps += 1
+	s.reps += 1
+	ProgressService.ensure(d, player)
+	ProgressService.event(player, "rep", 1)
 	if quality == "perfect" then
-		s.combo += 1
-	else
-		s.combo = 0
+		d.stats.perfectReps += 1
+		ProgressService.event(player, "perfectRep", 1)
+	end
+	if s.combo > d.stats.bestCombo then
+		d.stats.bestCombo = s.combo
+	end
+	ProgressService.event(player, "combo", s.combo)
+	local frenzy = s.combo == TR.frenzyAt
+	if frenzy then
+		d.stats.frenzies += 1
+		ProgressService.event(player, "frenzy", 1)
+	end
+	local challenge = s.reps % TR.challengeEvery == 0
+	if challenge then
+		s.challengeAt = t
+	end
+	if s.reps % 5 == 0 or frenzy then
+		task.defer(ProgressService.check, player)
 	end
 	player:SetAttribute("RepAt", t)
 	player:SetAttribute("Combo", s.combo)
@@ -144,15 +180,45 @@ local function rep(player: Player, clientTime: any)
 		reach = Formulas.maxReach(d.strength),
 		reachBefore = reachBefore,
 		combo = s.combo,
+		mult = mult,
 		flex = flex,
+		frenzy = frenzy,
+		challenge = challenge,
+		auto = auto == true,
 	}
+end
+
+-- Power challenge: the client taps as fast as it can for challengeSeconds and reports the count.
+local function challenge(player: Player, taps: any)
+	local d = DataService.get(player)
+	local s = sessions[player]
+	if not d or not s or not s.challengeAt or type(taps) ~= "number" then
+		return nil
+	end
+	local t = now()
+	local elapsed = t - s.challengeAt
+	s.challengeAt = nil
+	if elapsed < TR.challengeSeconds - 0.5 or elapsed > TR.challengeSeconds + 4 then
+		return nil
+	end
+	local n = math.clamp(math.floor(taps), 0, TR.challengeMaxTaps)
+	local plates = d.equipment[s.equipment] or 0
+	local gain = Formulas.repGain(s.equipment, plates, false, "good") * n * TR.challengeTapValue
+	d.strength += gain
+	s.lastRep = t
+	Sync.attributes(player)
+	return { gain = gain, taps = n, strength = d.strength, reach = Formulas.maxReach(d.strength) }
 end
 
 local function onTrain(player: Player, action: any, arg: any)
 	if action == "start" then
 		return start(player, arg)
 	elseif action == "rep" then
-		return rep(player, arg)
+		return rep(player, arg, false)
+	elseif action == "auto" then
+		return rep(player, arg, true)
+	elseif action == "challenge" then
+		return challenge(player, arg)
 	elseif action == "stop" then
 		stop(player)
 		local d = DataService.get(player)

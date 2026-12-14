@@ -12,7 +12,7 @@ function Odds.rarityTable(luck: number): { [string]: number }
 	for i = #Config.Rarities, 1, -1 do
 		local r = Config.Rarities[i]
 		if r.oneIn then
-			local p = math.min(1, luck / r.oneIn) * remaining
+			local p = math.min(1, (if r.fixed then 1 else luck) / r.oneIn) * remaining
 			t[r.id] = p
 			remaining -= p
 		end
@@ -25,11 +25,37 @@ end
 function Odds.rollRarity(rng: () -> number, luck: number): string
 	for i = #Config.Rarities, 1, -1 do
 		local r = Config.Rarities[i]
-		if r.oneIn and rng() < luck / r.oneIn then
+		if r.oneIn and rng() < (if r.fixed then 1 else luck) / r.oneIn then
 			return r.id
 		end
 	end
 	return if rng() < 1 / 3 then "Uncommon" else "Common"
+end
+
+-- Pity (Config.Pity): pity = { Epic = launches without Epic+, Legendary = launches without Legendary+ }.
+-- Returns the (possibly upgraded) rarity and whether pity upgraded it.
+function Odds.applyPity(rarity: string, pity: { [string]: number }?): (string, boolean)
+	if not pity then
+		return rarity, false
+	end
+	local ri = Config.RarityIndex[rarity]
+	for _, id in { "Legendary", "Epic" } do
+		local need = Config.Pity[id]
+		if need and ri < Config.RarityIndex[id] and (pity[id] or 0) + 1 >= need then
+			return id, true
+		end
+	end
+	return rarity, false
+end
+
+-- Updates the pity counters after a roll (pure: returns a new table).
+function Odds.nextPity(pity: { [string]: number }?, rarity: string): { [string]: number }
+	local out = {}
+	local ri = Config.RarityIndex[rarity]
+	for id in Config.Pity do
+		out[id] = if ri >= Config.RarityIndex[id] then 0 else ((pity and pity[id]) or 0) + 1
+	end
+	return out
 end
 
 function Odds.rollSpecies(rng: () -> number, rarity: string)
@@ -87,8 +113,12 @@ function Odds.rollMutation(rng: () -> number)
 end
 
 -- Full roll for one launch. Returns a plain table the server stores and the client replays.
-function Odds.rollCreature(rng: () -> number, luck: number, perfect: boolean, force: { [string]: string }?)
+function Odds.rollCreature(rng: () -> number, luck: number, perfect: boolean, force: { [string]: string }?, pity: { [string]: number }?)
 	local rarity = (force and force.rarity) or Odds.rollRarity(rng, luck)
+	local pityHit = false
+	if not (force and (force.rarity or force.species)) then
+		rarity, pityHit = Odds.applyPity(rarity, pity)
+	end
 	local species = Odds.rollSpecies(rng, rarity)
 	if force and force.species then
 		species = Config.CreatureById[force.species]
@@ -124,6 +154,7 @@ function Odds.rollCreature(rng: () -> number, luck: number, perfect: boolean, fo
 		mutation = mutation.id,
 		mutationMult = mutation.mult,
 		oneIn = math.max(1, math.floor(1 / p + 0.5)),
+		pity = pityHit,
 	}
 end
 

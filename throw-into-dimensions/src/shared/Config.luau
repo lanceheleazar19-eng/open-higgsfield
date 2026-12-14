@@ -3,7 +3,7 @@
 
 local Config = {}
 
-Config.Version = "0.2.0-prototype"
+Config.Version = "0.3.0-prototype"
 
 -- ---------------------------------------------------------------- Rarities (GDD 6.2)
 -- oneIn = base "1 in N" (luck divides N). Common/Uncommon split the remainder 2:1.
@@ -14,7 +14,13 @@ Config.Rarities = {
 	{ id = "Epic", oneIn = 150, income = 40, color = { 178, 92, 255 }, shape = "⬟" },
 	{ id = "Legendary", oneIn = 1500, income = 200, color = { 255, 196, 40 }, shape = "★" },
 	{ id = "Mythic", oneIn = 25000, income = 1500, color = { 255, 70, 140 }, shape = "✦" },
+	-- Anomalies (GDD 6.6): fixed 1 in 1 000 000, checked first, luck does NOT affect it.
+	{ id = "Anomaly", oneIn = 1000000, fixed = true, income = 50000, color = { 60, 255, 220 }, shape = "⌀" },
 }
+
+-- Pity (v0.3, transparent and shown in the Odds window): after this many launches in a row without
+-- that rarity or better, the next roll is upgraded to it. Mythic and Anomaly have no pity.
+Config.Pity = { Epic = 60, Legendary = 400 }
 Config.RarityIndex = {} :: { [string]: number }
 for i, r in Config.Rarities do
 	Config.RarityIndex[r.id] = i
@@ -69,6 +75,8 @@ Config.Creatures = {
 	{ id = "Prismaback", rarity = "Epic", height = 2.6, archetype = "Quadruped" },
 	{ id = "Volcanorex", rarity = "Legendary", height = 6.5, archetype = "BigBiped" },
 	{ id = "Brontowhisper", rarity = "Mythic", height = 12, archetype = "BigQuadruped" },
+	-- A1 (GDD 6.6): Anomalies appear in every dimension
+	{ id = "The Watcher", rarity = "Anomaly", height = 3.2, archetype = "Floater" },
 }
 Config.CreatureById = {} :: { [string]: any }
 Config.CreaturesByRarity = {} :: { [string]: { any } }
@@ -122,6 +130,15 @@ Config.Training = {
 	plateFirstFrac = 0.0125,
 	plateGrowth = 1.6,
 	flexEvery = 10, -- strength pose and confetti every 10 Perfects in a row
+	-- v0.3: combo tiers multiply every rep (Perfects in a row), auto-train and the power challenge
+	comboTiers = { { at = 0, mult = 1 }, { at = 5, mult = 1.5 }, { at = 15, mult = 2 }, { at = 30, mult = 3 } }, -- 30 = FRENZY
+	frenzyAt = 30,
+	autoMult = 0.4, -- auto reps (no input) count as Good x0.4
+	autoPeriod = 1.4, -- seconds between auto reps
+	challengeEvery = 25, -- every 25 reps: 3 s of fast taps
+	challengeSeconds = 3,
+	challengeMaxTaps = 30,
+	challengeTapValue = 0.6, -- each tap = 0.6 Good reps
 }
 
 -- dim = dimension that must be unlocked (1 = Primordial Isle, always). str = Strength per rep.

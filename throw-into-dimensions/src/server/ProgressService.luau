@@ -1,0 +1,307 @@
+-- Quests, achievements, cosmetics, temporary luck boosts and friendly competition (v0.3).
+-- Server-authoritative: the client only asks to claim a finished reward or to equip something owned.
+
+local Players = game:GetService("Players")
+
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Progress = require(Shared.Progress)
+local Formulas = require(Shared.Formulas)
+local Net = require(Shared.Net)
+
+local DataService = require(script.Parent.DataService)
+local Sync = require(script.Parent.Sync)
+
+local ProgressService = {}
+
+local function today(): number
+	return math.floor(os.time() / 86400)
+end
+
+-- ---------------------------------------------------------------- profile fields
+function ProgressService.ensure(d, player: Player?)
+	d.stats = d.stats or {}
+	local st = d.stats
+	st.found = st.found or {}
+	st.perfectReps = st.perfectReps or 0
+	st.bestCombo = st.bestCombo or 0
+	st.frenzies = st.frenzies or 0
+	st.etherEarned = st.etherEarned or 0
+	d.pity = d.pity or { Epic = 0, Legendary = 0 }
+	d.boosts = d.boosts or { luckLaunches = 0 }
+	d.cosmetics = d.cosmetics or Progress.defaultCosmetics()
+	d.achievements = d.achievements or {} -- [id] = true once claimed
+	d.quests = d.quests or { step = 1, base = 0 }
+	local q = d.quests
+	if q.step <= #Progress.Tutorial and q.base == nil then
+		q.base = 0
+	end
+	-- daily rotation
+	local day = today()
+	if not q.daily or q.daily.day ~= day then
+		local level = Progress.level(d)
+		local ids = Progress.pickDaily(day, if player then player.UserId else 0, level, Formulas.maxReach(d.strength or 0))
+		local list = {}
+		for _, id in ids do
+			local def = Progress.DailyById[id]
+			table.insert(list, { id = id, target = def.target[level], progress = 0, claimed = false })
+		end
+		q.daily = { day = day, level = level, list = list, bonusClaimed = false }
+	end
+end
+
+-- ---------------------------------------------------------------- views for the client
+local function tutorialView(d)
+	local q = d.quests
+	local def = Progress.Tutorial[q.step]
+	if not def then
+		return nil
+	end
+	local value = Progress.metric(d, def.metric)
+	local progress = if def.count then value - (q.base or 0) else value
+	return {
+		id = def.id,
+		step = q.step,
+		total = #Progress.Tutorial,
+		progress = math.clamp(progress, 0, def.target),
+		target = def.target,
+		done = progress >= def.target,
+		reward = def.reward,
+	}
+end
+
+function ProgressService.view(d)
+	local q = d.quests
+	local dailies = {}
+	local allDone = true
+	for _, e in q.daily.list do
+		table.insert(dailies, { id = e.id, progress = math.min(e.progress, e.target), target = e.target, claimed = e.claimed, done = e.progress >= e.target })
+		allDone = allDone and e.claimed
+	end
+	local ach = {}
+	for _, a in Progress.Achievements do
+		local v = Progress.metric(d, a.metric)
+		ach[a.id] = { progress = math.min(v, a.target), target = a.target, done = v >= a.target, claimed = d.achievements[a.id] == true }
+	end
+	return {
+		tutorial = tutorialView(d),
+		daily = dailies,
+		dailyReward = Progress.dailyReward(q.daily.level),
+		dailyBonusReady = allDone and not q.daily.bonusClaimed,
+		dailyBonusClaimed = q.daily.bonusClaimed,
+		achievements = ach,
+		cosmetics = d.cosmetics,
+		boosts = d.boosts,
+		pity = d.pity,
+	}
+end
+
+-- count of things ready to claim (badge on the Quests button)
+function ProgressService.claimable(d): number
+	local n = 0
+	local tv = tutorialView(d)
+	if tv and tv.done then
+		n += 1
+	end
+	for _, e in d.quests.daily.list do
+		if e.progress >= e.target and not e.claimed then
+			n += 1
+		end
+	end
+	for _, a in Progress.Achievements do
+		if not d.achievements[a.id] and Progress.metric(d, a.metric) >= a.target then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- ---------------------------------------------------------------- events from gameplay
+-- kind: launch, perfect, rep, perfectRep, combo(value), streak(value), findRare, findEpic,
+-- place, distance(value), ether(amount), frenzy
+function ProgressService.event(player: Player, kind: string, amount: number?)
+	local d = DataService.get(player)
+	if not d then
+		return
+	end
+	ProgressService.ensure(d, player)
+	local a = amount or 1
+	local changed = false
+	for _, e in d.quests.daily.list do
+		local def = Progress.DailyById[e.id]
+		if def and def.event == kind and not e.claimed then
+			local before = e.progress
+			if def.mode == "max" then
+				e.progress = math.max(e.progress, a)
+			else
+				e.progress += a
+			end
+			if before < e.target and e.progress >= e.target then
+				Sync.toast(player, "quest_ready", { quest = "quest_" .. e.id })
+				changed = true
+			end
+		end
+	end
+	if kind == "ether" then
+		d.stats.etherEarned += a
+	end
+	return changed
+end
+
+-- called after any change that may finish the tutorial step or an achievement
+local announced: { [Player]: { [string]: boolean } } = {}
+function ProgressService.check(player: Player)
+	local d = DataService.get(player)
+	if not d then
+		return
+	end
+	ProgressService.ensure(d, player)
+	announced[player] = announced[player] or {}
+	local seen = announced[player]
+	local tv = tutorialView(d)
+	if tv and tv.done and not seen["t" .. tv.id] then
+		seen["t" .. tv.id] = true
+		Sync.toast(player, "quest_ready", { quest = "quest_" .. tv.id })
+	end
+	for _, a in Progress.Achievements do
+		if not d.achievements[a.id] and not seen[a.id] and Progress.metric(d, a.metric) >= a.target then
+			seen[a.id] = true
+			Net.get("Toast"):FireClient(player, "ach_unlocked", { ach = "ach_" .. a.id }, "achievement")
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- rewards
+local function give(_player: Player, d, reward)
+	if reward.ether then
+		d.ether += reward.ether
+	end
+	if reward.strength then
+		d.strength += reward.strength
+	end
+	if reward.luckBoost then
+		d.boosts.luckLaunches = (d.boosts.luckLaunches or 0) + reward.luckBoost
+	end
+	if reward.unlock then
+		local u = reward.unlock
+		d.cosmetics.owned[u.kind][u.id] = true
+	end
+	return reward
+end
+
+local function onClaim(player: Player, kind: any, id: any)
+	local d = DataService.get(player)
+	if not d then
+		return false
+	end
+	ProgressService.ensure(d, player)
+	local reward
+	if kind == "tutorial" then
+		local tv = tutorialView(d)
+		if not tv or not tv.done then
+			return false, "quest_not_done"
+		end
+		reward = give(player, d, tv.reward)
+		d.quests.step += 1
+		local nextDef = Progress.Tutorial[d.quests.step]
+		d.quests.base = if nextDef then Progress.metric(d, nextDef.metric) else 0
+	elseif kind == "daily" then
+		for _, e in d.quests.daily.list do
+			if e.id == id and not e.claimed and e.progress >= e.target then
+				e.claimed = true
+				reward = give(player, d, { ether = Progress.dailyReward(d.quests.daily.level) })
+			end
+		end
+	elseif kind == "dailyBonus" then
+		local all = true
+		for _, e in d.quests.daily.list do
+			all = all and e.claimed
+		end
+		if all and not d.quests.daily.bonusClaimed then
+			d.quests.daily.bonusClaimed = true
+			reward = give(player, d, { luckBoost = Progress.DailyBonusLuckLaunches })
+		end
+	elseif kind == "achievement" then
+		local a = Progress.AchievementById[id]
+		if a and not d.achievements[a.id] and Progress.metric(d, a.metric) >= a.target then
+			d.achievements[a.id] = true
+			reward = give(player, d, { ether = a.ether, unlock = a.unlock })
+		end
+	end
+	if not reward then
+		return false, "quest_not_done"
+	end
+	task.defer(Sync.push, player)
+	task.defer(ProgressService.check, player)
+	return true, reward
+end
+
+local function onEquip(player: Player, slot: any, id: any)
+	local d = DataService.get(player)
+	if not d then
+		return false
+	end
+	ProgressService.ensure(d, player)
+	if (slot == "trail" or slot == "color" or slot == "title") and type(id) == "string" and d.cosmetics.owned[slot][id] then
+		d.cosmetics.equipped[slot] = id
+		ProgressService.attributes(player, d)
+		task.defer(Sync.push, player)
+		return true
+	end
+	return false
+end
+
+-- cosmetics replicate through Player attributes so everyone sees your trail, colour and title
+function ProgressService.attributes(player: Player, d)
+	local eq = d.cosmetics.equipped
+	player:SetAttribute("Trail", eq.trail)
+	player:SetAttribute("CapColor", eq.color)
+	player:SetAttribute("Title", eq.title)
+end
+
+-- ---------------------------------------------------------------- friendly competition
+-- best launch of this server (resets when the server closes)
+local serverBest = { distance = 0, userId = 0, name = "" }
+
+function ProgressService.onLaunchResult(player: Player, distance: number, wasBest: number)
+	local out = { record = distance > wasBest + 0.5 and wasBest > 0 }
+	if distance > serverBest.distance + 0.5 then
+		local prev = serverBest
+		serverBest = { distance = distance, userId = player.UserId, name = player.DisplayName }
+		if prev.userId ~= player.UserId and prev.distance > 0 and #Players:GetPlayers() > 1 then
+			Net.get("Announce"):FireAllClients({ kind = "serverBest", player = player.DisplayName, metres = math.floor(distance), beat = prev.name })
+		end
+		out.serverBest = true
+	end
+	return out
+end
+
+function ProgressService.serverBest()
+	return serverBest
+end
+
+-- consume one launch of a luck boost; returns the multiplier for this launch
+function ProgressService.consumeLuckBoost(d): number
+	if d.boosts and (d.boosts.luckLaunches or 0) > 0 then
+		d.boosts.luckLaunches -= 1
+		return 2
+	end
+	return 1
+end
+
+function ProgressService.start()
+	Sync.extra = function(d)
+		ProgressService.ensure(d, nil)
+		return ProgressService.view(d)
+	end
+	Sync.claimable = function(d)
+		ProgressService.ensure(d, nil)
+		return ProgressService.claimable(d)
+	end
+	Net.get("Claim").OnServerInvoke = onClaim
+	Net.get("Equip").OnServerInvoke = onEquip
+	Players.PlayerRemoving:Connect(function(p)
+		announced[p] = nil
+	end)
+end
+
+return ProgressService

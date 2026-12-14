@@ -9,6 +9,7 @@ local Net = require(Shared.Net)
 
 local DataService = require(script.Parent.DataService)
 local Sync = require(script.Parent.Sync)
+local ProgressService = require(script.Parent.ProgressService)
 local SanctuaryService = require(script.Parent.SanctuaryService)
 
 local LaunchService = {}
@@ -94,13 +95,17 @@ local function onRelease(player: Player, id: string, clientTime: number)
 		d.streak = 0
 	end
 	d.bestStreak = math.max(d.bestStreak, d.streak)
-	local luck = Formulas.luck(zone, d.tracks.Power, overcharge, d.streak)
+	ProgressService.ensure(d, player)
+	local boost = ProgressService.consumeLuckBoost(d)
+	local luck = Formulas.luck(zone, d.tracks.Power, overcharge, d.streak) * boost
 
 	local force = Sync.devForce[player]
 	if tutorial then
 		force = { species = Config.Launch.tutorialCreature, size = "Normal", mutation = "None" }
 	end
-	local creature = Odds.rollCreature(roll, luck, perfect, force)
+	local creature = Odds.rollCreature(roll, luck, perfect, force, if tutorial then nil else d.pity)
+	d.pity = Odds.nextPity(d.pity, creature.rarity)
+	d.stats.found[creature.rarity] = (d.stats.found[creature.rarity] or 0) + 1
 	if force and not tutorial then
 		Sync.devForce[player] = nil
 	end
@@ -117,7 +122,23 @@ local function onRelease(player: Player, id: string, clientTime: number)
 	Sync.pump(d)
 	d.pump = math.min(Config.Training.pumpMax, d.pump + 1)
 	d.launches += 1
+	local wasBest = d.bestDistance
 	d.bestDistance = math.max(d.bestDistance, distance)
+	local comp = ProgressService.onLaunchResult(player, distance, wasBest)
+	ProgressService.event(player, "launch", 1)
+	if perfect then
+		ProgressService.event(player, "perfect", 1)
+	end
+	ProgressService.event(player, "streak", d.streak)
+	ProgressService.event(player, "distance", distance)
+	ProgressService.event(player, "ether", flight)
+	local ri0 = Config.RarityIndex[creature.rarity]
+	if ri0 >= Config.RarityIndex.Rare then
+		ProgressService.event(player, "findRare", 1)
+	end
+	if ri0 >= Config.RarityIndex.Epic then
+		ProgressService.event(player, "findEpic", 1)
+	end
 
 	local stored = SanctuaryService.add(d, {
 		species = creature.species,
@@ -150,7 +171,11 @@ local function onRelease(player: Player, id: string, clientTime: number)
 		end
 	end)
 
+	if stored == "placed" then
+		ProgressService.event(player, "place", 1)
+	end
 	task.defer(Sync.push, player)
+	task.defer(ProgressService.check, player)
 	return {
 		power = power,
 		perfect = perfect,
@@ -169,6 +194,11 @@ local function onRelease(player: Player, id: string, clientTime: number)
 		tutorial = tutorial,
 		pad = player:GetAttribute("Pad"),
 		capsule = d.capsule,
+		record = comp.record,
+		serverBest = comp.serverBest,
+		boosted = boost > 1,
+		luckLeft = d.boosts.luckLaunches,
+		pity = d.pity,
 	}
 end
 

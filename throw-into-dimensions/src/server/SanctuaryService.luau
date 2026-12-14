@@ -8,6 +8,7 @@ local Net = require(Shared.Net)
 
 local DataService = require(script.Parent.DataService)
 local Sync = require(script.Parent.Sync)
+local ProgressService = require(script.Parent.ProgressService)
 
 local SanctuaryService = {}
 
@@ -123,6 +124,7 @@ local function onSanctuary(player: Player, action: string, uid: any)
 			w.placed = false
 		end
 		c.placed = true
+		ProgressService.event(player, "place", 1)
 	elseif action == "store" and type(uid) == "number" then
 		local c = find(d, uid)
 		if not c or not c.placed then
@@ -135,6 +137,7 @@ local function onSanctuary(player: Player, action: string, uid: any)
 		return false
 	end
 	Sync.push(player)
+	task.defer(ProgressService.check, player)
 	return true
 end
 
@@ -167,14 +170,22 @@ function SanctuaryService.start()
 	Net.get("ClaimOffline").OnServerInvoke = onClaimOffline
 	-- Ether over time from the creatures living in each plot
 	task.spawn(function()
+		local ticks = 0
 		while true do
 			task.wait(1)
+			ticks += 1
+			if ticks % 10 == 0 then
+				for _, p in Players:GetPlayers() do
+					task.spawn(ProgressService.check, p)
+				end
+			end
 			for _, p in Players:GetPlayers() do
 				local d = DataService.get(p)
 				if d then
 					local inc = Sync.incomePerSecond(d)
 					if inc > 0 then
 						d.ether += inc
+						ProgressService.event(p, "ether", inc)
 						Sync.partial(p, { ether = d.ether, perSec = inc })
 						local ls = p:FindFirstChild("leaderstats")
 						if ls then

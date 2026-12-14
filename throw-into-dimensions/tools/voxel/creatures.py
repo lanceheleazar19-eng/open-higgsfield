@@ -536,6 +536,74 @@ def brontowhisper() -> Model:
     return m
 
 
+# ---------------------------------------------------------------- A1 The Watcher (Anomaly, floating eye; GDD 6.6)
+# A big floating eye surrounded by six little eyes that blink out of sync, held together by
+# broken black shards with glitch-coloured edges. Groups: body (eyeball), iris (looks around),
+# orbit (spins) with eye1..eye6 (each blinks by flipping to its purple lid side).
+def watcher() -> Model:
+    m = Model("The Watcher", voxel=0.25, seed=201)
+    base_paints(m)
+    m.paint("ball", "#F2F0F7", speckle=0.18, spread=0.05)
+    m.paint("vein", "#E0566E")
+    m.paint("iris", "#7A2CFF", mat=NEON)
+    m.paint("iris2", "#3EFFE0", mat=NEON)
+    m.paint("pupil", "#07050C")
+    m.paint("shard", "#16121F", speckle=0.1)
+    m.paint("gm", "#FF2BD0", mat=NEON)
+    m.paint("gc", "#3EFFE0", mat=NEON)
+    m.paint("lid", "#5B2A9E", speckle=0.15)
+    cy = 12
+    m.group("body", (0, cy, 0))
+    m.group("iris", (0, cy, 0), "body")
+    m.group("orbit", (0, cy, 0), "body")
+    r = 6
+    for x in range(-r, r + 1):
+        for y in range(-r, r + 1):
+            for z in range(-r, r + 1):
+                if x * x + y * y + z * z <= (r + 0.35) ** 2:
+                    m.vox[(x, cy + y, z)] = ("ball", "body")
+    # veins on the white
+    for (x, y, z) in ((-5, 2, 2), (-4, 3, 3), (5, -2, 2), (4, -3, 3), (-2, -5, 2), (2, 5, 1), (-6, 0, 0), (6, 1, -1)):
+        if (x, cy + y, z) in m.vox:
+            m.vox[(x, cy + y, z)] = ("vein", "body")
+    # iris and pupil on the front (+z), in their own group so the eye can look around
+    for x in range(-4, 5):
+        for y in range(-4, 5):
+            d2 = x * x + y * y
+            if d2 <= 13:
+                zf = max(z for z in range(-r, r + 1) if (x, cy + y, z) in m.vox)
+                key = "pupil" if d2 <= 2 else ("iris2" if d2 <= 5 else "iris")
+                m.vox[(x, cy + y, zf)] = (key, "iris")
+                m.vox[(x, cy + y, zf + 1)] = (key, "iris")
+    m.vox[(1, cy + 1, 7)] = ("shine", "iris")
+    # broken shard ring (black with glitch edges)
+    import math as _m
+    for k in range(8):
+        a = k / 8 * 2 * _m.pi + 0.2
+        x, z = round(_m.cos(a) * 8.5), round(_m.sin(a) * 8.5)
+        h = 2 + (k % 3)
+        m.box(x, x, cy - h, cy + h - 1, z, z, "shard", "orbit")
+        m.vox[(x, cy + h, z)] = ("gm" if k % 2 else "gc", "orbit")
+    # six little eyes on the orbit, each its own group (pivot at the eye's centre)
+    for k in range(6):
+        a = k / 6 * 2 * _m.pi
+        x, z = round(_m.cos(a) * 11), round(_m.sin(a) * 11)
+        y = cy + (2 if k % 2 else -2)
+        g = f"eye{k + 1}"
+        m.group(g, (x, y, z), "orbit")
+        m.box(x - 1, x + 1, y - 1, y + 1, z - 1, z + 1, "ball", g)
+        # pupil faces outward-ish (+z of the eye for simplicity, plus the outer side)
+        ox, oz = (1 if x > 0 else -1 if x < 0 else 0), (1 if z > 0 else -1 if z < 0 else 0)
+        m.vox[(x + ox, y, z + oz)] = ("pupil", g)
+        m.vox[(x, y + 2, z)] = ("lid", g)
+        m.vox[(x, y - 2, z)] = ("lid", g)
+    # dangling nerve tendrils below
+    for (x, z, n) in ((-2, 0, 5), (2, 1, 4), (0, -2, 6)):
+        for i in range(n):
+            m.vox[(x + (1 if i % 3 == 2 else 0), cy - r - 1 - i, z)] = ("lid" if i % 2 else "shard", "body")
+    return m
+
+
 # ---------------------------------------------------------------- Capsule (from the capsule sheet, voxelized)
 def capsule() -> Model:
     m = Model("Capsule", voxel=0.2, seed=201)
@@ -665,4 +733,5 @@ ALL = {
     "Prismaback": prismaback,
     "Volcanorex": volcanorex,
     "Brontowhisper": brontowhisper,
+    "The Watcher": watcher,
 }

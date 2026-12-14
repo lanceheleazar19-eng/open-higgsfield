@@ -118,7 +118,22 @@ function Creatures.aura(model: Model, rarity: string)
 		ember.Size = NumberSequence.new(0.18 * math.max(1, h * 0.2), 0)
 		ember.Parent = a
 	end
-	if ri >= Config.RarityIndex.Mythic then
+	if rarity == "Anomaly" then
+		-- glitch outline that flickers between cyan and magenta
+		local hl = Instance.new("Highlight")
+		hl.FillTransparency = 0.92
+		hl.FillColor = Color3.fromRGB(255, 40, 200)
+		hl.OutlineColor = color
+		hl.DepthMode = Enum.HighlightDepthMode.Occluded
+		hl.Parent = model
+		task.spawn(function()
+			while hl.Parent do
+				hl.OutlineColor = if math.random() < 0.5 then Color3.fromRGB(60, 255, 220) else Color3.fromRGB(255, 40, 200)
+				hl.OutlineTransparency = if math.random() < 0.15 then 1 else 0.1
+				task.wait(0.06 + math.random() * 0.25)
+			end
+		end)
+	elseif ri >= Config.RarityIndex.Mythic then
 		local hl = Instance.new("Highlight")
 		hl.FillTransparency = 1
 		hl.OutlineColor = color
@@ -251,7 +266,9 @@ local function animate(e: Entry, t: number)
 	local tt = t + p
 	local breathe = math.sin(tt * 2.2)
 	local h = (e.model:GetAttribute("Height") :: number?) or 3
-	if m.body then
+	if e.archetype == "Floater" and m.body then
+		m.body.Transform = CFrame.new(0, math.sin(tt * 1.6) * 0.07 * h, 0) * rot(math.sin(tt * 0.8) * 6, 0, math.sin(tt * 1.1) * 4)
+	elseif m.body then
 		local bob = if hop then math.abs(math.sin(tt * 6)) * 0.22 * h elseif walk then math.abs(math.sin(tt * 8)) * 0.05 * h else breathe * 0.012 * h
 		m.body.Transform = CFrame.new(0, bob, 0) * rot(if roar then -6 else 0, 0, 0)
 	end
@@ -294,6 +311,22 @@ local function animate(e: Entry, t: number)
 	end
 	if m.core then
 		m.core.Transform = CFrame.Angles(0, tt * 2.5, 0)
+	end
+	-- The Watcher: the orbit spins, the iris looks around, little eyes blink out of sync
+	if m.orbit then
+		m.orbit.Transform = CFrame.Angles(0, tt * (if roar then 3 else 0.7), 0)
+	end
+	if m.iris then
+		local look = if roar then rot(math.sin(tt * 23) * 6, math.cos(tt * 19) * 8, 0) else rot(math.sin(tt * 0.9) * 10, math.sin(tt * 0.55 + 1) * 16, 0)
+		m.iris.Transform = look
+	end
+	for i = 1, 6 do
+		local eye = m["eye" .. i]
+		if eye then
+			local ph = (tt * 0.6 + i * 1.37) % 3.2
+			local a = if ph < 0.32 then math.sin(ph / 0.32 * math.pi) * 180 else 0
+			eye.Transform = CFrame.Angles(math.rad(a), 0, 0)
+		end
 	end
 	local al = e.auraLight
 	if al then

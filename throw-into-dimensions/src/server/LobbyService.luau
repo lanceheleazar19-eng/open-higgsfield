@@ -11,6 +11,7 @@ local Sync = require(script.Parent.Sync)
 local SanctuaryService = require(script.Parent.SanctuaryService)
 local LaunchService = require(script.Parent.LaunchService)
 local TrainingService = require(script.Parent.TrainingService)
+local ProgressService = require(script.Parent.ProgressService)
 
 local LobbyService = {}
 
@@ -104,6 +105,8 @@ local function onPlayerAdded(player: Player)
 	e.Parent = ls
 	ls.Parent = player
 	local d = DataService.load(player)
+	ProgressService.ensure(d, player)
+	ProgressService.attributes(player, d)
 	SanctuaryService.onJoin(player, d)
 	player.CharacterAdded:Connect(function(char)
 		task.wait(0.2)

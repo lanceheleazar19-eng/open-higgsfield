@@ -12,6 +12,9 @@ local DataService = require(script.Parent.DataService)
 local Sync = {}
 
 Sync.devForce = {} :: { [Player]: { [string]: string } }
+-- set by ProgressService (avoids a require cycle): extra fields for the snapshot
+Sync.extra = nil :: ((any) -> any)?
+Sync.claimable = nil :: ((any) -> number)?
 
 function Sync.incomePerSecond(d): number
 	local total = 0
@@ -83,6 +86,8 @@ function Sync.snapshot(player: Player)
 		offlinePending = d.offlinePending,
 		studio = RunService:IsStudio(),
 		devForce = Sync.devForce[player],
+		progress = if Sync.extra then Sync.extra(d) else nil,
+		claimable = if Sync.claimable then Sync.claimable(d) else 0,
 	}
 end
 

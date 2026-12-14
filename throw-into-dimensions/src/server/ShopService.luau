@@ -9,6 +9,7 @@ local Net = require(Shared.Net)
 
 local DataService = require(script.Parent.DataService)
 local Sync = require(script.Parent.Sync)
+local ProgressService = require(script.Parent.ProgressService)
 local SanctuaryService = require(script.Parent.SanctuaryService)
 
 local ShopService = {}
@@ -126,6 +127,9 @@ local function onShop(player: Player, kind: any, id: any, n: any)
 		end
 	end
 	Sync.push(player)
+	if ok then
+		task.defer(ProgressService.check, player)
+	end
 	return ok, reason
 end
 
@@ -192,6 +196,20 @@ local function onDev(player: Player, action: any, arg: any)
 		Sync.devForce[player] = f
 	elseif action == "clear" then
 		Sync.devForce[player] = nil
+	elseif action == "quests" then
+		-- finish today's dailies and the current tutorial step (to test the rewards)
+		ProgressService.ensure(d, player)
+		for _, e in d.quests.daily.list do
+			e.progress = e.target
+		end
+		d.quests.base = -1e9
+	elseif action == "luck" then
+		ProgressService.ensure(d, player)
+		d.boosts.luckLaunches += 10
+	end
+	if d then
+		ProgressService.ensure(d, player)
+		task.defer(ProgressService.check, player)
 	end
 	Sync.push(player)
 	return true
