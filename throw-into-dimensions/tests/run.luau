@@ -6,6 +6,7 @@ local Config = Loader.require("src/shared/Config")
 local Formulas = Loader.require("src/shared/Formulas")
 local Odds = Loader.require("src/shared/Odds")
 local Loc = Loader.require("src/shared/Localization")
+local Progress = Loader.require("src/shared/Progress")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean, detail: any?)
@@ -153,6 +154,95 @@ check("forced species", f.species == "Ptero-Pip" and f.rarity == "Rare")
 f = Odds.rollCreature(r, 1, false, { rarity = "Mythic", size = "Titanic", mutation = "Rift" })
 check("forced mythic titanic rift", f.species == "Brontowhisper" and f.size == "Titanic" and f.mutation == "Rift" and f.scale >= 8)
 check("forced oneIn is huge", f.oneIn > 1e12, f.oneIn)
+
+
+-- ------------------------------------------------------------ v0.3: pity, Anomaly, progression
+do
+	-- pity: the 60th launch without an Epic becomes Epic; Legendary at 400; Legendary wins if both are due
+	local r1, hit1 = Odds.applyPity("Common", { Epic = 59, Legendary = 10 })
+	check("pity epic at 60", r1 == "Epic" and hit1)
+	local r2, hit2 = Odds.applyPity("Common", { Epic = 58, Legendary = 10 })
+	check("no pity at 59", r2 == "Common" and not hit2)
+	local r3 = Odds.applyPity("Rare", { Epic = 59, Legendary = 399 })
+	check("legendary pity first", r3 == "Legendary")
+	local r4, hit4 = Odds.applyPity("Mythic", { Epic = 59, Legendary = 399 })
+	check("pity never downgrades", r4 == "Mythic" and not hit4)
+	local n1 = Odds.nextPity({ Epic = 10, Legendary = 10 }, "Epic")
+	check("epic resets epic pity", n1.Epic == 0 and n1.Legendary == 11)
+	local n2 = Odds.nextPity({ Epic = 10, Legendary = 10 }, "Legendary")
+	check("legendary resets both", n2.Epic == 0 and n2.Legendary == 0)
+	local n3 = Odds.nextPity(nil, "Common")
+	check("pity from nil", n3.Epic == 1 and n3.Legendary == 1)
+	-- forced rolls ignore pity
+	local fc = Odds.rollCreature(function() return 0.5 end, 1, false, { rarity = "Common" }, { Epic = 59, Legendary = 399 })
+	check("forced roll ignores pity", fc.rarity == "Common" and not fc.pity)
+	local pc = Odds.rollCreature(function() return 0.999 end, 1, false, nil, { Epic = 59, Legendary = 0 })
+	check("rollCreature applies pity", pc.rarity == "Epic" and pc.pity == true)
+	-- Anomaly: fixed 1 in 1,000,000, luck does not change it
+	local a1 = Odds.rarityTable(1).Anomaly
+	local a50 = Odds.rarityTable(50).Anomaly
+	check("anomaly fixed odds", near(a1, 1e-6, 1e-9) and near(a50, 1e-6, 1e-9), tostring(a1) .. " " .. tostring(a50))
+	check("anomaly has a creature", #(Config.CreaturesByRarity.Anomaly or {}) >= 1)
+
+	-- progression data is consistent and fully localized
+	local en = Loader.require("src/shared/Locale/en")
+	local es = Loader.require("src/shared/Locale/es")
+	local function both(key: string)
+		check("locale " .. key, en[key] ~= nil and es[key] ~= nil)
+	end
+	local ids = {}
+	for _, q in Progress.Tutorial do
+		check("tutorial unique " .. q.id, not ids[q.id])
+		ids[q.id] = true
+		check("tutorial metric " .. q.id, Progress.metrics[q.metric] ~= nil or q.metric ~= nil)
+		check("tutorial reward " .. q.id, type(q.reward) == "table" and (q.reward.ether or q.reward.strength or q.reward.luckBoost) ~= nil)
+		both("quest_t_" .. string.sub(q.id, 3))
+	end
+	for _, q in Progress.Daily do
+		both("quest_d_" .. string.sub(q.id, 3))
+		check("daily 5 levels " .. q.id, #q.target == 5)
+	end
+	local unlockSeen = {}
+	for _, a in Progress.Achievements do
+		both("ach_" .. a.id)
+		check("ach reward " .. a.id, a.ether > 0)
+		if a.unlock then
+			local k, id = a.unlock.kind, a.unlock.id
+			local exists = (k == "trail" and Progress.Trails[id] ~= nil) or (k == "color" and table.find(Progress.ColorOrder, id) ~= nil) or (k == "title" and table.find(Progress.Titles, id) ~= nil)
+			check("ach unlock exists " .. a.id, exists)
+			unlockSeen[k .. id] = true
+			both(k .. "_" .. id)
+		end
+	end
+	check("30 achievements", #Progress.Achievements == 30, #Progress.Achievements)
+	-- every cosmetic except the defaults can be earned
+	for _, id in Progress.TrailOrder do
+		check("trail earnable " .. id, id == "Default" or unlockSeen["trail" .. id] == true)
+	end
+	for _, id in Progress.ColorOrder do
+		check("color earnable " .. id, id == "Default" or unlockSeen["color" .. id] == true)
+	end
+	for _, id in Progress.Titles do
+		check("title earnable " .. id, id == "Rookie" or unlockSeen["title" .. id] == true)
+	end
+	-- dailies: deterministic per day/player, distinct, never a distance the player cannot reach
+	for day = 1, 40 do
+		for lvl = 1, 5 do
+			local a = Progress.pickDaily(day, 12345, lvl, 0)
+			local b = Progress.pickDaily(day, 12345, lvl, 0)
+			check("daily deterministic " .. day .. "/" .. lvl, a[1] == b[1] and a[2] == b[2] and a[3] == b[3])
+			check("daily count", #a == Progress.DailyCount)
+			check("daily distinct", a[1] ~= a[2] and a[2] ~= a[3] and a[1] ~= a[3])
+			check("no unreachable distance", table.find(a, "d_distance") == nil)
+		end
+	end
+	local prev = 0
+	for lvl = 1, 5 do
+		local r = Progress.dailyReward(lvl)
+		check("daily reward grows " .. lvl, r > prev)
+		prev = r
+	end
+end
 
 -- ------------------------------------------------------------ localization
 local en, es = Loc.catalog("en"), Loc.catalog("es")
