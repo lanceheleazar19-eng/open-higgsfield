@@ -46,6 +46,17 @@ function UI.gradient(parent, a: Color3, b: Color3, rot: number?)
 	return g
 end
 
+-- Make a label grow with its text (fixed text size, automatic width).
+function UI.fitX(l: TextLabel, textSize: number)
+	local c = l:FindFirstChildOfClass("UITextSizeConstraint")
+	if c then
+		c:Destroy()
+	end
+	l.TextScaled = false
+	l.TextSize = textSize
+	l.AutomaticSize = Enum.AutomaticSize.X
+end
+
 -- Outlined text label. size/pos in pixels (1280x720 design space) unless UDim2 is given.
 function UI.text(parent, props)
 	local l = Instance.new("TextLabel")

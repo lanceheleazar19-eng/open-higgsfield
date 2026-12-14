@@ -1,5 +1,7 @@
--- Windows: Bestiary, Upgrades, Odds, Settings and the Studio-only test panel.
+-- Windows: Capsule Lab, Sanctuary, Gym shop, Portal (dimension keys), Bestiary, Odds, Settings,
+-- offline earnings popup and the Studio-only test panel. Every purchase is decided by the server.
 
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -13,6 +15,7 @@ local Creatures = require(script.Parent.Creatures)
 local Hud = require(script.Parent.Hud)
 local UI = require(script.Parent.UI)
 local State = require(script.Parent.State)
+local Sfx = require(script.Parent.Sfx)
 
 local T = Loc.T
 local Panels = {}
@@ -20,7 +23,17 @@ local Panels = {}
 local canvas: Frame
 local current: GuiObject? = nil
 local currentName: string? = nil
-local spinning: { { vp: ViewportFrame, model: Model, cam: Camera } } = {}
+local spinning: { { vp: ViewportFrame, model: Model, cam: Camera, dist: number? } } = {}
+local scrollKeep: { [string]: Vector2 } = {}
+
+local GREEN = Color3.fromRGB(70, 200, 100)
+local GREY = Color3.fromRGB(105, 105, 125)
+local CARD = Color3.fromRGB(56, 48, 96)
+local CARD_DARK = Color3.fromRGB(38, 33, 66)
+
+local function profile()
+	return State.profile or {}
+end
 
 function Panels.close()
 	if current then
@@ -30,26 +43,29 @@ function Panels.close()
 	table.clear(spinning)
 end
 
-local function openWindow(name: string, titleKey: string, size: Vector2)
+local function openWindow(name: string, titleKey: string, size: Vector2, params: any?)
 	Panels.close()
-	local w, body, title = UI.window(canvas, T(titleKey), size, Panels.close)
+	local w, body, title = UI.window(canvas, T(titleKey, params), size, Panels.close)
 	current, currentName = w, name
 	return w, body, title
 end
 
--- ---------------------------------------------------------------- Bestiary
-local function viewport(parent: GuiObject, species: string, discovered: boolean, size: UDim2, pos: UDim2)
+local function rarityColor(r: string): Color3
+	return UI.rgb(Config.Rarities[Config.RarityIndex[r] or 1].color)
+end
+
+local function viewport(parent: GuiObject, key: string, silhouette: boolean, size: UDim2, pos: UDim2, z: number?)
 	local vp = Instance.new("ViewportFrame")
 	vp.BackgroundTransparency = 1
 	vp.Size = size
 	vp.Position = pos
-	vp.ZIndex = 13
+	vp.ZIndex = z or 13
 	vp.Ambient = Color3.fromRGB(170, 170, 190)
 	vp.LightColor = Color3.fromRGB(255, 250, 240)
 	vp.LightDirection = Vector3.new(-1, -1.5, -1)
 	vp.Parent = parent
-	local model = Creatures.build(species, 1)
-	if not discovered then
+	local model = Creatures.build(key, 1)
+	if silhouette then
 		Creatures.silhouette(model, true)
 	end
 	model.Parent = vp
@@ -61,23 +77,418 @@ local function viewport(parent: GuiObject, species: string, discovered: boolean,
 	return vp
 end
 
+-- Calls a shop remote and explains a refusal with the server's reason.
+local function shop(kind: string, id: any?, n: number?): boolean
+	local ok, reason = Net.get("Shop"):InvokeServer(kind, id, n)
+	if ok then
+		Sfx.play("ping", 1.4, 0.5)
+	else
+		Hud.toast(T(reason or "shop_no_ether"), 2.2, Color3.fromRGB(120, 50, 60))
+	end
+	return ok == true
+end
+
+local function label(parent: GuiObject, text: string, size: UDim2, pos: UDim2, props: any?)
+	local p = props or {}
+	return UI.text(parent, {
+		text = text,
+		size = size,
+		pos = pos,
+		font = p.font,
+		color = p.color,
+		alignX = p.alignX,
+		max = p.max or 22,
+		z = p.z or 13,
+		stroke = p.stroke,
+	})
+end
+
+local function scroller(parent: GuiObject, name: string, pos: UDim2, size: UDim2, padding: number?)
+	local s = Instance.new("ScrollingFrame")
+	s.BackgroundTransparency = 1
+	s.BorderSizePixel = 0
+	s.Position = pos
+	s.Size = size
+	s.ScrollBarThickness = 8
+	s.ZIndex = 12
+	s.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	s.CanvasSize = UDim2.new()
+	s.Parent = parent
+	local l = Instance.new("UIListLayout")
+	l.Padding = UDim.new(0, padding or 8)
+	l.SortOrder = Enum.SortOrder.LayoutOrder
+	l.Parent = s
+	if scrollKeep[name] then
+		task.defer(function()
+			s.CanvasPosition = scrollKeep[name]
+		end)
+	end
+	s:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		scrollKeep[name] = s.CanvasPosition
+	end)
+	return s
+end
+
+-- ---------------------------------------------------------------- Capsule Lab (GDD 8.3)
+local TRACK_ICON = { Power = "🍀", Range = "🛰️", Stability = "🎯" }
+
+local function trackEffect(id: string, level: number): string
+	if id == "Power" then
+		return "×" .. Loc.decimal(Formulas.powerLuck(level), 2)
+	elseif id == "Range" then
+		return "×" .. Loc.decimal(Formulas.rangeCap(level), 2)
+	end
+	return Loc.decimal(Formulas.sweetWidth(level) * 100, 1) .. "%"
+end
+
+local function lab()
+	local _, body = openWindow("lab", "lab_title", Vector2.new(1080, 620))
+	local p = profile()
+	local owned = p.capsules or { AmberPod = true }
+	local unlocked = p.unlocked or 1
+	local bestTier = p.bestTier or 1
+
+	-- left: the six capsule tiers
+	label(body, T("lab_capsules"), UDim2.new(0.55, 0, 0, 28), UDim2.new(), { alignX = Enum.TextXAlignment.Left, font = UI.TITLE, max = 26 })
+	local grid = Instance.new("Frame")
+	grid.BackgroundTransparency = 1
+	grid.Position = UDim2.fromOffset(0, 34)
+	grid.Size = UDim2.new(0.56, 0, 1, -34)
+	grid.ZIndex = 12
+	grid.Parent = body
+	local gl = Instance.new("UIGridLayout")
+	gl.CellSize = UDim2.fromOffset(186, 250)
+	gl.CellPadding = UDim2.fromOffset(10, 10)
+	gl.SortOrder = Enum.SortOrder.LayoutOrder
+	gl.Parent = grid
+	for i, c in Config.Capsules do
+		local has = owned[c.id] == true
+		local equipped = p.capsule == c.id
+		local locked = c.dim > unlocked
+		local tint = UI.rgb(c.color)
+		local cell = UI.frame(grid, {
+			color = if equipped then Color3.fromRGB(70, 60, 120) else CARD,
+			radius = 18,
+			strokeSize = if equipped then 5 else 3,
+			strokeColor = if equipped then UI.GOLD elseif has then tint else Color3.fromRGB(70, 70, 90),
+			z = 12,
+		})
+		cell.LayoutOrder = i
+		viewport(cell, "Capsule" .. c.id, locked, UDim2.new(1, -10, 0, 120), UDim2.fromOffset(5, 4))
+		label(cell, T("cap_" .. c.id), UDim2.new(1, -10, 0, 28), UDim2.fromOffset(5, 124), { font = UI.TITLE, max = 24 })
+		label(cell, c.mk .. " · " .. T("dim_" .. Config.Dimensions[c.dim].id), UDim2.new(1, -10, 0, 20), UDim2.fromOffset(5, 152), { color = tint, max = 16 })
+		label(cell, T("lab_caps", { p = c.caps.Power, r = c.caps.Range, s = c.caps.Stability }), UDim2.new(1, -10, 0, 20), UDim2.fromOffset(5, 172), { max = 15 })
+		local text, color, action
+		if equipped then
+			text, color = T("lab_equipped"), UI.GOLD
+		elseif has then
+			text, color, action = T("lab_equip"), UI.BRAND, function()
+				shop("equipCapsule", c.id)
+			end
+		elseif locked then
+			text, color = "🔒 " .. T("dim_" .. Config.Dimensions[c.dim].id), GREY
+		else
+			text = "💎 " .. Loc.short(c.cost)
+			color = if (p.ether or 0) >= c.cost then GREEN else GREY
+			action = function()
+				shop("capsule", c.id)
+			end
+		end
+		UI.button(cell, {
+			text = text,
+			size = UDim2.new(1, -16, 0, 44),
+			pos = UDim2.new(0.5, 0, 1, -8),
+			anchor = Vector2.new(0.5, 1),
+			color = color,
+			max = 20,
+			z = 14,
+			onClick = action,
+		})
+	end
+
+	-- right: the three tracks (levels stay when you change capsule; the tier raises the caps)
+	local right = Instance.new("Frame")
+	right.BackgroundTransparency = 1
+	right.Position = UDim2.new(0.58, 0, 0, 0)
+	right.Size = UDim2.new(0.42, 0, 1, 0)
+	right.ZIndex = 12
+	right.Parent = body
+	label(right, T("lab_tracks"), UDim2.new(1, 0, 0, 28), UDim2.new(), { alignX = Enum.TextXAlignment.Left, font = UI.TITLE, max = 26 })
+	label(right, T("lab_tracks_hint"), UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 28), { alignX = Enum.TextXAlignment.Left, max = 16, color = Color3.fromRGB(200, 200, 220) })
+	local tracks = p.tracks or { Power = 1, Range = 1, Stability = 1 }
+	for i, tr in Config.Tracks do
+		local level = tracks[tr.id] or 1
+		local cap = Formulas.trackCap(tr.id, bestTier)
+		local card = UI.frame(right, {
+			size = UDim2.new(1, 0, 0, 160),
+			pos = UDim2.fromOffset(0, 56 + (i - 1) * 172),
+			color = CARD,
+			radius = 18,
+			z = 12,
+		})
+		label(card, TRACK_ICON[tr.id], UDim2.fromOffset(60, 60), UDim2.fromOffset(8, 10), { max = 46, stroke = false })
+		label(card, T("track_" .. tr.id), UDim2.new(1, -150, 0, 32), UDim2.fromOffset(72, 8), { font = UI.TITLE, alignX = Enum.TextXAlignment.Left, max = 28 })
+		label(card, T("level_cap", { n = level, cap = cap }), UDim2.fromOffset(130, 28), UDim2.new(1, -140, 0, 10), { color = UI.GOLD, max = 22 })
+		local maxed = level >= cap
+		local desc = if maxed
+			then T("track_" .. tr.id .. "_desc", { a = trackEffect(tr.id, level), b = trackEffect(tr.id, level) })
+			else T("track_" .. tr.id .. "_desc", { a = trackEffect(tr.id, level), b = trackEffect(tr.id, level + 1) })
+		label(card, desc, UDim2.new(1, -84, 0, 26), UDim2.fromOffset(72, 44), { alignX = Enum.TextXAlignment.Left, max = 19 })
+		-- progress bar to the cap
+		local bar = UI.frame(card, { size = UDim2.new(1, -24, 0, 12), pos = UDim2.fromOffset(12, 80), color = CARD_DARK, radius = 6, stroke = false, z = 13 })
+		UI.frame(bar, { size = UDim2.fromScale(math.clamp(level / math.max(cap, 1), 0.02, 1), 1), color = UI.CYAN, radius = 6, stroke = false, z = 14 })
+		if maxed then
+			UI.button(card, {
+				text = if cap < tr.maxLevel then T("track_need_tier") else T("maxed"),
+				size = UDim2.new(1, -24, 0, 46),
+				pos = UDim2.new(0.5, 0, 1, -10),
+				anchor = Vector2.new(0.5, 1),
+				color = GREY,
+				max = 18,
+				z = 14,
+			})
+		else
+			local cost = Formulas.trackCost(tr.id, level)
+			for k, n in { 1, 10, 100 } do
+				UI.button(card, {
+					text = if n == 100 then T("buy_max") elseif n == 10 then "×10" else "💎 " .. Loc.short(cost),
+					size = UDim2.new(1 / 3, -12, 0, 46),
+					pos = UDim2.new((k - 1) / 3, 10, 1, -10),
+					anchor = Vector2.new(0, 1),
+					color = if (p.ether or 0) >= cost then GREEN else GREY,
+					max = 20,
+					z = 14,
+					onClick = function()
+						shop("track", tr.id, n)
+					end,
+				})
+			end
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- Sanctuary list (GDD 8.2)
+local function sanctuary()
+	local _, body = openWindow("sanctuary", "sanct_title", Vector2.new(980, 620))
+	local p = profile()
+	local list = table.clone(p.creatures or {})
+	table.sort(list, function(a, b)
+		if (a.placed == true) ~= (b.placed == true) then
+			return a.placed == true
+		end
+		return (a.income or 0) > (b.income or 0)
+	end)
+	local placed = 0
+	for _, c in list do
+		if c.placed then
+			placed += 1
+		end
+	end
+	local slots = p.slots or Config.Sanctuary.slotsStart
+	label(body, T("sanct_slots", { n = placed, max = slots }) .. "   ·   " .. T("sanct_income", { v = Loc.short(p.perSec or 0) }) .. "   ·   " .. T("sanct_stored", { n = #list - placed, max = Config.Sanctuary.storage }), UDim2.new(1, 0, 0, 30), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 22 })
+	local auto = (p.settings or {}).autoPlace ~= false
+	local function top(i: number, text: string, color: Color3, fn)
+		UI.button(body, {
+			text = text,
+			size = UDim2.fromOffset(228, 48),
+			pos = UDim2.fromOffset((i - 1) * 238, 38),
+			color = color,
+			max = 19,
+			z = 13,
+			onClick = fn,
+		})
+	end
+	top(1, T("sanct_auto_arrange"), UI.BRAND, function()
+		Net.get("Sanctuary"):InvokeServer("auto")
+	end)
+	top(2, T("sanct_autoplace", { v = if auto then T("on") else T("off") }), if auto then GREEN else GREY, function()
+		Net.get("Sanctuary"):InvokeServer("autoToggle")
+	end)
+	if slots < Config.Sanctuary.slotsMax then
+		local cost = Formulas.slotCost(slots)
+		top(3, T("sanct_buy_slot", { cost = Loc.short(cost) }), if (p.ether or 0) >= cost then GREEN else GREY, function()
+			shop("slot")
+		end)
+	else
+		top(3, T("maxed"), GREY, nil)
+	end
+	top(4, "🏡 " .. T("go_plot_short"), Color3.fromRGB(60, 150, 200), function()
+		Panels.close()
+		Hud.callbacks.travel("plot")
+	end)
+	if #list == 0 then
+		label(body, T("sanct_empty"), UDim2.new(1, 0, 0, 60), UDim2.fromOffset(0, 140), { max = 26 })
+		return
+	end
+	local s = scroller(body, "sanctuary", UDim2.fromOffset(0, 98), UDim2.new(1, 0, 1, -98), 6)
+	for i, c in list do
+		local rc = rarityColor(c.rarity)
+		local row = UI.frame(s, {
+			size = UDim2.new(1, -14, 0, 54),
+			color = if c.placed then CARD else CARD_DARK,
+			radius = 14,
+			strokeSize = 2,
+			strokeColor = if c.placed then rc else Color3.fromRGB(60, 60, 80),
+			z = 12,
+		})
+		row.LayoutOrder = i
+		local rdef = Config.Rarities[Config.RarityIndex[c.rarity] or 1]
+		label(row, rdef.shape, UDim2.fromOffset(40, 40), UDim2.fromOffset(8, 7), { color = rc, max = 30 })
+		label(row, c.species, UDim2.fromOffset(200, 30), UDim2.fromOffset(52, 4), { font = UI.TITLE, alignX = Enum.TextXAlignment.Left, max = 24 })
+		local tags = T("rarity_" .. c.rarity) .. " · " .. T("size_" .. (c.size or "Normal")) .. (if c.mutation and c.mutation ~= "None" then " · " .. T("mut_" .. c.mutation) else "")
+		label(row, tags, UDim2.fromOffset(330, 20), UDim2.fromOffset(52, 32), { alignX = Enum.TextXAlignment.Left, color = rc, max = 16 })
+		label(row, T("height", { v = Loc.decimal(c.metres or 0, 1) }), UDim2.fromOffset(150, 30), UDim2.fromOffset(390, 12), { max = 18 })
+		label(row, T("income_card", { v = Loc.short(c.income or 0) }), UDim2.fromOffset(150, 30), UDim2.fromOffset(545, 12), { color = Color3.fromRGB(190, 160, 255), max = 22 })
+		UI.button(row, {
+			text = if c.placed then T("sanct_store") else T("sanct_place"),
+			size = UDim2.fromOffset(170, 42),
+			pos = UDim2.new(1, -8, 0.5, 0),
+			anchor = Vector2.new(1, 0.5),
+			color = if c.placed then Color3.fromRGB(200, 110, 60) else GREEN,
+			max = 19,
+			z = 14,
+			onClick = function()
+				Net.get("Sanctuary"):InvokeServer(if c.placed then "store" else "place", c.uid)
+			end,
+		})
+	end
+end
+
+-- ---------------------------------------------------------------- Gym shop (GDD 8.1)
+local function gym()
+	local _, body = openWindow("gym", "gym_title", Vector2.new(980, 620))
+	local p = profile()
+	local eqOwned = p.equipment or { PullupBar = 0 }
+	local unlocked = p.unlocked or 1
+	label(body, T("gym_intro", { reach = Loc.group(math.floor(p.reach or 0)) }), UDim2.new(1, 0, 0, 26), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 20 })
+	label(body, T("gym_pump_rule", { max = Config.Training.pumpMax, sec = Config.Training.pumpRegenSeconds }), UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 26), { alignX = Enum.TextXAlignment.Left, max = 17, color = Color3.fromRGB(255, 160, 190) })
+	local s = scroller(body, "gym", UDim2.fromOffset(0, 58), UDim2.new(1, 0, 1, -58), 8)
+	for i, e in Config.Equipment do
+		local plates = eqOwned[e.id]
+		local has = plates ~= nil
+		local locked = e.dim > unlocked
+		local row = UI.frame(s, {
+			size = UDim2.new(1, -14, 0, 84),
+			color = if has then CARD else CARD_DARK,
+			radius = 16,
+			strokeSize = 3,
+			strokeColor = if has then UI.GOLD else Color3.fromRGB(70, 70, 90),
+			z = 12,
+		})
+		row.LayoutOrder = i
+		label(row, if locked then "🔒" else "🏋️", UDim2.fromOffset(56, 56), UDim2.fromOffset(10, 14), { max = 40, stroke = false })
+		label(row, T("eq_" .. e.id), UDim2.fromOffset(330, 32), UDim2.fromOffset(74, 8), { font = UI.TITLE, alignX = Enum.TextXAlignment.Left, max = 26 })
+		local per = Formulas.repBase(e.id, plates or 0)
+		label(row, T("gym_per_rep", { v = Loc.short(per) }) .. "  ·  " .. T("dim_" .. Config.Dimensions[e.dim].id), UDim2.fromOffset(420, 22), UDim2.fromOffset(74, 46), { alignX = Enum.TextXAlignment.Left, max = 18, color = Color3.fromRGB(255, 200, 140) })
+		if has then
+			label(row, T("gym_plates", { n = plates, max = Config.Training.platesMax }), UDim2.fromOffset(150, 30), UDim2.fromOffset(500, 26), { max = 20, color = UI.CYAN })
+			if plates < Config.Training.platesMax then
+				local cost = Formulas.plateCost(e.id, plates)
+				UI.button(row, {
+					text = T("gym_buy_plate", { cost = Loc.short(cost) }),
+					size = UDim2.fromOffset(250, 52),
+					pos = UDim2.new(1, -12, 0.5, 0),
+					anchor = Vector2.new(1, 0.5),
+					color = if (p.ether or 0) >= cost then GREEN else GREY,
+					max = 19,
+					z = 14,
+					onClick = function()
+						shop("plate", e.id)
+					end,
+				})
+			else
+				UI.button(row, { text = T("maxed"), size = UDim2.fromOffset(250, 52), pos = UDim2.new(1, -12, 0.5, 0), anchor = Vector2.new(1, 0.5), color = GREY, z = 14 })
+			end
+		elseif locked then
+			UI.button(row, {
+				text = T("gym_need_dim", { dim = T("dim_" .. Config.Dimensions[e.dim].id) }),
+				size = UDim2.fromOffset(250, 52),
+				pos = UDim2.new(1, -12, 0.5, 0),
+				anchor = Vector2.new(1, 0.5),
+				color = GREY,
+				max = 17,
+				z = 14,
+			})
+		else
+			UI.button(row, {
+				text = "💎 " .. Loc.short(e.cost),
+				size = UDim2.fromOffset(250, 52),
+				pos = UDim2.new(1, -12, 0.5, 0),
+				anchor = Vector2.new(1, 0.5),
+				color = if (p.ether or 0) >= e.cost then GREEN else GREY,
+				max = 22,
+				z = 14,
+				onClick = function()
+					shop("equipment", e.id)
+				end,
+			})
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- Portal: dimensions and keys (GDD 4, 10)
+local function portal()
+	local _, body = openWindow("portal", "portal_title", Vector2.new(900, 600))
+	local p = profile()
+	local unlocked = p.unlocked or 1
+	label(body, T("portal_intro"), UDim2.new(1, 0, 0, 26), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 19 })
+	local s = scroller(body, "portal", UDim2.fromOffset(0, 36), UDim2.new(1, 0, 1, -36), 8)
+	for i, dim in Config.Dimensions do
+		local isOpen = i <= unlocked
+		local row = UI.frame(s, {
+			size = UDim2.new(1, -14, 0, 78),
+			color = if isOpen then CARD else CARD_DARK,
+			radius = 16,
+			strokeSize = 3,
+			strokeColor = if i == 1 then UI.GOLD else Color3.fromRGB(80, 80, 110),
+			z = 12,
+		})
+		row.LayoutOrder = i
+		label(row, (if isOpen then "🌀 " else "🔒 ") .. T("dim_" .. dim.id), UDim2.fromOffset(420, 34), UDim2.fromOffset(14, 6), { font = UI.TITLE, alignX = Enum.TextXAlignment.Left, max = 28 })
+		local sub
+		if i == 1 then
+			sub = T("portal_here", { best = Loc.group(math.floor(p.bestDistance or 0)), len = Config.Dimension.length })
+		elseif isOpen then
+			sub = T("portal_unlocked_soon")
+		else
+			sub = T("portal_income", { v = Loc.group(dim.incomeMult) })
+		end
+		label(row, sub, UDim2.fromOffset(560, 24), UDim2.fromOffset(14, 44), { alignX = Enum.TextXAlignment.Left, max = 17, color = Color3.fromRGB(200, 200, 220) })
+		if i == unlocked + 1 then
+			local reached = (p.bestDistance or 0) >= Config.Dimension.length and unlocked == 1
+			UI.button(row, {
+				text = T("portal_key", { cost = Loc.short(dim.keyCost) }),
+				size = UDim2.fromOffset(240, 52),
+				pos = UDim2.new(1, -12, 0.5, 0),
+				anchor = Vector2.new(1, 0.5),
+				color = if reached and (p.ether or 0) >= dim.keyCost then GREEN else GREY,
+				max = 19,
+				z = 14,
+				onClick = function()
+					if shop("key") then
+						Hud.banner(T("key_bought", { dim = T("dim_" .. dim.id) }), UI.CYAN, 2.2)
+					end
+				end,
+			})
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- Bestiary
 local function bestiary()
-	local _, body = openWindow("bestiary", "bestiary_title", Vector2.new(980, 600))
-	local p = State.profile or {}
-	local bes = p.bestiary or {}
+	local _, body = openWindow("bestiary", "bestiary_title", Vector2.new(1000, 620))
+	local bes = profile().bestiary or {}
 	local found = 0
 	for _ in bes do
 		found += 1
 	end
-	UI.text(body, {
-		text = T("bestiary_progress", { n = found, total = #Config.Creatures }) .. "  ·  " .. T("bestiary_hint"),
-		size = UDim2.new(1, 0, 0, 30),
-		alignX = Enum.TextXAlignment.Left,
-		z = 12,
-		max = 26,
-	})
-	local grid = Instance.new("Frame")
+	label(body, T("bestiary_progress", { n = found, total = #Config.Creatures }) .. "  ·  " .. T("bestiary_hint"), UDim2.new(1, 0, 0, 30), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 24 })
+	local grid = Instance.new("ScrollingFrame")
 	grid.BackgroundTransparency = 1
+	grid.BorderSizePixel = 0
+	grid.ScrollBarThickness = 8
+	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	grid.CanvasSize = UDim2.new()
 	grid.Position = UDim2.fromOffset(0, 40)
 	grid.Size = UDim2.new(1, 0, 1, -40)
 	grid.ZIndex = 12
@@ -89,42 +500,22 @@ local function bestiary()
 	layout.Parent = grid
 	for i, def in Config.Creatures do
 		local e = bes[def.id]
-		local rcolor = UI.rgb(Config.Rarities[Config.RarityIndex[def.rarity]].color)
+		local rcolor = rarityColor(def.rarity)
 		local cell = UI.frame(grid, {
-			color = if e then Color3.fromRGB(56, 48, 96) else Color3.fromRGB(34, 30, 56),
+			color = if e then CARD else CARD_DARK,
 			radius = 18,
 			strokeSize = 3,
 			strokeColor = if e then rcolor else Color3.fromRGB(70, 70, 90),
 			z = 12,
 		})
 		cell.LayoutOrder = i
-		viewport(cell, def.id, e ~= nil, UDim2.new(1, -10, 0, 130), UDim2.fromOffset(5, 4))
-		UI.text(cell, {
-			text = if e then def.id else T("undiscovered"),
-			font = UI.TITLE,
-			size = UDim2.new(1, -12, 0, 30),
-			pos = UDim2.fromOffset(6, 136),
-			z = 13,
-			max = 26,
-		})
-		UI.text(cell, {
-			text = Config.Rarities[Config.RarityIndex[def.rarity]].shape .. " " .. T("rarity_" .. def.rarity),
-			size = UDim2.new(1, -12, 0, 22),
-			pos = UDim2.fromOffset(6, 166),
-			color = rcolor,
-			z = 13,
-			max = 20,
-		})
+		viewport(cell, def.id, e == nil, UDim2.new(1, -10, 0, 130), UDim2.fromOffset(5, 4))
+		label(cell, if e then def.id else T("undiscovered"), UDim2.new(1, -12, 0, 30), UDim2.fromOffset(6, 136), { font = UI.TITLE, max = 26 })
+		label(cell, Config.Rarities[Config.RarityIndex[def.rarity]].shape .. " " .. T("rarity_" .. def.rarity), UDim2.new(1, -12, 0, 22), UDim2.fromOffset(6, 166), { color = rcolor, max = 20 })
 		local info = if e
 			then T("bestiary_found", { n = e.count }) .. " · " .. T("bestiary_best", { v = Loc.decimal(e.bestMetres, 1) })
 			else T("one_in", { n = Loc.group(math.floor(1 / (Odds.rarityTable(1)[def.rarity] / #Config.CreaturesByRarity[def.rarity]) + 0.5)) })
-		UI.text(cell, {
-			text = info,
-			size = UDim2.new(1, -12, 0, 20),
-			pos = UDim2.fromOffset(6, 192),
-			z = 13,
-			max = 16,
-		})
+		label(cell, info, UDim2.new(1, -12, 0, 20), UDim2.fromOffset(6, 192), { max = 16 })
 		if e then
 			local tip = Instance.new("TextButton")
 			tip.BackgroundTransparency = 1
@@ -133,139 +524,64 @@ local function bestiary()
 			tip.ZIndex = 14
 			tip.Parent = cell
 			tip.Activated:Connect(function()
-				local muts = {}
-				for k in e.mutations or {} do
-					table.insert(muts, T("mut_" .. k))
-				end
-				local sizes = {}
+				Hud.toast(T("lore_" .. def.id), 4)
+				local sizes, muts = {}, {}
 				for k in e.sizes or {} do
 					table.insert(sizes, T("size_" .. k))
 				end
-				Hud.toast(T("lore_" .. def.id), 4)
-				task.delay(0.05, function()
-					Hud.banner(def.id, rcolor, 1.2)
-				end)
-				if #sizes > 0 or #muts > 0 then
-					task.delay(4, function()
-						Hud.toast(T("bestiary_sizes") .. ": " .. table.concat(sizes, ", ") .. (if #muts > 0 then "  ·  " .. T("bestiary_mutations") .. ": " .. table.concat(muts, ", ") else ""), 4)
-					end)
+				for k in e.mutations or {} do
+					table.insert(muts, T("mut_" .. k))
+				end
+				if #sizes > 0 then
+					Hud.toast(T("bestiary_sizes") .. ": " .. table.concat(sizes, ", "), 4)
+				end
+				if #muts > 0 then
+					Hud.toast(T("bestiary_mutations") .. ": " .. table.concat(muts, ", "), 4)
 				end
 			end)
 		end
 	end
 end
 
--- ---------------------------------------------------------------- Upgrades
-local function upgrades()
-	local _, body = openWindow("upgrades", "upgrades_title", Vector2.new(820, 470))
-	local p = State.profile or {}
-	local lv = p.upgrades or { Motor = 1, Tuner = 1, Stabilizer = 1 }
-	local icons = { Motor = "🚀", Tuner = "🍀", Stabilizer = "🎯" }
-	for i, u in Config.Upgrades do
-		local level = lv[u.id]
-		local card = UI.frame(body, {
-			size = UDim2.new(1 / 3, -12, 1, -10),
-			pos = UDim2.new((i - 1) / 3, 6, 0, 4),
-			color = Color3.fromRGB(56, 48, 96),
-			radius = 20,
-			z = 12,
-		})
-		UI.text(card, { text = icons[u.id], size = UDim2.new(1, 0, 0, 70), pos = UDim2.fromOffset(0, 8), z = 13, max = 64, stroke = false })
-		UI.text(card, { text = T("upg_" .. u.id), font = UI.TITLE, size = UDim2.new(1, -16, 0, 40), pos = UDim2.fromOffset(8, 82), z = 13, max = 34 })
-		UI.text(card, { text = T("level", { n = level }), size = UDim2.new(1, -16, 0, 28), pos = UDim2.fromOffset(8, 124), color = UI.GOLD, z = 13, max = 26 })
-		local a, b
-		if u.id == "Motor" then
-			a, b = Loc.group(Formulas.motorMax(level)), Loc.group(Formulas.motorMax(level + 1))
-		elseif u.id == "Tuner" then
-			a, b = Loc.decimal(Formulas.tunerLuck(level), 2), Loc.decimal(Formulas.tunerLuck(level + 1), 2)
-		else
-			a, b = Loc.decimal(Formulas.sweetWidth(level) * 100, 1), Loc.decimal(Formulas.sweetWidth(level + 1) * 100, 1)
-		end
-		UI.text(card, { text = T("upg_" .. u.id .. "_desc", { a = a, b = b }), size = UDim2.new(1, -20, 0, 64), pos = UDim2.fromOffset(10, 160), z = 13, max = 22 })
-		local maxed = level >= u.maxLevel
-		local cost = if maxed then 0 else Formulas.upgradeCost(u.id, level)
-		local can = not maxed and (p.ether or 0) >= cost
-		UI.button(card, {
-			text = if maxed then T("maxed") else T("buy", { cost = Loc.short(cost) }),
-			size = UDim2.new(1, -28, 0, 64),
-			pos = UDim2.new(0.5, 0, 1, -14),
-			anchor = Vector2.new(0.5, 1),
-			color = if can then Color3.fromRGB(70, 210, 100) else Color3.fromRGB(110, 110, 130),
-			font = UI.TITLE,
-			z = 13,
-			onClick = function()
-				if maxed then
-					return
-				end
-				local ok = Net.get("BuyUpgrade"):InvokeServer(u.id)
-				if not ok then
-					Hud.toast(T("not_enough"))
-				end
-				task.wait(0.1)
-				if currentName == "upgrades" then
-					upgrades()
-				end
-			end,
-		})
-	end
-end
-
 -- ---------------------------------------------------------------- Odds
 local function odds()
-	local _, body = openWindow("odds", "odds_title", Vector2.new(860, 520))
-	local p = State.profile or {}
-	local lv = p.upgrades or { Tuner = 1 }
-	local base = Formulas.tunerLuck(lv.Tuner) * Formulas.streakMult(p.streak or 0)
-	UI.text(body, { text = T("odds_rule"), size = UDim2.new(1, 0, 0, 30), alignX = Enum.TextXAlignment.Left, z = 12, max = 26, color = UI.GOLD })
-	UI.text(body, { text = T("odds_luck", { v = Loc.decimal(base, 2) }), size = UDim2.new(1, 0, 0, 40), pos = UDim2.fromOffset(0, 32), alignX = Enum.TextXAlignment.Left, z = 12, max = 18 })
-	-- table: rarities x zones
+	local _, body = openWindow("odds", "odds_title", Vector2.new(880, 520))
+	local p = profile()
+	local tracks = p.tracks or { Power = 1 }
+	local base = Formulas.powerLuck(tracks.Power or 1) * Formulas.streakMult(p.streak or 0)
+	label(body, T("odds_rule"), UDim2.new(1, 0, 0, 30), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 24, color = UI.GOLD })
+	label(body, T("odds_luck", { v = Loc.decimal(base, 2) }), UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, 32), { alignX = Enum.TextXAlignment.Left, max = 18 })
 	local cols = { "" }
 	for _, z in Config.Dimension.zones do
 		table.insert(cols, T("zone_" .. z.id))
 	end
 	local colW = 1 / #cols
 	for ci, txt in cols do
-		UI.text(body, { text = txt, size = UDim2.new(colW, -4, 0, 44), pos = UDim2.new((ci - 1) * colW, 0, 0, 80), z = 12, max = 18 })
+		label(body, txt, UDim2.new(colW, -4, 0, 44), UDim2.new((ci - 1) * colW, 0, 0, 80), { max = 18 })
 	end
 	for ri = #Config.Rarities, 1, -1 do
 		local r = Config.Rarities[ri]
-		local row = #Config.Rarities - ri
-		local y = 128 + row * 50
-		UI.text(body, {
-			text = r.shape .. " " .. T("rarity_" .. r.id),
-			size = UDim2.new(colW, -4, 0, 40),
-			pos = UDim2.new(0, 0, 0, y),
-			color = UI.rgb(r.color),
-			alignX = Enum.TextXAlignment.Left,
-			z = 12,
-			max = 22,
-		})
+		local y = 128 + (#Config.Rarities - ri) * 50
+		label(body, r.shape .. " " .. T("rarity_" .. r.id), UDim2.new(colW, -4, 0, 40), UDim2.new(0, 0, 0, y), { color = UI.rgb(r.color), alignX = Enum.TextXAlignment.Left, max = 22 })
 		for zi, z in Config.Dimension.zones do
 			local luck = math.min(base * z.luck, Config.Launch.luckCap)
 			local pr = Odds.rarityTable(luck)[r.id]
-			UI.text(body, {
-				text = T("one_in", { n = Loc.group(math.max(1, math.floor(1 / pr + 0.5))) }),
-				size = UDim2.new(colW, -4, 0, 40),
-				pos = UDim2.new(zi * colW, 0, 0, y),
-				z = 12,
-				max = 20,
-			})
+			label(body, T("one_in", { n = Loc.group(math.max(1, math.floor(1 / pr + 0.5))) }), UDim2.new(colW, -4, 0, 40), UDim2.new(zi * colW, 0, 0, y), { max = 20 })
 		end
 	end
 end
 
 -- ---------------------------------------------------------------- Settings
 local function settings()
-	local _, body = openWindow("settings", "settings_title", Vector2.new(700, 360))
-	local p = State.profile or {}
-	local s = p.settings or { lang = "auto", skipRepeats = true }
-	UI.text(body, { text = T("settings_language"), size = UDim2.new(1, 0, 0, 36), alignX = Enum.TextXAlignment.Left, z = 12, max = 30 })
+	local _, body = openWindow("settings", "settings_title", Vector2.new(720, 430))
+	local s = profile().settings or { lang = "auto", skipRepeats = true, autoPlace = true }
+	label(body, T("settings_language"), UDim2.new(1, 0, 0, 36), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 28 })
 	for i, lang in { "auto", "en", "es" } do
 		UI.button(body, {
 			text = T("lang_" .. lang),
-			size = UDim2.new(1 / 3, -12, 0, 64),
+			size = UDim2.new(1 / 3, -12, 0, 60),
 			pos = UDim2.new((i - 1) / 3, 6, 0, 44),
-			color = if s.lang == lang then UI.BRAND else Color3.fromRGB(90, 90, 110),
+			color = if s.lang == lang then UI.BRAND else GREY,
 			z = 12,
 			onClick = function()
 				Net.get("SetSetting"):InvokeServer("lang", lang)
@@ -275,25 +591,61 @@ local function settings()
 			end,
 		})
 	end
-	UI.text(body, { text = T("settings_skip"), size = UDim2.new(0.7, 0, 0, 40), pos = UDim2.fromOffset(0, 150), alignX = Enum.TextXAlignment.Left, z = 12, max = 26 })
+	local function toggle(y: number, key: string, field: string)
+		label(body, T(key), UDim2.new(0.7, 0, 0, 40), UDim2.fromOffset(0, y), { alignX = Enum.TextXAlignment.Left, max = 24 })
+		local on = s[field] ~= false
+		UI.button(body, {
+			text = if on then T("on") else T("off"),
+			size = UDim2.fromOffset(150, 54),
+			pos = UDim2.new(1, -160, 0, y - 6),
+			color = if on then GREEN else Color3.fromRGB(200, 80, 90),
+			z = 12,
+			onClick = function()
+				s[field] = not on
+				Net.get("SetSetting"):InvokeServer(field, s[field])
+				settings()
+			end,
+		})
+	end
+	toggle(140, "settings_skip", "skipRepeats")
+	toggle(210, "settings_autoplace", "autoPlace")
+	label(body, "v" .. Config.Version, UDim2.new(1, 0, 0, 24), UDim2.new(0, 0, 1, -24), { max = 18, color = Color3.fromRGB(170, 170, 190) })
+end
+
+-- ---------------------------------------------------------------- Offline earnings popup
+function Panels.offline(pending)
+	if not pending or (pending.amount or 0) <= 0 then
+		return
+	end
+	local _, body = openWindow("offline", "offline_title", Vector2.new(620, 360))
+	local mins = math.floor((pending.seconds or 0) / 60)
+	local h, m = math.floor(mins / 60), mins % 60
+	label(body, T("offline_away", { h = h, m = m }), UDim2.new(1, 0, 0, 34), UDim2.fromOffset(0, 10), { max = 26 })
+	label(body, "💎 " .. Loc.short(pending.amount), UDim2.new(1, 0, 0, 80), UDim2.fromOffset(0, 54), { font = UI.TITLE, color = Color3.fromRGB(200, 170, 255), max = 72 })
+	label(body, T("offline_rule", { pct = math.floor(Config.Sanctuary.offlineRate * 100), hours = Config.Sanctuary.offlineCapSeconds / 3600 }), UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, 140), { max = 18, color = Color3.fromRGB(200, 200, 220) })
 	UI.button(body, {
-		text = if s.skipRepeats then T("on") else T("off"),
-		size = UDim2.fromOffset(150, 56),
-		pos = UDim2.new(1, -160, 0, 142),
-		color = if s.skipRepeats then Color3.fromRGB(70, 210, 100) else Color3.fromRGB(200, 80, 90),
-		z = 12,
+		text = T("offline_claim"),
+		size = UDim2.fromOffset(300, 70),
+		pos = UDim2.new(0.5, 0, 1, -8),
+		anchor = Vector2.new(0.5, 1),
+		color = GREEN,
+		font = UI.TITLE,
+		max = 34,
+		z = 13,
 		onClick = function()
-			s.skipRepeats = not s.skipRepeats
-			Net.get("SetSetting"):InvokeServer("skipRepeats", s.skipRepeats)
-			settings()
+			local got = Net.get("ClaimOffline"):InvokeServer()
+			Panels.close()
+			if got and got > 0 then
+				Sfx.play("ping", 1.2, 0.8)
+				Hud.banner("+" .. Loc.short(got) .. " 💎", Color3.fromRGB(200, 170, 255), 1.6)
+			end
 		end,
 	})
-	UI.text(body, { text = "v" .. Config.Version, size = UDim2.new(1, 0, 0, 24), pos = UDim2.new(0, 0, 1, -24), z = 12, max = 18, color = Color3.fromRGB(170, 170, 190) })
 end
 
 -- ---------------------------------------------------------------- Studio test panel
 local function dev()
-	local _, body = openWindow("dev", "dev_title", Vector2.new(1000, 560))
+	local _, body = openWindow("dev", "dev_title", Vector2.new(1060, 600))
 	local function call(action, arg)
 		Net.get("Dev"):InvokeServer(action, arg)
 		local suffix = ""
@@ -302,69 +654,90 @@ local function dev()
 			suffix = " " .. tostring(v or "")
 		end
 		Hud.toast("✔ " .. action .. suffix)
+		if action == "offline" then
+			task.wait(0.3)
+			Panels.offline(profile().offlinePending)
+		end
 	end
 	local row = 0
-	local function buttons(labelKey: string?, labelText: string?, items: { { any } })
-		UI.text(body, {
-			text = if labelKey then T(labelKey) else labelText or "",
-			size = UDim2.fromOffset(150, 50),
-			pos = UDim2.fromOffset(0, row * 62),
-			alignX = Enum.TextXAlignment.Left,
-			z = 12,
-			max = 20,
-		})
+	local function buttons(title: string, items: { { any } })
+		label(body, title, UDim2.fromOffset(140, 48), UDim2.fromOffset(0, row * 60), { alignX = Enum.TextXAlignment.Left, max = 18 })
 		for i, it in items do
 			UI.button(body, {
 				text = it[1],
-				size = UDim2.fromOffset(132, 50),
-				pos = UDim2.fromOffset(150 + (i - 1) * 138, row * 62),
+				size = UDim2.fromOffset(124, 48),
+				pos = UDim2.fromOffset(140 + (i - 1) * 130, row * 60),
 				color = Color3.fromRGB(90, 80, 140),
 				z = 12,
-				max = 20,
+				max = 17,
 				onClick = it[2],
 			})
 		end
 		row += 1
 	end
-	buttons(nil, "Profile", {
+	buttons(T("dev_profile"), {
 		{ T("dev_money"), function() call("money") end },
-		{ T("dev_upgrades"), function() call("upgrades") end },
+		{ T("dev_money100"), function() call("money100") end },
+		{ T("dev_pump"), function() call("pump") end },
+		{ T("dev_offline"), function() call("offline") end },
 		{ T("dev_reset"), function() call("reset") end },
+	})
+	buttons(T("dev_strength"), {
+		{ T("dev_crater"), function() call("crater") end },
+		{ T("dev_barrier"), function() call("barrier") end },
 		{ T("dev_clear"), function() call("clear") end },
 	})
 	local rar = {}
 	for _, r in Config.Rarities do
 		table.insert(rar, { T("rarity_" .. r.id), function() call("force", { rarity = r.id }) end })
 	end
-	buttons("dev_force", nil, rar)
+	buttons(T("dev_force"), rar)
 	local sp1, sp2 = {}, {}
 	for i, c in Config.Creatures do
-		local item = { c.id, function() call("force", { species = c.id }) end }
-		table.insert(if i <= 5 then sp1 else sp2, item)
+		table.insert(if i <= 5 then sp1 else sp2, { c.id, function() call("force", { species = c.id }) end })
 	end
-	buttons(nil, "Species", sp1)
-	buttons(nil, "", sp2)
+	buttons(T("dev_species"), sp1)
+	buttons("", sp2)
 	local sizes = { { T("size_Normal"), function() call("force", { size = "Normal" }) end } }
 	for i = #Config.Sizes, 1, -1 do
 		local s = Config.Sizes[i]
 		table.insert(sizes, { T("size_" .. s.id), function() call("force", { size = s.id }) end })
 	end
-	buttons(nil, "Size", sizes)
+	buttons(T("dev_size"), sizes)
 	local muts = { { T("mut_None"), function() call("force", { mutation = "None" }) end } }
 	for i = #Config.Mutations, 1, -1 do
 		local m = Config.Mutations[i]
 		table.insert(muts, { T("mut_" .. m.id), function() call("force", { mutation = m.id }) end })
 	end
-	buttons(nil, "Mutation", muts)
+	buttons(T("dev_mutation"), muts)
 end
 
 -- ---------------------------------------------------------------- language
 function Panels.applyLanguage(choice: string)
 	local lang = choice
 	if choice == "auto" then
-		lang = Loc.fromLocaleId(game:GetService("Players").LocalPlayer.LocaleId)
+		lang = Loc.fromLocaleId(Players.LocalPlayer.LocaleId)
 	end
 	Loc.set(lang)
+end
+
+local OPENERS = {
+	lab = lab,
+	sanctuary = sanctuary,
+	gym = gym,
+	portal = portal,
+	bestiary = bestiary,
+	odds = odds,
+	settings = settings,
+	dev = dev,
+}
+local LIVE = { lab = true, sanctuary = true, gym = true, portal = true }
+
+function Panels.open(name: string)
+	local fn = OPENERS[name]
+	if fn then
+		fn()
+	end
 end
 
 function Panels.init(parent: Frame)
@@ -384,27 +757,27 @@ function Panels.init(parent: Frame)
 			Panels.close()
 			return
 		end
-		if name == "bestiary" then
-			bestiary()
-		elseif name == "upgrades" then
-			upgrades()
-		elseif name == "odds" then
-			odds()
-		elseif name == "settings" then
-			settings()
-		elseif name == "dev" then
-			dev()
-		end
+		Panels.open(name)
 	end
+	-- windows that show prices and levels redraw when the server sends a new profile
 	State.onChanged(function(_, partial)
-		if not partial and currentName == "upgrades" then
-			upgrades()
+		if not partial and currentName and LIVE[currentName] then
+			Panels.open(currentName)
+		end
+	end)
+	Loc.onChanged(function()
+		if currentName and OPENERS[currentName] then
+			Panels.open(currentName)
 		end
 	end)
 end
 
 function Panels.isOpen(): boolean
 	return current ~= nil
+end
+
+function Panels.currentName(): string?
+	return currentName
 end
 
 return Panels

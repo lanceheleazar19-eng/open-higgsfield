@@ -335,6 +335,21 @@ def thunderhorn() -> Model:
     m.box(-2, 2, 5, 8, -11, -8, "b", "tail")
     m.box(-1, 1, 6, 7, -14, -12, "b", "tail")
     m.line([(0, 8, -9), (0, 8, -13)], "bolt", "tail")
+    # v0.2 detail: armour plates, glowing horn tips, crackling spine, belly and hooves
+    m.paint("plate", "#173377", speckle=0.1)
+    m.paint("belly", "#9FC3FF", speckle=0.1)
+    m.paint("spark", "#FFFFFF", mat=NEON)
+    m.sym(6, 7, 8, 11, 1, 4, "plate")
+    m.sym(6, 7, 8, 10, -6, -3, "plate")
+    m.box(-4, 4, 4, 4, -5, 3, "belly")
+    for z in (-6, -3, 0, 3):
+        m.box(0, 0, 13, 14, z, z, "bolt")
+    m.box(0, 0, 15, 15, 0, 0, "spark")
+    m.sym(2, 2, 19, 19, 10, 10, "spark", "head")
+    m.sym(2, 2, 18, 18, 10, 10, "bolt", "head")
+    m.box(-1, 1, 9, 9, 13, 13, "bolt", "head")
+    for z0, g in ((2, "legF#"), (-5, "legB#")):
+        m.sym(3, 6, 1, 1, z0, z0 + 2, "plate", g)
     return m
 
 
@@ -372,6 +387,16 @@ def prismaback() -> Model:
     m.box(-2, 2, 6, 9, -11, -8, "p", "tail")
     m.box(-1, 1, 7, 8, -15, -12, "p", "tail")
     m.sym(1, 2, 9, 11, -14, -13, "cry", "tail")
+    # v0.2 detail: a third row of small plates, crystal knees, a glowing tail club and gem eyes
+    m.paint("gem", "#FFFFFF", mat=NEON)
+    for z, h in ((1, 2), (-2, 3), (-5, 2)):
+        m.sym(4, 4, 11, 10 + h, z, z, "cry", "plates")
+    for z0, g in ((3, "legF#"), (-5, "legB#")):
+        m.sym(4, 5, 3, 4, z0, z0, "cry", g)
+    m.box(-2, 2, 7, 9, -18, -16, "cry", "tail")
+    m.box(0, 0, 10, 10, -17, -17, "cry2", "tail")
+    m.sym(2, 2, 6, 6, 8, 8, "gem", "head")
+    m.box(-4, 4, 10, 10, -6, 4, "pl")
     return m
 
 
@@ -432,6 +457,21 @@ def volcanorex() -> Model:
     m.line([(4, 17, -8), (4, 14, -10), (3, 16, -13), (2, 15, -17)], "lava", mirror=True)
     m.line([(-3, 19, -4), (0, 19, -2), (3, 19, -4)], "lava")
     m.line([(5, 24, 3), (5, 21, 5)], "lava", mirror=True)
+    # v0.2 detail: magma back plates with glowing tips, chest core, horns and claws
+    m.paint("obs", "#26232E", speckle=0.1)
+    m.paint("core", "#FFD24A", mat=NEON)
+    for z, h in ((3, 3), (0, 4), (-3, 4), (-6, 3)):
+        m.box(-1, 1, 20, 20 + h, z, z + 1, "obs")
+        m.box(0, 0, 21 + h, 21 + h, z, z, "lava")
+    for z, h in ((-9, 2), (-13, 2), (-17, 1)):
+        m.box(0, 0, 17, 17 + h, z, z, "obs", "tail")
+        m.box(0, 0, 18 + h, 18 + h, z, z, "lava", "tail")
+    m.box(-2, 2, 12, 14, 6, 6, "core")
+    m.box(-1, 1, 15, 15, 6, 6, "lava2")
+    m.sym(4, 5, 27, 29, 5, 6, "obs", "head")
+    m.sym(5, 5, 30, 30, 6, 6, "lava", "head")
+    m.sym(3, 6, 0, 0, 5, 5, "tooth", "leg#")
+    m.sym(5, 6, 12, 12, 10, 10, "tooth", "arm#")
     return m
 
 
@@ -479,6 +519,20 @@ def brontowhisper() -> Model:
     m.recolor(0, 0, 10, 10, -15, -14, "aur")
     for z in (-6, -3, 0, 3):
         m.recolor(-4, 4, 12, 12, z, z, "td", only="t")
+    # v0.2 detail: floating aurora mane on the neck, a crown of light, back fins, glowing leg runes
+    m.paint("crown", "#FFFFFF", mat=NEON)
+    m.paint("fin", "#7DFFEA", mat=GLASS, transparency=0.25)
+    for (y, z) in ((13, 5), (16, 6), (19, 7), (22, 8)):
+        m.box(0, 0, y + 1, y + 3, z - 1, z - 1, "aur2" if y % 2 else "aur", "neck")
+    m.box(-1, 1, 28, 28, 9, 10, "crown", "head")
+    m.box(0, 0, 29, 30, 9, 9, "aur", "head")
+    m.sym(1, 1, 29, 29, 8, 8, "aur2", "head")
+    for z, h in ((2, 3), (-1, 4), (-4, 3)):
+        m.box(0, 0, 14, 13 + h, z, z + 1, "fin")
+    m.box(0, 0, 11, 13, -13, -11, "fin", "tail")
+    m.box(-1, 1, 9, 10, -24, -24, "aur", "tail")
+    for z0, g in ((1, "legF#"), (-6, "legB#")):
+        m.sym(4, 4, 3, 3, z0, z0 + 2, "aur", g)
     return m
 
 
@@ -515,6 +569,89 @@ def capsule() -> Model:
     m.box(-1, 1, 4, 4, 8, 8, "cyan", "base")
     m.box(0, 0, 5, 5, 8, 8, "cyan", "base")
     return m
+
+
+TIER_STYLE = {
+    # id: (shell, trim, accent, core, core2, glass)
+    "AmberPod": ("#ECEFF5", "#FF9F1C", "#39E6FF", "#FFB02E", "#FFE08A", "#FFE3B0"),
+    "TideRunner": ("#1F4E79", "#39C8FF", "#E9FBFF", "#2FB8E8", "#C8FBFF", "#BFE9FF"),
+    "DrakeShell": ("#7A1F1F", "#2B2522", "#FFB02E", "#FF5A1F", "#FFD24A", "#FFB7A0"),
+    "ScarabVessel": ("#1B3B8F", "#FFC93C", "#39E6FF", "#3FE0D8", "#E9FFFB", "#C8FFF4"),
+    "AetherChariot": ("#F4F1EA", "#FFC93C", "#9FD8FF", "#9FD8FF", "#FFFFFF", "#E8F4FF"),
+    "NovaSeed": ("#2A1A4A", "#C77DFF", "#FF7BF2", "#B04DFF", "#FFFFFF", "#E0C2FF"),
+}
+
+
+def capsule_tier(cid: str) -> Model:
+    """Six capsule tiers (GDD 8.3): same silhouette and rig as the original capsule, each with its
+    own colours and a signature feature (fins, horns, scarab wings, halo ring, star spikes)."""
+    shell, trim, acc, core, core2, glass = TIER_STYLE[cid]
+    m = Model("Capsule" + cid, voxel=0.2, seed=210 + len(cid))
+    m.paint("dark", "#3A3F4E", speckle=0.15)
+    m.paint("white", shell, speckle=0.12, spread=0.06)
+    m.paint("orange", trim, speckle=0.1)
+    m.paint("cyan", acc, mat=NEON)
+    m.paint("glass", glass, mat=GLASS, transparency=0.55)
+    m.paint("core", core, mat=NEON)
+    m.paint("core2", core2, mat=NEON)
+    m.paint("gold", "#FFC93C", mat=METAL)
+    m.group("base", (0, 0, 0))
+    m.group("shell", (0, 4, 0), "base")
+    m.group("top", (0, 15, 0), "base")
+    m.group("core", (0, 10, 0), "base")
+    m.cylinder(0, 0, 6.6, 0, 2, "dark", "base")
+    m.cylinder(0, 0, 7.4, 3, 5, "white", "base")
+    for (x, z) in ((7, 0), (-7, 0), (0, 7), (0, -7)):
+        m.box(x - 1, x + 1, 3, 5, z - 1, z + 1, "orange", "base")
+    for (x, z) in ((6, 0), (-6, 0), (0, 6), (0, -6)):
+        m.box(x, x, 1, 1, z - 1 if x else z, z + 1 if x else z, "cyan", "base")
+    m.cylinder(0, 0, 5.6, 6, 14, "glass", "shell", hollow_r=4.6)
+    m.cylinder(0, 0, 4.6, 15, 15, "glass", "shell")
+    m.cylinder(0, 0, 6.2, 16, 17, "white", "top")
+    m.cylinder(0, 0, 5.2, 18, 18, "orange", "top")
+    m.cylinder(0, 0, 3.2, 19, 19, "white", "top")
+    m.box(-1, 1, 19, 19, -1, 1, "cyan", "top")
+    m.ellipsoid(0, 10, 0, 3.2, 3.6, 3.2, "core", "core")
+    m.ellipsoid(0, 10, 0, 1.8, 2.0, 1.8, "core2", "core")
+    m.box(-2, 2, 3, 3, 8, 8, "cyan", "base")
+    m.box(-1, 1, 4, 4, 8, 8, "cyan", "base")
+    m.box(0, 0, 5, 5, 8, 8, "cyan", "base")
+    if cid == "TideRunner":  # fins and portholes
+        for side in (-1, 1):
+            m.box(side * 8, side * 10, 2, 6, -1, 1, "orange", "base")
+            m.box(side * 10, side * 11, 4, 8, 0, 0, "orange", "base")
+        m.box(-1, 1, 20, 22, -1, 0, "orange", "top")
+    elif cid == "DrakeShell":  # horns and scales
+        for side in (-1, 1):
+            m.line([(side * 4, 19, 0), (side * 6, 22, -1), (side * 6, 25, -3)], "cyan", "top")
+            m.line([(side * 5, 19, 0), (side * 7, 22, -1)], "orange", "top")
+        for y in (3, 5):
+            for a in range(0, 360, 45):
+                import math as _m
+                x, z = round(_m.cos(_m.radians(a)) * 7.4), round(_m.sin(_m.radians(a)) * 7.4)
+                m.box(x, x, y, y, z, z, "orange", "base")
+    elif cid == "ScarabVessel":  # scarab wing shells and an eye emblem
+        for side in (-1, 1):
+            m.box(side * 6, side * 8, 7, 14, -4, 4, "white", "shell")
+            m.box(side * 8, side * 8, 8, 13, -3, 3, "gold", "shell")
+        m.box(-2, 2, 20, 20, -2, 2, "gold", "top")
+        m.box(0, 0, 21, 22, 0, 0, "cyan", "top")
+    elif cid == "AetherChariot":  # halo ring and small wings
+        import math as _m
+        for a in range(0, 360, 12):
+            x, z = round(_m.cos(_m.radians(a)) * 9), round(_m.sin(_m.radians(a)) * 9)
+            m.box(x, x, 10, 10, z, z, "gold", "core")
+        for side in (-1, 1):
+            m.line([(side * 7, 4, -1), (side * 10, 7, -2), (side * 11, 10, -3)], "white", "base")
+    elif cid == "NovaSeed":  # star spikes
+        for (x, y, z) in ((0, 24, 0), (5, 20, 0), (-5, 20, 0), (0, 20, 5), (0, 20, -5)):
+            m.line([(0, 19, 0), (x, y, z)], "core2", "top")
+        for (x, z) in ((7, 3), (-6, -4), (3, -7)):
+            m.box(x, x, 8, 8, z, z, "cyan", "shell")
+    return m
+
+
+CAPSULES = {cid: (lambda c=cid: capsule_tier(c)) for cid in TIER_STYLE}
 
 
 ALL = {

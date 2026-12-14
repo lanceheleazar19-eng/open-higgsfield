@@ -1,10 +1,11 @@
--- Pure game formulas (GDD 3.2, 3.5, 3.6, 6.5, 10.2). No Roblox APIs: tested with Lune.
+-- Pure game formulas (GDD v1.4: 3.2, 3.5, 3.6, 6.5, 8.1-8.3). No Roblox APIs: tested with Lune.
 
 local Config = require(script.Parent.Config)
 
 local Formulas = {}
 
 local L = Config.Launch
+local TR = Config.Training
 
 -- Needle position (0..1) for a time since the charge started: ping-pong 0 -> 1 -> 0.
 function Formulas.needle(elapsed: number): number
@@ -13,45 +14,61 @@ function Formulas.needle(elapsed: number): number
 	return if u < 0.5 then u * 2 else 2 - u * 2
 end
 
-function Formulas.motorMax(level: number): number
-	return 250 * 1.18 ^ (level - 1)
+-- ---------------------------------------------------------------- Strength -> distance (8.1.1)
+function Formulas.maxReach(strength: number): number
+	return Config.Strength.reachK * math.sqrt(math.max(0, strength))
 end
 
-function Formulas.tunerLuck(level: number): number
-	return 1 + 0.08 * (level - 1)
-end
-
-function Formulas.sweetWidth(stabilizerLevel: number): number
-	local u = math.clamp((stabilizerLevel - 1) / 19, 0, 1)
-	return L.sweetWidthBase + (L.sweetWidthMax - L.sweetWidthBase) * u
-end
-
-function Formulas.upgradeCost(id: string, level: number): number
-	for _, u in Config.Upgrades do
-		if u.id == id then
-			return math.floor(u.baseCost * u.growth ^ (level - 1))
-		end
-	end
-	error("unknown upgrade " .. id)
-end
-
-function Formulas.isPerfect(power: number, sweetCenter: number, sweetWidth: number): boolean
-	return math.abs(power - sweetCenter) <= sweetWidth / 2
-end
-
-function Formulas.distance(power: number, perfect: boolean, motorLevel: number): number
-	local d = Formulas.motorMax(motorLevel) * (0.55 + 0.45 * power)
+function Formulas.distance(power: number, perfect: boolean, strength: number): number
+	local d = Formulas.maxReach(strength) * (0.55 + 0.45 * power)
 	if perfect then
 		d *= L.perfectDistanceBonus
 	end
 	return d
 end
 
--- Returns zone index (1..5), overcharge multiplier (1..5) and the landing distance on the track.
-function Formulas.landing(distance: number): (number, number, number)
+-- ---------------------------------------------------------------- capsule tracks (8.3.2)
+function Formulas.powerLuck(level: number): number
+	return 1 + 0.12 * (level - 1)
+end
+
+function Formulas.rangeCap(level: number): number
+	return 1.5 + 0.175 * (level - 1)
+end
+
+function Formulas.sweetWidth(stabilityLevel: number): number
+	local u = math.clamp((stabilityLevel - 1) / 19, 0, 1)
+	return L.sweetWidthBase + (L.sweetWidthMax - L.sweetWidthBase) * u
+end
+
+local trackById = {}
+for _, t in Config.Tracks do
+	trackById[t.id] = t
+end
+
+-- Cost of buying level -> level + 1.
+function Formulas.trackCost(id: string, level: number): number
+	local t = trackById[id]
+	assert(t, "unknown track " .. tostring(id))
+	return math.floor(t.baseCost * t.growth ^ (level - 1))
+end
+
+-- Highest level allowed for a track with the best capsule tier owned.
+function Formulas.trackCap(id: string, bestTier: number): number
+	local c = Config.Capsules[math.clamp(bestTier, 1, #Config.Capsules)]
+	return math.min(c.caps[id], trackById[id].maxLevel)
+end
+
+function Formulas.isPerfect(power: number, sweetCenter: number, sweetWidth: number): boolean
+	return math.abs(power - sweetCenter) <= sweetWidth / 2
+end
+
+-- ---------------------------------------------------------------- landing, overcharge and luck (3.5, 3.6)
+-- Returns zone index (1..5), overcharge multiplier and the landing distance on the course.
+function Formulas.landing(distance: number, rangeLevel: number?): (number, number, number)
 	local dim = Config.Dimension
 	if distance >= dim.length then
-		local over = 1 + math.min(4, math.log(distance / dim.length, 2))
+		local over = math.min(Formulas.rangeCap(rangeLevel or 1), 1 + math.log(distance / dim.length, 2))
 		return #dim.zones, over, dim.length - 40
 	end
 	for i, z in dim.zones do
@@ -66,9 +83,9 @@ function Formulas.streakMult(streak: number): number
 	return 1 + L.streakStep * math.min(streak, L.streakMax)
 end
 
-function Formulas.luck(zone: number, tunerLevel: number, overcharge: number, streak: number, event: number?): number
+function Formulas.luck(zone: number, powerLevel: number, overcharge: number, streak: number, event: number?): number
 	local z = Config.Dimension.zones[zone].luck
-	local v = z * Formulas.tunerLuck(tunerLevel) * overcharge * Formulas.streakMult(streak) * (event or 1)
+	local v = z * Formulas.powerLuck(powerLevel) * overcharge * Formulas.streakMult(streak) * (event or 1)
 	return math.min(v, L.luckCap)
 end
 
@@ -79,6 +96,60 @@ end
 function Formulas.income(rarity: string, sizeMult: number, mutationMult: number): number
 	local r = Config.Rarities[Config.RarityIndex[rarity]]
 	return r.income * sizeMult * mutationMult * Config.Dimension.incomeMult
+end
+
+-- ---------------------------------------------------------------- training (8.1.2, 8.1.3)
+function Formulas.plateCost(equipmentId: string, owned: number): number
+	local e = Config.EquipmentById[equipmentId]
+	local first = math.max(TR.plateFirstMin, e.cost * TR.plateFirstFrac)
+	return math.floor(first * TR.plateGrowth ^ owned)
+end
+
+-- Strength per rep before Pump and timing.
+function Formulas.repBase(equipmentId: string, plates: number): number
+	return Config.EquipmentById[equipmentId].str * TR.plateMult ^ plates
+end
+
+-- quality: "miss" | "good" | "perfect"
+function Formulas.repGain(equipmentId: string, plates: number, pumped: boolean, quality: string): number
+	local q = TR.quality[quality] or 1
+	local p = if pumped then TR.pumpedMult else TR.tiredMult
+	return Formulas.repBase(equipmentId, plates) * p * q
+end
+
+-- Rhythm ring: a rep is judged by how far the press is from the end of the ring's 1 s cycle.
+function Formulas.repQuality(sinceStart: number): string
+	local period = TR.period
+	local u = sinceStart % period
+	local err = math.min(u, period - u) -- distance to the closing moment (0 or period)
+	if err <= TR.perfectWindow then
+		return "perfect"
+	elseif err <= TR.goodWindow then
+		return "good"
+	end
+	return "miss"
+end
+
+-- Pump after regenerating from lastTime to now (+1 every pumpRegenSeconds, capped).
+function Formulas.pumpAt(pump: number, lastTime: number, now: number): number
+	local regen = math.max(0, now - lastTime) / TR.pumpRegenSeconds
+	return math.min(TR.pumpMax, pump + regen)
+end
+
+-- ---------------------------------------------------------------- sanctuary (8.2)
+-- Cost of the next slot when you have `slots`.
+function Formulas.slotCost(slots: number): number
+	local S = Config.Sanctuary
+	return math.floor(S.slotBaseCost * S.slotGrowth ^ (slots - S.slotsStart))
+end
+
+-- Ether earned while offline (server time only). Nothing below the minimum, capped hours, 25 %.
+function Formulas.offlineEarnings(perSecond: number, seconds: number): number
+	local S = Config.Sanctuary
+	if seconds < S.offlineMinSeconds or perSecond <= 0 then
+		return 0
+	end
+	return math.floor(perSecond * math.min(seconds, S.offlineCapSeconds) * S.offlineRate)
 end
 
 return Formulas

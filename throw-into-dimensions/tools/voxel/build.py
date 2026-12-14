@@ -9,8 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 
-import mapgen  # noqa: E402
-from creatures import ALL, capsule  # noqa: E402
+from creatures import ALL, CAPSULES, capsule  # noqa: E402
 from props import ALL_PROPS  # noqa: E402
 from vox import export_model_luau  # noqa: E402
 
@@ -36,17 +35,11 @@ def models_module(models: dict, speckle_scale: float = 1.0) -> tuple[str, dict]:
     return "".join(lines), counts
 
 
-body, cc = models_module({**ALL, "Capsule": capsule})
+body, cc = models_module({**ALL, "Capsule": capsule, **{"Capsule" + k: f for k, f in CAPSULES.items()}})
 write("CreatureModels.luau", body)
 body, pc = models_module(ALL_PROPS, speckle_scale=0.2)
 write("PropModels.luau", body)
-M = mapgen.build()
-write("MapData.luau", mapgen.export_luau(M))
-
-prop_parts = sum(pc[p[0]] for p in M.props)
 print("creature parts:", cc)
 print("prop parts per model:", pc)
-print(f"map: {len(M.boxes)} terrain boxes, {len(M.props)} props ({prop_parts} parts), {len(M.markers)} markers")
-print("total map parts ~", len(M.boxes) + prop_parts)
 for f in os.listdir(OUT):
     print(f, os.path.getsize(os.path.join(OUT, f)) // 1024, "KB")

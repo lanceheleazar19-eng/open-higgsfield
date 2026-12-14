@@ -1,0 +1,188 @@
+-- Launch, rolls and rewards. The server decides everything; the client only plays back the result (GDD 17.3).
+local HttpService = game:GetService("HttpService")
+
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Config = require(Shared.Config)
+local Formulas = require(Shared.Formulas)
+local Odds = require(Shared.Odds)
+local Net = require(Shared.Net)
+
+local DataService = require(script.Parent.DataService)
+local Sync = require(script.Parent.Sync)
+local SanctuaryService = require(script.Parent.SanctuaryService)
+
+local LaunchService = {}
+
+local rng = Random.new()
+local function roll(): number
+	return rng:NextNumber()
+end
+
+local charges: { [Player]: any } = {}
+local lastRelease: { [Player]: number } = {}
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function recordBestiary(d, c): boolean
+	local entry = d.bestiary[c.species]
+	local isNew = entry == nil
+	if not entry then
+		entry = { count = 0, bestMetres = 0, sizes = {}, mutations = {} }
+		d.bestiary[c.species] = entry
+	end
+	entry.count += 1
+	entry.bestMetres = math.max(entry.bestMetres, c.metres)
+	entry.sizes[c.size] = true
+	if c.mutation ~= "None" then
+		entry.mutations[c.mutation] = true
+	end
+	return isNew
+end
+
+local function onStartCharge(player: Player)
+	local d = DataService.get(player)
+	if not d or player:GetAttribute("Training") then
+		return nil
+	end
+	local last = lastRelease[player]
+	if last and now() - last < Config.Launch.minSecondsBetweenLaunches then
+		return nil
+	end
+	local L = Config.Launch
+	local width = Formulas.sweetWidth(d.tracks.Stability)
+	if d.launches == 0 then
+		width = L.tutorialSweetWidth
+	end
+	local lo, hi = L.sweetMin + width / 2, L.sweetMax - width / 2
+	local center = if hi > lo then lo + (hi - lo) * rng:NextNumber() else (L.sweetMin + L.sweetMax) / 2
+	local c = { id = HttpService:GenerateGUID(false), t0 = now(), center = center, width = width }
+	charges[player] = c
+	player:SetAttribute("Pose", "charge")
+	return { id = c.id, t0 = c.t0, center = c.center, width = c.width, tutorial = d.launches == 0 }
+end
+
+local function onRelease(player: Player, id: string, clientTime: number)
+	local d = DataService.get(player)
+	local c = charges[player]
+	if not d or not c or c.id ~= id or type(clientTime) ~= "number" then
+		return nil
+	end
+	charges[player] = nil
+	local t = now()
+	-- accept the client's release time inside a small latency window, otherwise use the server time
+	local releaseAt = t
+	if clientTime >= c.t0 and clientTime <= t + 0.05 and clientTime >= t - Config.Launch.latencyTolerance then
+		releaseAt = clientTime
+	end
+	lastRelease[player] = t
+	local power = Formulas.needle(releaseAt - c.t0)
+	local perfect = Formulas.isPerfect(power, c.center, c.width)
+	local tutorial = d.launches == 0
+	if tutorial then
+		perfect = true
+		power = math.max(power, c.center)
+	end
+
+	local distance = Formulas.distance(power, perfect, d.strength)
+	local zone, overcharge, landAt = Formulas.landing(distance, d.tracks.Range)
+	if perfect then
+		d.streak += 1
+		d.perfects += 1
+	else
+		d.streak = 0
+	end
+	d.bestStreak = math.max(d.bestStreak, d.streak)
+	local luck = Formulas.luck(zone, d.tracks.Power, overcharge, d.streak)
+
+	local force = Sync.devForce[player]
+	if tutorial then
+		force = { species = Config.Launch.tutorialCreature, size = "Normal", mutation = "None" }
+	end
+	local creature = Odds.rollCreature(roll, luck, perfect, force)
+	if force and not tutorial then
+		Sync.devForce[player] = nil
+	end
+	creature.income = Formulas.income(creature.rarity, creature.sizeMult, creature.mutationMult)
+	creature.isNew = recordBestiary(d, creature)
+
+	-- rewards: flight Ether, passive training (5 reps of your best equipment) and +1 Pump
+	local flight = Formulas.flightEther(zone)
+	d.ether += flight
+	local eq, plates = Sync.bestEquipment(d)
+	local strengthGain = Config.Strength.launchReps * Formulas.repBase(eq, plates)
+	local reachBefore = Formulas.maxReach(d.strength)
+	d.strength += strengthGain
+	Sync.pump(d)
+	d.pump = math.min(Config.Training.pumpMax, d.pump + 1)
+	d.launches += 1
+	d.bestDistance = math.max(d.bestDistance, distance)
+
+	local stored = SanctuaryService.add(d, {
+		species = creature.species,
+		rarity = creature.rarity,
+		size = creature.size,
+		scale = creature.scale,
+		metres = creature.metres,
+		mutation = creature.mutation,
+		income = creature.income,
+		oneIn = creature.oneIn,
+	})
+
+	local ri = Config.RarityIndex[creature.rarity]
+	if ri >= Config.RarityIndex.Epic or creature.size == "Colossal" or creature.size == "Titanic" or creature.mutationMult >= 10 then
+		Net.get("Announce"):FireAllClients({
+			player = player.DisplayName,
+			userId = player.UserId,
+			species = creature.species,
+			rarity = creature.rarity,
+			size = creature.size,
+			mutation = creature.mutation,
+			oneIn = creature.oneIn,
+		})
+	end
+	player:SetAttribute("Pose", "throw")
+	player:SetAttribute("PoseT", t)
+	task.delay(1.2, function()
+		if player.Parent and player:GetAttribute("Pose") == "throw" then
+			player:SetAttribute("Pose", nil)
+		end
+	end)
+
+	task.defer(Sync.push, player)
+	return {
+		power = power,
+		perfect = perfect,
+		streak = d.streak,
+		distance = distance,
+		zone = zone,
+		overcharge = overcharge,
+		landAt = landAt,
+		luck = luck,
+		flightEther = flight,
+		strengthGain = strengthGain,
+		reachBefore = reachBefore,
+		reachAfter = Formulas.maxReach(d.strength),
+		creature = creature,
+		stored = stored,
+		tutorial = tutorial,
+		pad = player:GetAttribute("Pad"),
+		capsule = d.capsule,
+	}
+end
+
+function LaunchService.cancel(player: Player)
+	charges[player] = nil
+	lastRelease[player] = nil
+	if player:GetAttribute("Pose") == "charge" then
+		player:SetAttribute("Pose", nil)
+	end
+end
+
+function LaunchService.start()
+	Net.get("StartCharge").OnServerInvoke = onStartCharge
+	Net.get("Release").OnServerInvoke = onRelease
+end
+
+return LaunchService

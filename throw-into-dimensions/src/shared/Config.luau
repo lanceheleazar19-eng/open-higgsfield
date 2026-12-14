@@ -1,9 +1,9 @@
--- Game data (GDD v1.3). Pure data: no Roblox types, so Lune tests can load it.
+-- Game data (GDD v1.4). Pure data: no Roblox types, so Lune tests can load it.
 -- Values marked "tune" are estimates to validate with real players.
 
 local Config = {}
 
-Config.Version = "0.1.0-prototype"
+Config.Version = "0.2.0-prototype"
 
 -- ---------------------------------------------------------------- Rarities (GDD 6.2)
 -- oneIn = base "1 in N" (luck divides N). Common/Uncommon split the remainder 2:1.
@@ -91,19 +91,102 @@ Config.Launch = {
 	streakMax = 5,
 	luckCap = 50,
 	latencyTolerance = 0.5, -- seconds of release time we accept from the client
+	fallGuardY = 10, -- below this height in the lobby you are sent back to your pad
 	minSecondsBetweenLaunches = 1.5,
 	tutorialSweetWidth = 0.30,
 	tutorialCreature = "Ptero-Pip",
 }
 
--- ---------------------------------------------------------------- Upgrades (GDD 10.2)
-Config.Upgrades = {
-	{ id = "Motor", baseCost = 300, growth = 1.55, maxLevel = 70 },
-	{ id = "Tuner", baseCost = 300, growth = 1.7, maxLevel = 50 },
-	{ id = "Stabilizer", baseCost = 100, growth = 1.7, maxLevel = 20 },
+-- ---------------------------------------------------------------- Strength and the Training Zone (GDD 8.1)
+-- Distance comes only from Strength: max reach (m) = reachK * sqrt(Strength). 10 000 -> 250 m.
+Config.Strength = {
+	start = 10000,
+	reachK = 2.5,
+	launchReps = 5, -- passive training: every launch counts as 5 reps of your best equipment (x1)
 }
 
-Config.DisplaySlots = 6
+Config.Training = {
+	pumpMax = 20,
+	pumpRegenSeconds = 30, -- +1 Pump every 30 s, and +1 per launch
+	pumpedMult = 2,
+	tiredMult = 0.25,
+	period = 1.0, -- the rhythm ring closes once per second
+	perfectWindow = 0.10, -- |phase - 1| <= 0.10 s -> Perfect
+	goodWindow = 0.24,
+	quality = { miss = 0.5, good = 1, perfect = 1.5 },
+	maxRepsPerSecond = 1.5, -- server rate limit (GDD 17.3)
+	latencyTolerance = 0.35,
+	platesMax = 10,
+	plateMult = 1.2,
+	plateFirstMin = 100, -- first plate = max(100, 1.25 % of the equipment), then x1.6
+	plateFirstFrac = 0.0125,
+	plateGrowth = 1.6,
+	flexEvery = 10, -- strength pose and confetti every 10 Perfects in a row
+}
+
+-- dim = dimension that must be unlocked (1 = Primordial Isle, always). str = Strength per rep.
+Config.Equipment = {
+	{ id = "PullupBar", dim = 1, cost = 0, str = 8, pose = "pullup" },
+	{ id = "BoneKettlebell", dim = 1, cost = 1500, str = 25, pose = "kettlebell" },
+	{ id = "AnchorHoist", dim = 2, cost = 60000, str = 180, pose = "pullup" },
+	{ id = "DragonEggSquat", dim = 3, cost = 25e6, str = 3000, pose = "squat" },
+	{ id = "ObeliskPull", dim = 4, cost = 2.5e9, str = 80000, pose = "pullup" },
+	{ id = "TitanColumnPress", dim = 5, cost = 60e9, str = 850000, pose = "press" },
+	{ id = "MeteorGravityRing", dim = 6, cost = 3e12, str = 10e6, pose = "press" },
+}
+Config.EquipmentById = {} :: { [string]: any }
+for i, e in Config.Equipment do
+	e.index = i
+	Config.EquipmentById[e.id] = e
+end
+
+-- ---------------------------------------------------------------- Capsule Lab (GDD 8.3)
+Config.Capsules = {
+	{ id = "AmberPod", mk = "Mk I", dim = 1, cost = 0, caps = { Power = 12, Range = 4, Stability = 5 }, color = { 255, 159, 28 } },
+	{ id = "TideRunner", mk = "Mk II", dim = 2, cost = 30000, caps = { Power = 22, Range = 8, Stability = 8 }, color = { 57, 200, 255 } },
+	{ id = "DrakeShell", mk = "Mk III", dim = 3, cost = 18e6, caps = { Power = 30, Range = 12, Stability = 11 }, color = { 255, 80, 60 } },
+	{ id = "ScarabVessel", mk = "Mk IV", dim = 4, cost = 1.5e9, caps = { Power = 38, Range = 15, Stability = 14 }, color = { 255, 201, 60 } },
+	{ id = "AetherChariot", mk = "Mk V", dim = 5, cost = 30e9, caps = { Power = 45, Range = 18, Stability = 17 }, color = { 240, 240, 255 } },
+	{ id = "NovaSeed", mk = "Mk VI", dim = 6, cost = 1.8e12, caps = { Power = 50, Range = 21, Stability = 20 }, color = { 199, 125, 255 } },
+}
+Config.CapsuleById = {} :: { [string]: any }
+for i, c in Config.Capsules do
+	c.index = i
+	Config.CapsuleById[c.id] = c
+end
+
+-- The three capsule tracks. Levels are kept when you change capsule; the tier only raises the caps.
+Config.Tracks = {
+	{ id = "Power", baseCost = 300, growth = 1.7, maxLevel = 50 }, -- luck 1 + 0.12 (n - 1)
+	{ id = "Range", baseCost = 1000, growth = 1.75, maxLevel = 21 }, -- overcharge cap 1.5 + 0.175 (n - 1)
+	{ id = "Stability", baseCost = 100, growth = 1.7, maxLevel = 20 }, -- Perfect band 6 % -> 14 %
+}
+
+-- ---------------------------------------------------------------- Creature Sanctuary (GDD 8.2)
+Config.Sanctuary = {
+	slotsStart = 6,
+	slotsMax = 30,
+	slotBaseCost = 400,
+	slotGrowth = 2.4,
+	storage = 100,
+	offlineRate = 0.25,
+	offlineCapSeconds = 2 * 3600,
+	offlineMinSeconds = 5 * 60,
+	plots = 8,
+}
+
+-- ---------------------------------------------------------------- Dimensions and keys (GDD 4, 10)
+-- Only Primordial Isle is playable in this build; the D2 key already unlocks D2 equipment and Mk II.
+Config.Dimensions = {
+	{ id = "PrimordialIsle", keyCost = 0, incomeMult = 1 },
+	{ id = "BuccaneerSeas", keyCost = 100000, incomeMult = 15 },
+	{ id = "Dragonhold", keyCost = 60e6, incomeMult = 200 },
+	{ id = "PharaohsCurse", keyCost = 5e9, incomeMult = 3000 },
+	{ id = "OlympusHeights", keyCost = 100e9, incomeMult = 50000 },
+	{ id = "StarfallVoid", keyCost = 6e12, incomeMult = 800000 },
+}
+Config.PlayableDimensions = 1
+
 Config.SaveIntervalSeconds = 60
 
 return Config

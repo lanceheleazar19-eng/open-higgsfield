@@ -1,0 +1,204 @@
+-- Everything bought with Ether: capsule tiers and tracks (Capsule Lab), equipment and plates
+-- (Training Zone), sanctuary slots and dimension keys. Plus settings and the Studio test panel.
+local RunService = game:GetService("RunService")
+
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Config = require(Shared.Config)
+local Formulas = require(Shared.Formulas)
+local Net = require(Shared.Net)
+
+local DataService = require(script.Parent.DataService)
+local Sync = require(script.Parent.Sync)
+local SanctuaryService = require(script.Parent.SanctuaryService)
+
+local ShopService = {}
+
+local lastCall: { [Player]: number } = {}
+
+local function spend(d, cost: number): boolean
+	if d.ether < cost then
+		return false
+	end
+	d.ether -= cost
+	return true
+end
+
+local function buyTrack(d, id: string, n: number): (boolean, string?)
+	local count = 0
+	local cap = Formulas.trackCap(id, Sync.bestTier(d))
+	for _ = 1, math.clamp(n, 1, 100) do
+		local lvl = d.tracks[id]
+		if lvl >= cap then
+			break
+		end
+		if not spend(d, Formulas.trackCost(id, lvl)) then
+			break
+		end
+		d.tracks[id] = lvl + 1
+		count += 1
+	end
+	if count == 0 then
+		return false, if d.tracks[id] >= cap then "shop_capped" else "shop_no_ether"
+	end
+	return true
+end
+
+local function onShop(player: Player, kind: any, id: any, n: any)
+	local d = DataService.get(player)
+	if not d or type(kind) ~= "string" then
+		return false
+	end
+	local t = os.clock()
+	if lastCall[player] and t - lastCall[player] < 0.12 then
+		return false
+	end
+	lastCall[player] = t
+	local ok, reason = false, nil
+	if kind == "track" and type(id) == "string" and d.tracks[id] then
+		ok, reason = buyTrack(d, id, if type(n) == "number" then n else 1)
+	elseif kind == "capsule" and type(id) == "string" then
+		local c = Config.CapsuleById[id]
+		if c and not d.capsules[id] then
+			if d.unlocked < c.dim then
+				reason = "shop_need_dim"
+			elseif spend(d, c.cost) then
+				d.capsules[id] = true
+				d.capsule = id
+				ok = true
+			else
+				reason = "shop_no_ether"
+			end
+		end
+	elseif kind == "equipCapsule" and type(id) == "string" then
+		if d.capsules[id] then
+			d.capsule = id
+			ok = true
+		end
+	elseif kind == "equipment" and type(id) == "string" then
+		local e = Config.EquipmentById[id]
+		if e and d.equipment[id] == nil then
+			if d.unlocked < e.dim then
+				reason = "shop_need_dim"
+			elseif spend(d, e.cost) then
+				d.equipment[id] = 0
+				ok = true
+			else
+				reason = "shop_no_ether"
+			end
+		end
+	elseif kind == "plate" and type(id) == "string" then
+		local plates = d.equipment[id]
+		if plates ~= nil and plates < Config.Training.platesMax then
+			if spend(d, Formulas.plateCost(id, plates)) then
+				d.equipment[id] = plates + 1
+				ok = true
+			else
+				reason = "shop_no_ether"
+			end
+		end
+	elseif kind == "slot" then
+		if d.slots < Config.Sanctuary.slotsMax then
+			if spend(d, Formulas.slotCost(d.slots)) then
+				d.slots += 1
+				if d.settings.autoPlace then
+					SanctuaryService.autoArrange(d)
+				end
+				ok = true
+			else
+				reason = "shop_no_ether"
+			end
+		end
+	elseif kind == "key" then
+		-- the key of the next dimension: you must have reached the Barrier of the current one
+		local nextDim = d.unlocked + 1
+		local dim = Config.Dimensions[nextDim]
+		if dim then
+			-- only Primordial Isle is playable in this build, so only its Barrier can be reached
+			local reachedBarrier = d.unlocked == 1 and d.bestDistance >= Config.Dimension.length
+			if not reachedBarrier then
+				reason = "key_need_barrier"
+			elseif spend(d, dim.keyCost) then
+				d.unlocked = nextDim
+				ok = true
+			else
+				reason = "shop_no_ether"
+			end
+		end
+	end
+	Sync.push(player)
+	return ok, reason
+end
+
+local function onSetSetting(player: Player, k: any, v: any)
+	local d = DataService.get(player)
+	if not d then
+		return false
+	end
+	if k == "lang" and (v == "auto" or v == "en" or v == "es") then
+		d.settings.lang = v
+	elseif (k == "skipRepeats" or k == "autoPlace") and type(v) == "boolean" then
+		d.settings[k] = v
+	else
+		return false
+	end
+	return true
+end
+
+-- ---------------------------------------------------------------- Studio test panel (never in live servers)
+local function onDev(player: Player, action: any, arg: any)
+	if not RunService:IsStudio() then
+		return false
+	end
+	local d = DataService.get(player)
+	if not d then
+		return false
+	end
+	d.devTouched = true
+	if action == "money" then
+		d.ether += 1e6
+	elseif action == "money100" then
+		d.ether += 1e8
+	elseif action == "barrier" then
+		-- enough Strength to reach the Barrier with a good throw, and Range to see the Overcharge
+		d.strength = math.max(d.strength, 175000)
+		d.tracks.Range = math.max(d.tracks.Range, 4)
+		d.launches = math.max(d.launches, 1)
+	elseif action == "crater" then
+		d.strength = math.max(d.strength, 100000)
+		d.launches = math.max(d.launches, 1)
+	elseif action == "pump" then
+		d.pump = Config.Training.pumpMax
+		d.pumpT = os.time()
+	elseif action == "offline" then
+		-- simulate coming back after 1 hour away (offline earnings popup)
+		d.offlinePending = { amount = Formulas.offlineEarnings(Sync.incomePerSecond(d), 3600), seconds = 3600 }
+	elseif action == "reset" then
+		d = DataService.reset(player)
+		Sync.devForce[player] = nil
+	elseif action == "force" and type(arg) == "table" then
+		local f = Sync.devForce[player] or {}
+		for k, v in arg do
+			if (k == "rarity" or k == "species" or k == "size" or k == "mutation") and type(v) == "string" then
+				f[k] = v
+				if k == "rarity" then
+					f.species = nil
+				elseif k == "species" then
+					f.rarity = nil
+				end
+			end
+		end
+		Sync.devForce[player] = f
+	elseif action == "clear" then
+		Sync.devForce[player] = nil
+	end
+	Sync.push(player)
+	return true
+end
+
+function ShopService.start()
+	Net.get("Shop").OnServerInvoke = onShop
+	Net.get("SetSetting").OnServerInvoke = onSetSetting
+	Net.get("Dev").OnServerInvoke = onDev
+end
+
+return ShopService

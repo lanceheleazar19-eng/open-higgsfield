@@ -1,132 +1,210 @@
-# THROW INTO DIMENSIONS! (prototipo jugable 0.1.0)
+# THROW INTO DIMENSIONS! (prototipo jugable 0.2.0)
 
-Primera porción jugable: **Primordial Isle** completa, con:
+Segunda versión jugable de **Primordial Isle**. Incluye:
 
-- su mapa;
-- las **10 criaturas vóxel**;
-- el ciclo de **lanzamiento → portal → vuelo → aterrizaje → revelación → exposición en tu base**.
+- **Lobby completo:**
+  - portal;
+  - 8 plataformas de lanzamiento;
+  - 8 parcelas personales (Creature Sanctuary);
+  - Training Zone con dominadas y pesas rusas;
+  - Capsule Lab;
+  - 3 clasificaciones.
+- **Recorrido de 1000 m sobre terreno real:**
+  - playa;
+  - selva;
+  - río con cascadas;
+  - macizo volcánico;
+  - cráter.
+- **Progresión v1.4:** Fuerza → alcance, mejoras de cápsula, criaturas que generan Éter en tu parcela, ganancias offline y llave de D2.
 
 Todo es original, está hecho con herramientas gratuitas y no usa recursos de pago.
 
-> **Aviso honesto:** este código se ha escrito y comprobado fuera de Roblox: compila, pasa el linter, las referencias entre módulos son correctas y las pruebas de lógica pasan. Pero **todavía no se ha ejecutado dentro de Roblox Studio**. La primera sesión en Studio sirve para encontrar los fallos que solo aparecen allí. Si sale un error rojo en la ventana *Output*, cópialo tal cual y lo corrijo.
+> **Aviso honesto:** este código se ha escrito y comprobado **fuera de Roblox**:
+> - todo compila;
+> - pasa el linter;
+> - las referencias entre módulos son correctas;
+> - pasan 647 pruebas de lógica;
+> - el archivo `.rbxl` se ha abierto y revisado con Lune.
+>
+> Pero **todavía no se ha ejecutado dentro de Roblox Studio**. La primera sesión en Studio sirve para encontrar los fallos que solo aparecen allí. Si sale un error rojo en la ventana *Output*, cópialo tal cual (con el nombre del script y la línea) y lo corrijo.
 
-## 1. Abrirlo en Roblox Studio (2 minutos)
+## 1. Abrirlo en Roblox Studio
 
-**Opción A, la más sencilla:**
+1. Descarga **`build/ThrowIntoDimensions.rbxl`** del repositorio.
+2. Haz doble clic en el archivo, o en Studio ve a *File → Open from File…* y elígelo.
+3. El mundo ya está construido dentro del archivo, así que lo ves **sin pulsar Play**: unas 44 700 piezas.
+4. Pulsa **Play (F5)**. El agua del mar, del río y de los estanques se rellena con *Terrain* al empezar la partida, **por eso no se ve en modo edición**.
 
-1. Descarga `build/ThrowIntoDimensions.rbxlx` del repositorio.
-2. Haz doble clic en el archivo, o en Roblox Studio ve a *File → Open from File…* y elígelo.
-3. Pulsa **Play (F5)**. La primera carga construye la isla en tu ordenador, unas 16 000 piezas. Tarda unos segundos y se ve la barra de carga.
+**Guardado:** solo se guarda si el juego está publicado y tiene activado *Game Settings → Security → Enable Studio Access to API Services*. Sin eso se juega igual, pero el progreso se reinicia al salir. Lo que cambies con el panel DEV no se guarda nunca.
 
-**Opción B, para desarrollo con sincronización en vivo:**
+**Varios jugadores:** en *Test → Clients and Servers* elige 2 o 3 jugadores. Así ves:
 
-1. Instala el plugin gratuito de Rojo en Studio.
-2. En una terminal, dentro de esta carpeta, ejecuta `rojo serve`.
-3. En Studio, pulsa *Connect* en el plugin de Rojo.
+- las parcelas y las plataformas de los demás;
+- sus poses al entrenar y al lanzar;
+- las clasificaciones.
 
-Para regenerar el `.rbxlx`: `rojo build default.project.json -o build/ThrowIntoDimensions.rbxlx`.
+## 2. Lista de pruebas
 
-**Guardado de datos (opcional):** las partidas solo se guardan si el juego está publicado y tiene activado *Game Settings → Security → Enable Studio Access to API Services*. Sin eso se juega igual, pero el progreso se reinicia al salir. Lo que modifiques con el panel DEV no se guarda nunca.
+Marca cada punto. Si algo no coincide, anota qué ves y copia el error de *Output*.
 
-## 2. Cómo se juega
+### A. Lobby
 
-- Ve a tu plataforma de lanzamiento. Cada jugador tiene una de las 6 de la plaza y sus 6 pedestales detrás.
-- **Mantén pulsado** el botón LAUNCH (o ESPACIO o el clic izquierdo cerca de tu plataforma) y suelta cuando la aguja esté en la **franja dorada**: es un **PERFECT**.
-  - El PERFECT da +8 % de distancia, mejor probabilidad de tamaño y suma a la racha de suerte.
-- La cápsula cruza el portal y vuela por las 5 zonas:
-  - Amber Beach;
-  - Fern Jungle;
-  - Steam River;
-  - Volcano Slopes;
-  - Origin Crater.
+- [ ] Apareces en la plaza, frente al portal giratorio, con 2 anillos flotantes encima.
+- [ ] Las 8 plataformas forman un arco alrededor del portal. En la tuya está tu cápsula **Amber Pod**.
+- [ ] Tu parcela (a izquierda o derecha del lobby) tiene un cartel con tu nombre: *«Tu nombre's Sanctuary»*. Las demás dicen *«Free plot»*.
+- [ ] Los botones de arriba a la derecha te llevan a cada sitio: 🏡 *My Plot*, 🎯 *My Pad*, 🏋️ *Gym* y 🧪 *Lab*.
+- [ ] Hay pterosaurios volando en círculos.
+- [ ] El Capsule Lab muestra 6 cápsulas girando en sus vitrinas.
+- [ ] Las 3 clasificaciones (*STRONGEST*, *FURTHEST THROW*, *TOP ETHER / S*) se rellenan con los jugadores.
 
-  Cuanto más lejos aterriza, más suerte: ×1, ×1,5, ×2,5, ×4 y ×6. Si supera los 1000 m, choca contra la barrera dimensional y gana **Sobrecarga**, hasta ×5.
-- Al aterrizar se abre la cápsula y se revela la criatura, con rareza, tamaño, mutación y "1 entre N". Después se coloca sola en tu base si está entre tus 6 mejores, y genera Ether por segundo.
-- Con Ether compras mejoras:
-  - **Motor:** más distancia.
-  - **Afinador:** más suerte.
-  - **Estabilizador:** franja dorada más ancha.
-- Hay también un **Bestiario** (siluetas de lo que falta), una tabla de **Probabilidades** y **Ajustes** (idioma Auto / English / Español).
-- El primer lanzamiento es un tutorial: siempre sale PERFECT y Ptero-Pip.
+### B. Lanzamiento
 
-## 3. Panel DEV (solo en Studio) para grabar vídeos
+- [ ] En tu plataforma, mantén **Espacio**, clic o el botón **LAUNCH**:
+  - la cámara se coloca detrás de ti;
+  - tu avatar toma impulso;
+  - la cápsula tiembla, brilla y suelta chispas;
+  - la barra de potencia **vertical** sube y baja.
+- [ ] Al soltar dentro de la franja dorada sale **PERFECT!**.
+- [ ] **Despegue:** la cápsula arranca lenta y acelera, y cruza el portal con un destello morado.
+- [ ] **Vuelo:**
+  - el FOV se abre y aparecen líneas de velocidad;
+  - se oye una onda sónica;
+  - arriba se ven los metros, la velocidad y la barra de zonas.
+- [ ] La cápsula **sigue el terreno**: sube sobre las colinas y el volcán, y baja sobre el río.
+- [ ] **Aterrizaje:** los últimos metros van a cámara lenta, con polvo y un anillo al tocar suelo (o salpicadura en el agua).
+- [ ] La revelación muestra el aura de las Épicas, Legendarias y Míticas.
+- [ ] Al final, un haz de luz y un aviso: *«X now lives on your plot!»*.
+- [ ] Recibes el aviso *«+Éter del vuelo · +💪 por tu lanzamiento»*.
 
-Abajo a la izquierda aparece el botón **🧪 DEV**. Permite:
+### C. Entrenamiento
 
-- **+1M Ether** y **Max upgrades**: el Motor 12 llega al cráter y a la barrera.
-- **Next launch:** fuerza la rareza, la especie, el tamaño (hasta Titanic) y la mutación (Aureate, Echo, Inverted, Prism, Rift) del siguiente lanzamiento.
-- **Reset data:** vuelve a empezar desde el tutorial.
+- [ ] Acércate a una barra de dominadas y pulsa **E** (*Train*).
+- [ ] Tu avatar se cuelga de la barra y la cámara se pone de lado.
+- [ ] Pulsa Espacio, clic o toca la pantalla cuando el anillo blanco toque el dorado. Cada repetición muestra:
+  - *PERFECT!*, *GOOD* o *MISS*;
+  - el texto «+X 💪»;
+  - tu avatar subiendo.
+- [ ] Cada 10 PERFECT seguidos sale *BEAST MODE!*: confeti y pose de fuerza, que **ven también los demás jugadores**.
+- [ ] El medidor **⚡ PUMP** baja con cada repetición. Sin Pump, aparece *«No Pump: reps give ×0.25»*.
+- [ ] **Q** o el botón *Leave* te sacan de la estación.
+- [ ] La pesa rusa dice *«Buy the Bone Kettlebell (1.5K 💎)…»* y abre la tienda del gimnasio.
+- [ ] Al comprarla, tu avatar la balancea.
+- [ ] Las 5 estaciones del fondo dicen que necesitan la llave de otra dimensión.
 
-En los servidores publicados el panel no existe: el servidor rechaza esas órdenes fuera de Studio.
+### D. Criaturas y parcela
 
-## 4. Capturas y vídeos para que ChatGPT revise la calidad visual
+- [ ] Botón 🏡: tus criaturas pasean por la parcela, se paran, saltan (las Comunes y Poco comunes) y rugen (de Épica en adelante).
+- [ ] Sobre tus criaturas aparece de vez en cuando «+X 💎», y el contador 💎 sube cada segundo.
+- [ ] Las criaturas Colossal o Titanic se ven más pequeñas en la parcela, con la etiqueta «📏 Real size: X m».
+- [ ] Menú 🦖 **Sanctuary**:
+  - lista de criaturas, con *Place* y *Store*;
+  - *Best on plot*;
+  - *Auto-place ON/OFF*;
+  - comprar huecos, entre 6 y 30.
+- [ ] Panel DEV → *Offline 1 h*: aparece *«Welcome back!»* con el Éter ganado y el botón *COLLECT*.
 
-Graba con la herramienta de grabación de Studio o con OBS (gratuito), a 1920×1080 si puedes.
+### E. Progresión
 
-**Capturas:**
+- [ ] 🚀 **Lab:**
+  - Potencia, Alcance y Estabilidad, con ×1, ×10 y MAX;
+  - el nivel máximo depende de tu mejor cápsula (*«Needs a better capsule»*);
+  - cambiar de cápsula cambia el modelo de tu plataforma.
+- [ ] 🏋️ **Gym:**
+  - comprar equipo y discos (10 por equipo, ×1,2 cada uno);
+  - la cifra «+X 💪 per rep» sube.
+- [ ] Con más Fuerza sube el alcance máximo (*«Max reach»* bajo la Fuerza) y lanzas más lejos.
+- [ ] 🌀 **Portal:** la llave de *Buccaneer Seas* cuesta 100K. Sin haber llegado a la Barrera dice *«Reach the Barrier (1,000 m) first!»*.
+- [ ] Tras llegar a la Barrera y comprar la llave:
+  - se desbloquean el *Anchor Hoist* y la cápsula *Tide Runner*;
+  - la dimensión aún no se puede jugar.
+- [ ] ⚙️ **Ajustes:** inglés, español o automático. **Todos** los textos cambian, incluidos los carteles del mundo y los títulos de las clasificaciones.
 
-1. Pantalla de carga.
-2. Plaza de lanzamiento con el portal de fondo (cámara por defecto).
-3. Barra de potencia cargando, con la aguja dentro de la franja dorada.
-4. Cápsula cruzando el portal.
-5. Vuelo sobre Fern Jungle y sobre Steam River (con cascadas).
-6. Volcano Slopes y Origin Crater.
-7. Choque contra la barrera, con la vista previa de Buccaneer Seas detrás.
-8. Tarjeta de revelación de una criatura **Común** y de una **Mítica** (Brontowhisper).
-9. Una criatura **Colossal** o **Titanic** junto a una Normal de la misma especie.
-10. Las 5 mutaciones, una captura cada una.
-11. Tu base con los 6 pedestales llenos.
-12. Bestiario, Mejoras, Probabilidades y Ajustes, en inglés y en español.
+## 3. Controles
 
-**Vídeos (de 15 a 40 s cada uno):**
+| Acción | PC | Móvil / mando |
+|---|---|---|
+| Cargar y lanzar | Mantener **Espacio** o clic, cerca de tu plataforma | Botón **LAUNCH** (te lleva a tu plataforma) / R2 |
+| Entrenar | **E** junto a la estación; **Espacio** o clic en cada repetición; **Q** para salir | Tocar el aviso, tocar 💪 / A, B |
+| Tabla de probabilidades | Clic en la píldora 🍀 de arriba | Igual |
 
-- A. Tutorial completo desde *Play*.
-- B. Lanzamiento normal con Common o Uncommon.
-- C. Lanzamiento con Legendary forzado (Volcanorex: rugido y haz de luz).
-- D. Mythic + Titanic + Rift forzado, el momento más espectacular.
-- E. Lanzamiento con sobrecarga contra la barrera, tras pulsar *Max upgrades*.
-- F. Paseo por la plaza mirando las bases de los pedestales.
+## 4. Panel DEV (solo en Studio)
 
-Además de las capturas, hay que anotar:
+Botón **🧪 DEV**, abajo a la izquierda. En los servidores publicados no existe: el servidor rechaza esas órdenes fuera de Studio.
 
-- el FPS (*View → Stats* o Shift+F5);
-- cualquier error de la ventana *Output*.
+| Botón | Qué hace |
+|---|---|
+| +1M Ether / +100M Ether | Éter para probar las tiendas |
+| Full Pump | Pump a 20 |
+| Offline 1 h | Simula volver tras 1 hora fuera (ventana de ganancias) |
+| Reset data | Perfil nuevo |
+| Reach Crater | Fuerza 100K: con un buen lanzamiento llegas a Origin Crater |
+| Reach Barrier | Fuerza 175K y Alcance nivel 4: puedes chocar contra la Barrera y ver la Sobrecarga |
+| Random | Quita lo forzado |
+| Rareza / especie / tamaño / mutación | Fuerza el resultado del siguiente lanzamiento |
 
-## 5. Estructura
+## 5. Cómo se genera el archivo
 
 ```
-default.project.json        proyecto Rojo
-build/                      .rbxlx generado (abrir en Studio)
-src/shared/                 Config, Formulas, Odds, Localization (en/es), Voxel, Net
-src/shared/Generated/       modelos vóxel y mapa generados (no editar a mano)
-src/server/                 DataService (guardado), GameService (lanzamiento autoritativo)
-src/client/                 World, Hud, Flight, Reveal, Creatures, Display, Panels, CameraRig, UI, Sfx
-tools/voxel/                fuente de los modelos vóxel en Python + vistas previas en Blender
-tools/economy/              simulador y calibración de la economía (GDD v1.4, §4 y §10): python3 sim.py
-tests/                      pruebas con Lune
-previews/                   vistas previas en Blender (NO son capturas de Roblox)
+rojo build default.project.json -o build/scripts.rbxlx     # scripts
+python3 tools/world/worldgen.py                             # mundo -> build/world.json + src/shared/Generated/CourseData.luau
+lune run tools/world/build_place.luau .                     # une todo -> build/ThrowIntoDimensions.rbxl
+python3 tools/voxel/build.py                                # (solo si cambian criaturas o cápsulas)
 ```
 
-- **Modelos:** las criaturas, los props y el mapa se definen en `tools/voxel/*.py`. Para regenerarlos: `python3 tools/voxel/build.py`.
-- **Vistas previas:** se renderizan las mismas piezas en Blender con `preview_creatures.py`, `preview_map.py` y `preview_flythrough.py`. **Son vistas previas de Blender, no capturas de Roblox.**
+- **El mundo:** sale de `tools/world/worldgen.py` (terreno por ruido, volcán, río, cráter, lobby) y `tools/world/worldprops.py` (árboles, helechos, fósiles, ruinas, rocas, equipo del gimnasio).
+- **Vista previa en Blender:** `tools/world/preview_world.py OUT tomas…`. Ver `previews/LEEME.md`.
 
-## 6. Comprobaciones automáticas
+## 6. Estructura
+
+```
+build/ThrowIntoDimensions.rbxl   abrir en Studio (mundo + scripts)
+src/shared/                      Config, Formulas, Odds, Localization (en/es), Voxel, Net
+src/shared/Generated/            modelos vóxel y perfil del recorrido (no editar a mano)
+src/server/                      DataService, Sync, LaunchService, TrainingService, ShopService,
+                                 SanctuaryService, LobbyService
+src/client/                      WorldFx, Hud, Panels, Flight, Reveal, Training, Sanctuary, Poses,
+                                 Creatures, CameraRig, UI, Sfx, State
+tools/world/                     generador del mundo, constructor del .rbxl y vista previa
+tools/voxel/                     criaturas y cápsulas vóxel
+tools/economy/                   simulador de la economía (python3 sim.py)
+tests/                           pruebas con Lune
+previews/                        vistas previas en Blender (NO son capturas de Roblox)
+```
+
+## 7. Comprobaciones automáticas
 
 ```
 lune run tests/compile.luau     # compila todos los .luau
-lune run tests/run.luau         # 355 pruebas: probabilidades, fórmulas, Monte Carlo, idiomas
-selene src                      # linter (configuración en selene.toml + tid.yml)
-python3 tests/crossref.py       # cada Modulo.funcion usada existe en su módulo
+lune run tests/run.luau         # 647 pruebas: probabilidades, fórmulas, economía, idiomas
+selene src                      # linter
+python3 tests/crossref.py       # cada Modulo.funcion usada existe
 ```
 
-## 7. Limitaciones conocidas de esta versión
+## 8. Decisiones aplicadas tal como se propusieron
 
-- **Sonidos:** son provisionales, sonidos internos de Roblox. Los definitivos saldrán de la Creator Store gratuita.
+Estas decisiones del GDD v1.4 seguían marcadas como *pendientes de tu visto bueno*. Se han implementado **tal como se propusieron** para que puedas probarlas. Si alguna no te convence, se cambia en `src/shared/Config.luau`.
+
+- **D12:** la Fuerza sustituye al Motor (`alcance máx. = 2,5 × √Fuerza`).
+- **D13:** Potencia, Alcance y Estabilidad pasan a la cápsula.
+- **D14:** offline al 25 %, con tope de 2 h. El Silo de 8 h aún no existe.
+- **D15:** ritmo del primer Mítico, unas 4 h de mediana.
+- **L3:** nombres propios en inglés (*Training Zone*, *Pull-up Bar*, *Amber Pod*…), con los textos traducidos.
+
+## 9. Limitaciones conocidas
+
+- **Sin probar en Studio:** es lo más importante. Ver el aviso del principio.
+- **Rendimiento:** unas 44 700 piezas en el mundo, más las criaturas de las parcelas. El cliente:
+  - oculta las parcelas a más de 190 studs;
+  - solo anima las criaturas cercanas.
+
+  Hay que medir el FPS en un móvil de gama media (*View → Stats* o Shift+F5).
 - **Aún no existen:**
-  - el lobby separado;
-  - la tienda;
-  - la decoración de la base;
-  - las Anomalías;
-  - la segunda dimensión. Buccaneer Seas solo se ve de fondo, tras la barrera.
-- **Equilibrio:** los valores del GDD están sin ajustar con jugadores. Por ejemplo, con un PERFECT se llega al cráter en el nivel 8 de Motor.
-- **Rendimiento:** el mapa tiene unas 16 400 piezas, construidas en el cliente. Hay que medir el FPS en un móvil de gama media antes de añadir más detalle.
+  - clasificaciones globales (solo cuentan los jugadores del servidor);
+  - visitas y «me gusta» a parcelas, y ampliaciones de parcela;
+  - el Silo de Éter;
+  - fichas de información al tocar una criatura;
+  - ver volar las cápsulas de los demás jugadores;
+  - la jugabilidad de D2 (Buccaneer Seas solo se ve tras la Barrera).
+- **Sonidos:** provisionales, son sonidos internos de Roblox.
+- **Equilibrio:** sin ajustar con jugadores reales.
+- **Poses:** pensadas para avatares **R15**. En R6 se mueven brazos y piernas, pero sin codos ni rodillas.

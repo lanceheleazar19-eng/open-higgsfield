@@ -1,5 +1,6 @@
 -- Tiered reveal (GDD 12.3): capsule opens -> rarity cinematic -> size steps -> mutation sweep ->
--- card with glyph-decoded name, "1 in N" counter and NEW badge. Then the creature beams home.
+-- card with glyph-decoded name, "1 in N" counter and NEW badge. Then a beam sends it to your
+-- Sanctuary plot (or to storage when every slot holds a stronger creature).
 
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
@@ -315,6 +316,7 @@ function Reveal.play(cap: Model, landPos: Vector3, result)
 	model:PivotTo(CFrame.new(ground) * CFrame.Angles(0, math.rad(200), 0))
 	model.Parent = workspace
 	Creatures.register(model, "idle")
+	Creatures.aura(model, c.rarity)
 	model:ScaleTo(0.05)
 	local silhouette = tier >= 3
 	if silhouette then
@@ -431,15 +433,26 @@ function Reveal.play(cap: Model, landPos: Vector3, result)
 	wait(hold)
 	tapConn:Disconnect()
 
-	-- beam the creature home to the pedestals
+	-- a beam of light sends the creature to your Sanctuary plot
 	UI.tween(card, 0.3, { Position = UDim2.new(1, 460, 0.5, 0) })
+	local beam = neonPart(Vector3.new(hFinal * 0.9 + 2, 400, hFinal * 0.9 + 2), rarityColor:Lerp(Color3.new(1, 1, 1), 0.5), CFrame.new(ground + Vector3.new(0, 200, 0)))
+	beam.Transparency = 0.5
+	UI.tween(beam, 0.7, { Size = Vector3.new(0.2, 400, 0.2), Transparency = 1 })
+	task.delay(0.75, function()
+		beam:Destroy()
+	end)
 	local from = model:GetScale()
+	local fromPivot = model:GetPivot()
 	t = 0
-	while t < 0.35 do
+	while t < 0.45 do
 		t += RunService.RenderStepped:Wait()
-		model:ScaleTo(math.max(0.02, from * (1 - t / 0.35)))
+		local u = math.min(t / 0.45, 1)
+		model:ScaleTo(math.max(0.02, from * (1 - u)))
+		model:PivotTo(fromPivot + Vector3.new(0, u * u * hFinal * 3, 0))
 	end
 	burst(ground + Vector3.new(0, 1, 0), rarityColor, 20, 10)
+	local storedKey = if result.stored == "placed" then "sent_plot" elseif result.stored == "released" then "sent_released" else "sent_storage"
+	Hud.toast((if result.stored == "placed" then "🏡 " else "📦 ") .. T(storedKey, { creature = c.species }), 3)
 	model:Destroy()
 	task.delay(0.35, function()
 		card:Destroy()

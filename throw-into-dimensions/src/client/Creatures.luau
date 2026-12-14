@@ -15,9 +15,11 @@ type Entry = {
 	motors: { [string]: Motor6D },
 	archetype: string,
 	phase: number,
-	mode: string, -- "idle" | "roar" | "walk"
+	mode: string, -- "idle" | "roar" | "walk" | "hop"
 	ghosts: { Model }?,
 	prism: { { part: BasePart, h: number, s: number, v: number } }?,
+	auraLight: PointLight?,
+	modeStart: number?,
 }
 
 local live: { [Model]: Entry } = {}
@@ -67,6 +69,66 @@ function Creatures.setMode(model: Model, mode: string)
 	if e then
 		e.mode = mode
 		e.modeStart = os.clock()
+	end
+end
+
+-- ---------------------------------------------------------------- rarity aura (Epic and above)
+-- Epic: soft sparkles and a glow. Legendary: rising embers and a brighter glow.
+-- Mythic: an aurora halo, glow and a light outline. Colour = rarity colour.
+function Creatures.aura(model: Model, rarity: string)
+	local ri = Config.RarityIndex[rarity] or 1
+	if ri < Config.RarityIndex.Epic then
+		return
+	end
+	local root = model.PrimaryPart :: BasePart
+	local h = (model:GetAttribute("Height") :: number?) or 3
+	local rc = Config.Rarities[ri].color
+	local color = Color3.fromRGB(rc[1], rc[2], rc[3])
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = math.clamp(h * 2.2, 8, 40)
+	light.Brightness = if ri >= 5 then 2.2 else 1.3
+	light.Shadows = false
+	light.Parent = root
+	local a = Instance.new("Attachment")
+	a.Position = Vector3.new(0, h * 0.45, 0)
+	a.Parent = root
+	local pe = Instance.new("ParticleEmitter")
+	pe.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
+	pe.LightEmission = 0.8
+	pe.Rate = if ri >= 5 then 14 else 7
+	pe.Lifetime = NumberRange.new(1.2, 2.2)
+	pe.Speed = NumberRange.new(0.6, 1.6)
+	pe.SpreadAngle = Vector2.new(180, 180)
+	pe.Acceleration = Vector3.new(0, if ri >= 5 then 2.5 else 0.6, 0)
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.12 * math.max(1, h * 0.25)), NumberSequenceKeypoint.new(1, 0) })
+	pe.Transparency = NumberSequence.new(0.1, 1)
+	pe.Shape = Enum.ParticleEmitterShape.Box
+	pe.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	pe.Parent = a
+	if ri >= Config.RarityIndex.Legendary then
+		local ember = Instance.new("ParticleEmitter")
+		ember.Color = ColorSequence.new(Color3.fromRGB(255, 230, 150), color)
+		ember.LightEmission = 1
+		ember.Rate = 5
+		ember.Lifetime = NumberRange.new(1.5, 2.5)
+		ember.Speed = NumberRange.new(1, 2)
+		ember.SpreadAngle = Vector2.new(25, 25)
+		ember.EmissionDirection = Enum.NormalId.Top
+		ember.Size = NumberSequence.new(0.18 * math.max(1, h * 0.2), 0)
+		ember.Parent = a
+	end
+	if ri >= Config.RarityIndex.Mythic then
+		local hl = Instance.new("Highlight")
+		hl.FillTransparency = 1
+		hl.OutlineColor = color
+		hl.OutlineTransparency = 0.35
+		hl.DepthMode = Enum.HighlightDepthMode.Occluded
+		hl.Parent = model
+	end
+	local e = live[model]
+	if e then
+		e.auraLight = light
 	end
 end
 
@@ -184,12 +246,13 @@ local function animate(e: Entry, t: number)
 	local m = e.motors
 	local p = e.phase
 	local roar = e.mode == "roar"
-	local walk = e.mode == "walk"
+	local walk = e.mode == "walk" or e.mode == "hop"
+	local hop = e.mode == "hop"
 	local tt = t + p
 	local breathe = math.sin(tt * 2.2)
 	local h = (e.model:GetAttribute("Height") :: number?) or 3
 	if m.body then
-		local bob = if walk then math.abs(math.sin(tt * 8)) * 0.05 * h else breathe * 0.012 * h
+		local bob = if hop then math.abs(math.sin(tt * 6)) * 0.22 * h elseif walk then math.abs(math.sin(tt * 8)) * 0.05 * h else breathe * 0.012 * h
 		m.body.Transform = CFrame.new(0, bob, 0) * rot(if roar then -6 else 0, 0, 0)
 	end
 	if m.head then
@@ -231,6 +294,10 @@ local function animate(e: Entry, t: number)
 	end
 	if m.core then
 		m.core.Transform = CFrame.Angles(0, tt * 2.5, 0)
+	end
+	local al = e.auraLight
+	if al then
+		al.Brightness = (if roar then 3 else 1.4) + math.sin(tt * 2) * 0.4
 	end
 	if e.prism then
 		local k = 0

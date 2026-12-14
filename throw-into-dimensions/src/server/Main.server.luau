@@ -5,9 +5,21 @@ local Net = require(Shared.Net)
 Net.setup()
 
 local DataService = require(script.Parent.DataService)
-local GameService = require(script.Parent.GameService)
+local LaunchService = require(script.Parent.LaunchService)
+local TrainingService = require(script.Parent.TrainingService)
+local ShopService = require(script.Parent.ShopService)
+local SanctuaryService = require(script.Parent.SanctuaryService)
+local LobbyService = require(script.Parent.LobbyService)
+local Sync = require(script.Parent.Sync)
 
 DataService.start()
-GameService.start()
+LaunchService.start()
+TrainingService.start()
+ShopService.start()
+SanctuaryService.start()
+Net.get("GetProfile").OnServerInvoke = function(player)
+	return Sync.snapshot(player)
+end
+LobbyService.start()
 
 print("[Throw into Dimensions!] server ready")

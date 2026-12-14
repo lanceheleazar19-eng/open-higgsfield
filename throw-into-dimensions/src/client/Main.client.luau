@@ -1,4 +1,5 @@
--- Client entry point: loading screen -> build Primordial Isle -> HUD -> launch loop.
+-- Client entry point: loading screen -> the prebuilt world comes alive (WorldFx) -> HUD, panels,
+-- training, plots, poses -> the launch loop on your pad.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -14,10 +15,12 @@ local Net = require(Shared.Net)
 local Client = script.Parent
 local UI = require(Client.UI)
 local State = require(Client.State)
-local World = require(Client.World)
+local WorldFx = require(Client.WorldFx)
 local Hud = require(Client.Hud)
 local Panels = require(Client.Panels)
-local Display = require(Client.Display)
+local Training = require(Client.Training)
+local Sanctuary = require(Client.Sanctuary)
+local Poses = require(Client.Poses)
 local Flight = require(Client.Flight)
 local Reveal = require(Client.Reveal)
 local CameraRig = require(Client.CameraRig)
@@ -41,7 +44,7 @@ bg.BackgroundColor3 = Color3.fromRGB(36, 24, 80)
 bg.Parent = loadGui
 UI.gradient(bg, Color3.fromRGB(110, 70, 255), Color3.fromRGB(20, 12, 50))
 local loadCanvas = UI.canvas(loadGui)
-UI.text(loadCanvas, {
+local loadTitle = UI.text(loadCanvas, {
 	text = T("game_title"),
 	font = UI.TITLE,
 	size = UDim2.fromOffset(900, 120),
@@ -51,7 +54,8 @@ UI.text(loadCanvas, {
 	max = 100,
 	strokeSize = 6,
 })
-local loadText = UI.text(loadCanvas, {
+UI.pop(loadTitle, 0.6)
+UI.text(loadCanvas, {
 	text = T("loading"),
 	size = UDim2.fromOffset(700, 44),
 	pos = UDim2.fromScale(0.5, 0.58),
@@ -65,36 +69,49 @@ local loadBar = UI.frame(loadCanvas, {
 	color = Color3.fromRGB(30, 20, 60),
 	radius = 13,
 })
-local loadFill = UI.frame(loadBar, { size = UDim2.fromScale(0, 1), color = UI.CYAN, radius = 13, stroke = false })
+local loadFill = UI.frame(loadBar, { size = UDim2.fromScale(0.1, 1), color = UI.CYAN, radius = 13, stroke = false })
+UI.tween(loadFill, 2.5, { Size = UDim2.fromScale(0.85, 1) })
 
-World.build(function(p)
-	loadFill.Size = UDim2.fromScale(p, 1)
-end)
-loadText.Text = T("loading")
+WorldFx.start()
+loadFill.Size = UDim2.fromScale(1, 1)
 
--- ---------------------------------------------------------------- HUD
+-- ---------------------------------------------------------------- HUD and systems
 local hudGui = UI.screen("HUD", 5)
 local canvas = UI.canvas(hudGui)
 Hud.build(canvas)
 Panels.init(canvas)
 Reveal.init(canvas)
+Training.init(canvas)
+Poses.start()
+Sanctuary.start()
 
 local profileApplied = false
-Net.get("Profile").OnClientEvent:Connect(function(p)
+local offlineShown = false
+local function onProfile(p)
 	State.apply(p)
 	if not p.partial and not profileApplied and p.settings then
 		profileApplied = true
 		Panels.applyLanguage(p.settings.lang)
 	end
-end)
+	if not p.partial and not offlineShown and p.offlinePending then
+		offlineShown = true
+		task.delay(1.2, function()
+			Panels.offline(State.profile and State.profile.offlinePending)
+		end)
+	end
+end
+Net.get("Profile").OnClientEvent:Connect(onProfile)
 local first = Net.get("GetProfile"):InvokeServer()
 if first then
-	State.apply(first)
-	profileApplied = true
-	Panels.applyLanguage(first.settings.lang)
+	onProfile(first)
 end
 
-Display.start()
+Net.get("Toast").OnClientEvent:Connect(function(key, params)
+	if type(key) == "string" then
+		Hud.toast(T(key, params), 2.5)
+	end
+end)
+
 UI.tween(bg, 0.6, { BackgroundTransparency = 1 })
 task.delay(0.65, function()
 	loadGui:Destroy()
@@ -104,10 +121,10 @@ end)
 if RunService:IsStudio() then
 	UI.button(canvas, {
 		text = "🧪 DEV",
-		size = UDim2.fromOffset(110, 48),
-		pos = UDim2.new(0, 18, 1, -66),
+		size = UDim2.fromOffset(110, 44),
+		pos = UDim2.new(0, 18, 1, -60),
 		color = Color3.fromRGB(60, 60, 70),
-		max = 24,
+		max = 22,
 		onClick = function()
 			Hud.callbacks.open("dev")
 		end,
@@ -117,34 +134,88 @@ end
 -- big discoveries from anyone in the server (localized per client)
 Net.get("Announce").OnClientEvent:Connect(function(a)
 	local r = Config.Rarities[Config.RarityIndex[a.rarity]]
-	Hud.toast(T("announce", { player = a.player, creature = a.species, rarity = T("rarity_" .. a.rarity) }) .. "  " .. T("one_in", { n = Loc.group(a.oneIn) }), 4)
+	local text = T("announce", { player = a.player, creature = a.species, rarity = T("rarity_" .. a.rarity) }) .. "  " .. T("one_in", { n = Loc.group(a.oneIn) })
+	Hud.toast(text, 4, if r then UI.rgb(r.color):Lerp(Color3.new(0, 0, 0), 0.55) else nil)
 	if r then
 		Sfx.play("ping", 1.2, 0.5)
 	end
 end)
 
+-- ---------------------------------------------------------------- travel shortcuts
+local function myPad(): number
+	local i = player:GetAttribute("Pad") or 1
+	return if i < 1 then 1 else i
+end
+
+local function teleport(cf: CFrame)
+	local char = player.Character
+	if char then
+		char:PivotTo(cf)
+	end
+end
+
+Hud.callbacks.travel = function(where: string)
+	if State.busy then
+		return
+	end
+	if Training.active then
+		Training.stop()
+	end
+	Panels.close()
+	if where == "pad" then
+		local s = WorldFx.standCFrame(myPad())
+		teleport(s + Vector3.new(0, 3, 0))
+	elseif where == "plot" then
+		local cf = Sanctuary.plotCFrame(player)
+		if cf then
+			-- just inside the gate, looking at your creatures
+			teleport(cf * CFrame.new(0, 3, -20) * CFrame.Angles(0, math.pi, 0))
+		else
+			Hud.toast(T("no_plot"), 2.5)
+		end
+	elseif where == "gym" then
+		teleport(CFrame.lookAt(Vector3.new(-62, 27.5, 164), Vector3.new(-62, 27.5, 200)))
+	elseif where == "lab" then
+		teleport(CFrame.lookAt(Vector3.new(62, 27.5, 176), Vector3.new(62, 27.5, 214)))
+	end
+	Sfx.play("whoosh", 1.2, 0.5)
+end
+
 -- ---------------------------------------------------------------- the launch loop
 local capsule: Model? = nil
+local capsuleId: string? = nil
 local charge: any = nil
 local holding = false
 
-local function padPos(): Vector3
-	local i = player:GetAttribute("Pad") or 1
-	if i < 1 then
-		i = 1
-	end
-	local p = World.pads[i] or World.pads[1]
-	return p + Vector3.new(0, 3, 0)
+local function padCF(): CFrame
+	return WorldFx.padCFrame(myPad())
 end
 
 local function ensureCapsule()
+	local want = (State.profile and State.profile.capsule) or player:GetAttribute("Capsule") or "AmberPod"
+	if capsule and capsule.Parent and capsuleId ~= want and not State.busy then
+		capsule:Destroy()
+		capsule = nil
+	end
 	if not capsule or not capsule.Parent then
-		capsule = Flight.makeCapsule()
-		capsule:PivotTo(CFrame.new(padPos()))
-		capsule.Parent = World.folder
+		capsule = Flight.makeCapsule(want)
+		capsuleId = want
+		capsule:PivotTo(padCF())
+		capsule.Parent = WorldFx.fxFolder
 	end
 	return capsule :: Model
 end
+
+State.onChanged(function(p, partial)
+	if not partial and p.capsule ~= capsuleId and not State.busy then
+		ensureCapsule()
+	end
+end)
+player:GetAttributeChangedSignal("Pad"):Connect(function()
+	if capsule and not State.busy then
+		capsule:PivotTo(padCF())
+	end
+end)
 
 local function setControls(on: boolean)
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -157,13 +228,25 @@ end
 local function standAtPad()
 	local char = player.Character
 	if char then
-		local p = padPos()
-		char:PivotTo(CFrame.lookAt(p + Vector3.new(0, 2, 12), p + Vector3.new(0, 2, -20)))
+		local s = WorldFx.standCFrame(myPad())
+		char:PivotTo(s + Vector3.new(0, 3, 0))
+	end
+end
+
+local function cancel()
+	State.busy = false
+	holding = false
+	charge = nil
+	setControls(true)
+	CameraRig.reset()
+	Hud.setBarVisible(false)
+	if capsule then
+		Flight.rest(capsule, padCF())
 	end
 end
 
 local function startCharge()
-	if State.busy or Panels.isOpen() then
+	if State.busy or Panels.isOpen() or Training.active then
 		return
 	end
 	State.busy = true
@@ -171,17 +254,16 @@ local function startCharge()
 	setControls(false)
 	standAtPad()
 	local cap = ensureCapsule()
-	local p = padPos()
-	CameraRig.fixed(CFrame.lookAt(p + Vector3.new(9, 11, 26), p + Vector3.new(0, 4, -6)))
-	CameraRig.setFov(62)
+	local pcf = padCF()
+	local stand = WorldFx.standCFrame(myPad())
+	-- over-the-shoulder: behind the player, looking over the capsule toward the portal
+	local camPos = stand.Position + (stand.Position - pcf.Position).Unit * 12 + Vector3.new(0, 9, 0) + stand.RightVector * 5
+	CameraRig.fixed(CFrame.lookAt(camPos, pcf.Position + Vector3.new(0, 3, 0) + (WorldFx.portalPos() - pcf.Position) * 0.15))
+	CameraRig.setFov(64)
 	Hud.setBarVisible(true)
 	local c = Net.get("StartCharge"):InvokeServer()
 	if not c then
-		State.busy = false
-		holding = false
-		setControls(true)
-		CameraRig.reset()
-		Hud.setBarVisible(false)
+		cancel()
 		return
 	end
 	charge = c
@@ -194,7 +276,8 @@ local function startCharge()
 		local elapsed = workspace:GetServerTimeNow() - c.t0
 		local pw = Formulas.needle(elapsed)
 		Hud.setNeedle(pw, Formulas.isPerfect(pw, c.center, c.width))
-		Flight.charge(cap, p, pw)
+		Flight.charge(cap, pcf, pw)
+		CameraRig.setFov(64 - pw * 8)
 		if not holding then
 			break
 		end
@@ -209,16 +292,13 @@ local function release()
 	holding = false
 	local c = charge
 	if not c then
-		return -- the release is handled when StartCharge returns (loop exits on not holding)
+		return -- handled when StartCharge returns
 	end
 	charge = nil
 	local releaseAt = workspace:GetServerTimeNow()
 	local result = Net.get("Release"):InvokeServer(c.id, releaseAt)
 	if not result then
-		State.busy = false
-		setControls(true)
-		CameraRig.reset()
-		Hud.setBarVisible(false)
+		cancel()
 		return
 	end
 	local cap = ensureCapsule()
@@ -226,8 +306,12 @@ local function release()
 	if result.tutorial then
 		Hud.toast(T("signal_calibrated"), 3)
 	end
-	local landPos = Flight.play(cap, padPos(), result)
+	task.wait(0.12) -- let the throw pose start before the capsule leaves
+	local landPos = Flight.play(cap, padCF(), result)
 	Reveal.play(cap, landPos, result)
+	if cap.Parent then
+		cap:Destroy()
+	end
 	-- back home
 	CameraRig.reset()
 	setControls(true)
@@ -236,12 +320,18 @@ local function release()
 	Hud.pulseEther()
 	ensureCapsule()
 	State.busy = false
-	if State.profile and State.profile.launches == 3 then
-		Hud.toast(T("first_motor"), 3)
+	Hud.toast(T("flight_reward", { ether = Loc.short(result.flightEther), str = Loc.short(result.strengthGain) }), 3, Color3.fromRGB(60, 50, 110))
+	if math.floor(result.reachAfter) > math.floor(result.reachBefore) then
+		Hud.toast(T("reach_up", { v = Loc.group(math.floor(result.reachAfter)) }), 3, Color3.fromRGB(60, 120, 60))
+	end
+	local p = State.profile
+	if p and p.launches == 3 then
+		Hud.toast(T("first_gym"), 4)
+	elseif p and p.launches == 6 then
+		Hud.toast(T("first_lab"), 4)
 	end
 end
 
--- If the button was released before StartCharge returned, finish the launch right away.
 local function onDown()
 	task.spawn(function()
 		startCharge()
@@ -269,18 +359,17 @@ local function isLaunchInput(input: InputObject): boolean
 		or input.UserInputType == Enum.UserInputType.MouseButton1
 end
 
--- Space / click only launch near your pad, so you can still jump and walk around the plaza.
--- The on-screen LAUNCH button always works (it walks you back to the pad).
+-- Space / click only launch near your pad, so you can still jump and walk around the lobby.
+-- The on-screen LAUNCH button always works (it takes you back to your pad).
 local function nearPad(): boolean
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	return root ~= nil and ((root :: BasePart).Position - padPos()).Magnitude < 30
+	return root ~= nil and ((root :: BasePart).Position - WorldFx.standCFrame(myPad()).Position).Magnitude < 16
 end
 
 UserInputService.InputBegan:Connect(function(input, processed)
-	if UserInputService:GetFocusedTextBox() then
+	if UserInputService:GetFocusedTextBox() or Training.active then
 		return
 	end
-	-- clicks on buttons are "processed"; Space may be reported as processed by the jump binding
 	if processed and input.UserInputType == Enum.UserInputType.MouseButton1 then
 		return
 	end

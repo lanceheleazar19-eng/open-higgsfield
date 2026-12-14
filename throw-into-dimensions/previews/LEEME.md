@@ -1,33 +1,32 @@
 # Vistas previas en Blender (NO son capturas de Roblox)
 
-Estas imágenes y el vídeo muestran **exactamente las mismas piezas vóxel** que construye el juego. Salen de los mismos datos de `tools/voxel/`, pero renderizadas en Blender (Cycles), no en Roblox.
+Estas imágenes muestran **exactamente las mismas piezas** que contiene `build/ThrowIntoDimensions.rbxl`. Salen del mismo `build/world.json` y de los mismos modelos vóxel, pero están renderizadas en Blender (Cycles), no en Roblox. Cada imagen lleva la marca *BLENDER PREVIEW - not a Roblox screenshot*.
 
 En Roblox cambiarán:
 
-- **La iluminación:** el juego usa Future, Atmosphere, Bloom y SunRays.
-- **Los efectos que solo existen en el motor:**
+- **La iluminación:** el juego usa Future, Atmosphere, Bloom, SunRays y nubes.
+- **Lo que solo existe en el motor:**
+  - agua de Terrain (mar, río y estanques);
   - vórtice del portal;
   - barrera de ForceField;
   - partículas, vapor y humo;
   - cascadas animadas;
   - Neon con Bloom.
-- **La interfaz y las animaciones.**
+- **Las criaturas de las parcelas, la interfaz y las animaciones.**
 
 | Archivo | Qué muestra |
 |---|---|
-| `criaturas-10-y-capsula.jpg` | Las 10 criaturas de Primordial Isle y la cápsula. Cada una tiene su propio encuadre, así que no están a escala entre sí |
-| `mapa-plaza.jpg` | Plaza de lanzamiento: 6 plataformas con cápsula y el portal |
-| `mapa-track.jpg` | Salida del portal y comienzo del recorrido |
-| `mapa-jungle.jpg`, `mapa-river.jpg`, `mapa-volcano.jpg`, `mapa-crater.jpg` | Zonas 2 a 5 |
-| `mapa-top.jpg` | Vista cenital de los 1000 m y de la vista previa de Buccaneer Seas |
-| `recorrido-blender.mp4` | Vuelo de la cápsula de la plataforma al final del recorrido (8 s) |
+| `lobby-aereo.jpg` | El lobby desde el aire: portal, 8 plataformas, 8 parcelas, Training Zone, Capsule Lab y clasificaciones |
+| `lobby-spawn.jpg` | Lo que ves al aparecer |
+| `lobby-parcelas.jpg` | Parcelas personales con valla, puerta y borde cian |
+| `salida-portal.jpg` | Salida del portal hacia Amber Beach |
+| `jungla.jpg`, `rio.jpg`, `volcan.jpg`, `crater.jpg` | Zonas 2 a 5 sobre terreno real |
+| `criaturas-y-capsulas.jpg` | Criaturas con más detalle y las 6 cápsulas (cada una con su encuadre, no están a escala) |
 
 Para regenerarlas, con el Python de Blender (`bpy`):
 
 ```
-preview_creatures.py OUT
-preview_map.py OUT
-preview_flythrough.py OUT 8 24
+tools/world/preview_world.py OUT lobby_air lobby_spawn lobby_plots launch jungle river volcano crater
 ```
 
-Las **capturas reales de Roblox Studio** las graba el propietario siguiendo la lista del `README.md` (§4).
+Las **capturas reales de Roblox Studio** las graba el propietario siguiendo la lista de pruebas del `README.md` (§2).

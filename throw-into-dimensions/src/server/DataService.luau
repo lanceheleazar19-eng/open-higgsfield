@@ -1,4 +1,4 @@
--- Player profiles: DataStore with retries, session cache and periodic saves.
+-- Player profiles (schema 2, GDD v1.4): DataStore with retries, session cache and periodic saves.
 -- In Studio, DataStores only work if "Enable Studio Access to API Services" is on; otherwise the
 -- profile stays in memory (the game still works, it just does not persist).
 
@@ -10,8 +10,8 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 local DataService = {}
 
-local SCHEMA = 1
-local STORE_NAME = "TID_Profiles_v1"
+local SCHEMA = 2
+local STORE_NAME = "TID_Profiles_v2" -- v0.1 profiles (Motor/Tuner) are not migrated: the prototype was never published
 
 local store: DataStore? = nil
 local storeOk = pcall(function()
@@ -26,21 +26,32 @@ function DataService.default()
 	return {
 		schema = SCHEMA,
 		ether = 0,
-		upgrades = { Motor = 1, Tuner = 1, Stabilizer = 1 },
+		strength = Config.Strength.start,
+		pump = Config.Training.pumpMax,
+		pumpT = os.time(),
+		equipment = { PullupBar = 0 }, -- owned equipment -> weight plates bought
+		capsules = { AmberPod = true },
+		capsule = "AmberPod",
+		tracks = { Power = 1, Range = 1, Stability = 1 },
+		unlocked = 1, -- highest dimension unlocked
+		slots = Config.Sanctuary.slotsStart,
+		creatures = {}, -- { uid, species, rarity, size, scale, metres, mutation, income, placed }
+		nextUid = 1,
 		launches = 0,
 		perfects = 0,
 		streak = 0,
 		bestStreak = 0,
 		bestDistance = 0,
+		reps = 0,
 		bestiary = {}, -- [species] = { count, bestMetres, sizes = {[id]=true}, mutations = {[id]=true} }
-		display = {}, -- up to Config.DisplaySlots creatures { species, rarity, size, scale, metres, mutation, income }
-		settings = { lang = "auto", skipRepeats = true },
+		settings = { lang = "auto", skipRepeats = true, autoPlace = true },
+		lastSeen = 0,
 	}
 end
 
 local function reconcile(data)
 	local def = DataService.default()
-	if type(data) ~= "table" then
+	if type(data) ~= "table" or data.schema ~= SCHEMA then
 		return def
 	end
 	for k, v in def do
@@ -48,15 +59,17 @@ local function reconcile(data)
 			data[k] = v
 		end
 	end
-	for k, v in def.upgrades do
-		data.upgrades[k] = data.upgrades[k] or v
-	end
-	for k, v in def.settings do
-		if data.settings[k] == nil then
-			data.settings[k] = v
+	for _, sub in { "tracks", "settings" } do
+		for k, v in def[sub] do
+			if data[sub][k] == nil then
+				data[sub][k] = v
+			end
 		end
 	end
-	data.schema = SCHEMA
+	if data.equipment.PullupBar == nil then
+		data.equipment.PullupBar = 0
+	end
+	data.capsules.AmberPod = true
 	return data
 end
 
@@ -97,6 +110,7 @@ function DataService.save(player: Player)
 	if RunService:IsStudio() and data.devTouched then
 		return -- never save profiles edited with the Studio test panel
 	end
+	data.lastSeen = os.time()
 	local ok, err = pcall(function()
 		(store :: DataStore):SetAsync(key(player), data)
 	end)
