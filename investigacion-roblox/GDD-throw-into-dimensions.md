@@ -1,10 +1,10 @@
-# THROW INTO DIMENSIONS: Game Design Document v1.2
+# THROW INTO DIMENSIONS: Game Design Document v1.3
 
 > **Estado:**
 > - Dirección general aprobada (v1.0), con los cambios de la v1.1.
-> - **v1.2:** dirección artística elegida («Faceted Vinyl»), presupuesto actual de 0 € y promoción orgánica.
-> - **La estética definitiva se aprueba con la Prueba de Conversión 3D (§18.7).**
-> - No se ha escrito código del juego. Claude no genera imágenes.
+> - v1.2: presupuesto actual de 0 € y promoción orgánica.
+> - **v1.3: estética definitiva VÓXEL** (decisión del propietario, §18.0). El estilo «Faceted Vinyl» de la v1.2 queda como referencia de concepto, color y composición.
+> - **Desarrollo iniciado (G1):** prototipo jugable 0.1.0 de Primordial Isle en `throw-into-dimensions/` (§19.0). Claude no genera imágenes de referencia.
 > **Fecha:** 14 de diciembre de 2026 · **Autor del documento:** Claude Code (desarrollador principal) · **Aprueba:** el propietario y director del proyecto · **Dirección de arte:** ChatGPT
 > **Documentos relacionados:** `INFORME.md` (mercado y 24 competidores), `INFORME-2-tres-conceptos.md` (estudio de los tres conceptos) y **`RECURSOS-VISUALES-chatgpt.md`** (lista definitiva de imágenes para ChatGPT).
 >
@@ -23,6 +23,12 @@
 > - Plan de diciembre para llegar a un prototipo jugable (§19).
 > - Promoción **orgánica** en TikTok y Shorts, primero en inglés (§21).
 > - L1 y L2 aprobadas.
+>
+> **Cambios de la v1.3 (decididos por el propietario):**
+> - **Estilo vóxel definitivo**, siguiendo los tres vídeos de referencia y las imágenes vóxel de ChatGPT. Las imágenes *low-poly* y de vinilo solo sirven para conceptos, colores, distribución de mapas y composición (§18.0).
+> - **G1 concedido:** empieza el desarrollo por Primordial Isle, su mapa, sus 10 criaturas y el ciclo completo de lanzamiento y descubrimiento (§19.0).
+> - Referencias visuales organizadas por categorías en `referencias-visuales/` con su `INDEX.md`.
+> - La PC3D se simplifica: en vóxel, la conversión es directa (§18.0.4).
 
 ## Leyenda de fiabilidad
 
@@ -62,9 +68,9 @@
 
 **Terminología:** en este documento, **«MVP» = el lanzamiento público** (6 dimensiones). El «prototipo interno» es el hito previo de 3 dimensiones (§20).
 
-**Bloqueo:** **no se producen en serie las 65 criaturas hasta aprobar la Prueba de Conversión 3D** (§18.7). Para programar en diciembre los sistemas que no dependen del arte necesito el permiso **G1**.
+**Siguiente puerta:** la **revisión visual en Roblox Studio** del prototipo 0.1.0 (capturas y vídeos del propietario, revisados por ChatGPT). Hasta aprobarla no se modelan en serie las criaturas de las demás dimensiones (§18.0.4).
 
-### Estado de las decisiones (v1.2)
+### Estado de las decisiones (v1.3)
 
 | # | Decisión | Estado |
 |---|---|---|
@@ -74,7 +80,7 @@
 | D4 | Renombrar dimensiones (con **Pharaoh's Curse**) | ✅ Aprobada |
 | D5 | Mutaciones propias | ✅ Aprobada |
 | D6 | Sin intercambio en el lanzamiento | ✅ Aprobada |
-| D7 | Estilo artístico | 🟢 **Dirección elegida: híbrido de *low-poly* estilizado y juguete de vinilo («Faceted Vinyl», §18.2).** La aprobación **definitiva** depende de la **Prueba de Conversión 3D** (§18.7) |
+| D7 | Estilo artístico | ✅ **Vóxel definitivo (v1.3, §18.0).** Criaturas cúbicas como en los vídeos de referencia; el *low-poly* y el vinilo solo como referencia de concepto, color y composición |
 | D8 | Nombre, logo y marca en inglés: «Throw into Dimensions!» | ✅ Aprobada (el subtítulo «RIFT» sigue siendo opcional) |
 | D9 | No vender Éter; sin suerte de pago ni *pay-to-win* | ✅ Aprobada |
 | D10 | Repositorio privado solo para el juego | ✅ Aprobada (se crea al empezar a programar) |
@@ -84,7 +90,7 @@
 | S1 | Plan B: lanzar con 4 dimensiones si las 4-6 se retrasan más de 2 semanas | ⏳ Pendiente (no bloquea) |
 | **B0** | **Presupuesto actual: 0 €.** Solo herramientas y recursos gratuitos, sin publicidad y sin comprar modelos, animaciones, sonidos ni plugins. Cuando haya presupuesto, se decidirá en qué invertir según las necesidades reales (§22) | ✅ **Nueva condición del propietario** |
 | **P1** | **Promoción orgánica** en TikTok y YouTube Shorts, primero en inglés (§21) | ✅ **Nueva condición del propietario** |
-| **G1** | **Permiso para programar en diciembre** lo que no depende del arte (sistemas base, greybox) mientras se hace la Prueba de Conversión 3D (§19) | ⏳ **Pendiente: lo necesito para aprovechar diciembre** |
+| **G1** | **Permiso para programar** | ✅ **Concedido (v1.3).** Prototipo 0.1.0 de Primordial Isle en marcha (§19.0) |
 
 ## 1. Visión, pilares y público
 
@@ -525,6 +531,8 @@ Los nombres son **provisionales**. Antes de cerrarlos los buscaré uno por uno e
 **Variedad de arquetipos en el lanzamiento** 🔶: 27 cuadrúpedos, 7 bípedos, 14 voladores, 7 serpientes o tentáculos y 10 flotantes, contando las Anomalías. **Los 5 rigs compartidos cubren todo el catálogo**, salvo dos casos especiales que se harán por código: las varias cabezas (Cerbepup, Hydralet) y las criaturas de piezas (Astraeon, Glitchmaw).
 
 ### 6.8 Animación por arquetipos (cómo animar 65 criaturas sin un animador)
+> **v1.3 (vóxel):** ya no hay mallas con piel. Cada criatura es un conjunto de **grupos rígidos** (cuerpo, cabeza, mandíbula, cola, patas, alas…) unidos con **Motor6D**, y se anima por código con `Motor6D.Transform` (reposo, rugido y paseo). Los arquetipos, el presupuesto por cercanía y la animación completa en la revelación siguen igual. Los puntos de abajo sobre *skinned meshes* y huesos son de la v1.2 y no se aplican.
+
 - **Estilo híbrido = mallas con piel y huesos.** Las criaturas son **MeshParts con esqueleto** (*skinned meshes* con objetos Bone en Roblox ✅ [Roblox Docs](https://create.roblox.com/docs/art/modeling/rigging)), no piezas rígidas. Las partes duras (cuernos, gemas, armadura) van pegadas a un hueso sin deformarse, como en un juguete articulado.
 - **5 esqueletos plantilla:** Cuadrúpedo, Bípedo, Volador, Serpiente/Tentáculo y Flotante. Los creo yo en Blender y cada criatura **reutiliza su plantilla**, ajustada a sus proporciones. El pesado de la malla (*weights*) es automático, con retoques por código.
 - **Animación procedural en Luau** (`Bone.Transform`): respirar, caminar, aletear, ondular, flotar, parpadear y mover la cola o el cuello con muelles (*springs*). Cada criatura lleva parámetros propios (amplitud, frecuencia, peso, «rebote»).
@@ -1002,6 +1010,13 @@ tools/  (simulador de economía y validadores de Config con Lune; script de vóx
 - **Compras:** `ProcessReceipt` idempotente (no se entrega dos veces) y la propiedad del cosmético se guarda en el perfil.
 
 ### 17.6 Rendimiento (estilo híbrido)
+> **v1.3 (vóxel), medido en los datos generados:**
+> - Criaturas: de 134 a 588 piezas (Ptero-Pip 134 · Volcanorex 588); cápsula 226.
+> - Mapa de Primordial Isle: unas 16 400 piezas, construidas en cada cliente.
+>
+> **Pendiente:** medir el FPS en Studio y en un móvil de gama media. Si no llega a 30 FPS, cada modelo vóxel se exporta como una MeshPart, con Blender y sin coste.
+> La tabla de abajo (triángulos y atlas) es de la v1.2 y queda como referencia.
+
 
 | Objetivo | Valor 🔶 |
 |---|---|
@@ -1024,7 +1039,69 @@ tools/  (simulador de economía y validadores de Config con Lune; script de vóx
 
 ---
 
-## 18. Dirección artística híbrida y conversión de imágenes 2D a modelos 3D (v1.2)
+## 18. Dirección artística y conversión de imágenes 2D a modelos 3D
+
+### 18.0 Estilo vóxel definitivo (v1.3) — sustituye a §18.1-18.7 salvo donde se indique
+
+#### 18.0.1 Decisión
+El propietario fija el **vóxel** como estética definitiva:
+- **Fuentes:** los tres vídeos de referencia (`referencias-visuales/00-videos-originales/`) y la hoja vóxel de ChatGPT (`01-estilo-voxel-definitivo/`).
+- **Uso de las imágenes *low-poly* y de vinilo:** solo como referencia de concepto, color, distribución de mapas y composición.
+- **Originalidad:** no se copian personajes ni recursos de otros juegos.
+
+#### 18.0.2 Biblia de estilo vóxel
+1. **Criaturas cúbicas con personalidad:**
+   - vóxel de 0,25 studs;
+   - ojos grandes de 2×2 con un punto de brillo;
+   - proporciones achatadas y cabezas grandes en las comunes;
+   - **sombreado por vóxel**, con una variación ligera de tono para que no parezcan planas.
+2. **Jerarquía por rareza:**
+
+| Rareza | Tamaño base | Detalle y efectos |
+|---|---|---|
+| Común / Poco común | 0,9-1,6 m | Pocos colores y silueta simple. Revelación corta |
+| Raro | 1,1-2,0 m | Color de acento y rayos en la revelación |
+| Épico | 2,4-2,6 m | Piezas **Neon** (rayos y cristales), pantalla oscurecida y anillo |
+| Legendario | 6,5 m | Lava Neon, órbita de cámara, rugido, haz de luz y confeti |
+| Mítico | 12 m | Todo lo anterior y «latido» triple antes de revelarse |
+
+3. **Tamaños:** se escala el modelo entero (`Model:ScaleTo`): Normal 0,9-1,1 · Big 1,3-1,7 · Huge 2-2,8 · Giant 3,2-4,5 · Colossal 5-7 · Titanic 8-12. Cada salto de tamaño tiene su propio cartel en la revelación.
+4. **Mutaciones**, cada una con un aspecto claramente distinto:
+   - **Aureate:** oro metálico y destellos.
+   - **Echo:** dos copias fantasma que siguen a la criatura.
+   - **Inverted:** colores invertidos con contorno blanco.
+   - **Prism:** el tono va cambiando como un arcoíris.
+   - **Rift:** piezas desplazadas, contorno magenta y partículas oscuras.
+5. **Escenarios:**
+   - Terreno en bloques escalonados de colores vivos.
+   - Recorrido horizontal **por zonas**, con una pista violeta de bordes neón.
+   - Arcos de zona y postes de distancia cada 50 m.
+   - Props vóxel: palmeras, helechos, rocas, cristales, setas, huesos, barco.
+6. **Interfaz:**
+   - Fuentes gruesas (Luckiest Guy y Fredoka One).
+   - Contorno negro.
+   - Números grandes.
+   - Botones con degradado y efecto de «aplastado» al pulsarlos.
+
+#### 18.0.3 Proceso de producción (0 €)
+
+| Paso | Quién | Herramienta |
+|---|---|---|
+| 1. Referencia (concepto, colores, vistas) | ChatGPT | — |
+| 2. Modelado vóxel por código (cajas, simetría, elipsoides), con grupos articulados | Claude | Python (`tools/voxel/creatures.py`, `props.py`, `mapgen.py`) |
+| 3. Fusión de vóxeles (*greedy meshing*) en el mínimo de piezas y exportación a Luau | Claude | `tools/voxel/build.py` |
+| 4. Vista previa de **la misma geometría**, para revisarla sin Studio | Claude | Blender (gratuito) |
+| 5. Construcción en el juego (Parts, Motor6D) y animación procedural | Claude | Luau (`Voxel.luau`, `Creatures.luau`) |
+| 6. Capturas y vídeos en Roblox Studio, PC y móvil | Propietario | Roblox Studio |
+| 7. Revisión visual y correcciones | ChatGPT → Claude | — |
+
+#### 18.0.4 Qué pasa con la PC3D
+En vóxel, la conversión de 2D a 3D es **directa**: el modelo se construye a mano por código a partir de la referencia, sin mallas, texturas ni pesado de huesos. El riesgo de fidelidad de la v1.2 desaparece en gran parte.
+
+La PC3D se sustituye por la **revisión visual en Studio** de las 10 criaturas de Primordial Isle (§19.0). Si ChatGPT aprueba el resultado, se piden las referencias de la siguiente dimensión por lotes pequeños.
+
+> **§18.1 a §18.7: histórico de la v1.2 («Faceted Vinyl»).** Se mantienen como registro de la decisión y como guía de color y composición. Ya no son las reglas de producción.
+
 
 ### 18.1 Análisis de la ronda A de ChatGPT (3 estilos)
 
@@ -1161,7 +1238,57 @@ Lo honesto: **ningún juego de Roblox iguala un render de concepto con iluminaci
   3. simplificar el estilo (más vinilo y menos facetas);
   4. con el presupuesto del mes que viene, valorar un artista 3D **solo** para los 6 Míticos y las 5 Anomalías.
 
-## 19. Plan de desarrollo por fases (v1.2: 0 € y aprovechando diciembre)
+## 19. Plan de desarrollo por fases (v1.3)
+
+### 19.0 Estado del desarrollo (14 dic 2026)
+
+**Hecho: prototipo 0.1.0** en `throw-into-dimensions/`. El proyecto Rojo genera el lugar `build/ThrowIntoDimensions.rbxlx`.
+
+- **Mapa de Primordial Isle:**
+  - plaza de lanzamiento con 6 plataformas y 6 pedestales por jugador;
+  - portal con vórtice;
+  - recorrido de 1000 m con 5 zonas, río con cascadas, volcán y cráter;
+  - barrera dimensional con la vista previa de Buccaneer Seas.
+- **Las 10 criaturas vóxel**, articuladas y animadas, y la cápsula.
+- **Lanzamiento con autoridad del servidor:**
+  - barra con franja dorada, PERFECT y racha;
+  - vuelo con cámara, carteles de zona y contador de distancia;
+  - choque y sobrecarga.
+- **Revelación por niveles** (§12.3):
+  - siluetas, tarjeta con descifrado de glifos y «1 entre N»;
+  - carteles de tamaño;
+  - barrido de mutación;
+  - insignia de NUEVO.
+- **Juego y progreso:**
+  - tiradas de rareza, tamaño y mutación;
+  - ingreso por segundo y exposición automática de las 6 mejores criaturas en la base;
+  - mejoras de Motor, Afinador y Estabilizador;
+  - Bestiario, Probabilidades y Ajustes;
+  - guardado con DataStore.
+- **Idiomas:** inglés y español completos (109 claves), con detección automática y selector.
+- **Panel DEV** (solo en Studio) para forzar rarezas, tamaños y mutaciones al grabar vídeos.
+- **Comprobaciones automáticas:**
+  - compilación de los 26 módulos;
+  - linter;
+  - referencias entre módulos;
+  - 355 pruebas de lógica, incluido un Monte Carlo de 400 000 tiradas que coincide con las tablas.
+
+**Pendiente:**
+
+1. **El propietario abre el lugar en Studio**, juega y graba las capturas y vídeos de la lista del `README.md`, más el FPS y los errores de *Output*.
+2. Corrijo lo que salga en Studio.
+3. ChatGPT revisa la calidad visual.
+4. Siguiente bloque: lobby, bases personales, tienda, audio gratuito de la Creator Store y pruebas en móvil.
+
+**Lo que no se ha comprobado todavía:**
+- el comportamiento real en Roblox;
+- el rendimiento;
+- el aspecto final con la iluminación de Roblox.
+
+Las vistas previas de Blender muestran la misma geometría, pero **no son capturas de Roblox**.
+
+> §19.1 a §19.3 son el plan de la v1.2. Sigue valiendo, con dos cambios: la «línea A» (PC3D) pasa a ser la revisión visual en Studio y la Fase 1 ya está empezada.
+
 
 ### 19.1 Condiciones
 - **0 €** hasta que haya presupuesto. Herramientas: Roblox Studio, Blender, Luau, Python, Rojo y Lune (todas gratuitas) y Claude Code. ChatGPT genera todas las referencias visuales.

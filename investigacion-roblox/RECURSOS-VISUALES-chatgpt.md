@@ -1,14 +1,19 @@
-# THROW INTO DIMENSIONS: lista definitiva de recursos visuales para ChatGPT (v1.1)
+# THROW INTO DIMENSIONS: lista definitiva de recursos visuales para ChatGPT (v1.2)
 
 > **Para quién:** ChatGPT, como director de arte, y el propietario, que aprueba.
 > **Qué es:** la lista **completa y priorizada** de todas las referencias visuales originales que necesita el juego: criaturas, mutaciones, mapas, portales, cápsulas, interfaces, tienda, vestíbulo, logotipo, marketing y secuencias cinematográficas.
 > **Reglas del proyecto:**
 > - **Claude no genera imágenes.**
-> - **No se producen en serie las 65 criaturas hasta aprobar la Prueba de Conversión 3D (PC3D, GDD §18.7).**
-> - Presupuesto actual: **0 €**. ChatGPT hace todas las referencias; los modelos los construye Claude en Blender.
-> - Basado en el GDD v1.2 (`GDD-throw-into-dimensions.md`).
+> - **No se piden lotes grandes hasta aprobar la revisión visual en Studio del prototipo de Primordial Isle (GDD §18.0.4 y §19.0).**
+> - Presupuesto actual: **0 €**. ChatGPT hace todas las referencias. Claude construye los modelos vóxel por código y los previsualiza en Blender.
+> - Basado en el GDD v1.3 (`GDD-throw-into-dimensions.md`).
 >
-> **Cambios de la v1.1:**
+> **Cambios de la v1.2 (decididos por el propietario):**
+> - **Estilo vóxel definitivo** (§2.4). Las imágenes *low-poly* y de vinilo ya entregadas solo sirven como referencia de concepto, color, distribución y composición.
+> - El paquete PC3D (§4.2) queda **cancelado**: el vóxel se convierte de forma directa. En su lugar, ChatGPT **revisa las capturas de Studio** (§4.2 nueva).
+> - Imágenes entregadas organizadas en `referencias-visuales/`, con su `INDEX.md`.
+>
+> **Histórico de la v1.1:**
 > - Ronda A hecha: el propietario eligió el **híbrido de *low-poly* estilizado y vinilo** («Faceted Vinyl»).
 > - Quitadas las reglas del estilo vóxel; nuevo texto de estilo en las plantillas (§2.4 y §3).
 > - **Nuevo paquete PC3D de 14 imágenes** (§4.2): es lo **único** que se pide ahora.
@@ -112,7 +117,23 @@ Las cifras son aproximadas: si alguna imagen hay que rehacerla, suben.
 - **S (pequeña)**, **M (mediana)**, **L (grande)** y **XL (colosal)**. El tamaño de cada criatura viene en su ficha (§8).
 - En las hojas ortográficas se indica con su escala respecto a la cápsula: S ≈ media cápsula, M ≈ una cápsula, L ≈ dos, XL ≈ tres o más.
 
-### 2.4 Estilo aprobado: «Faceted Vinyl» (híbrido de *low-poly* y vinilo)
+### 2.4 Estilo aprobado (v1.2): VÓXEL
+- **Criaturas cúbicas**, como en los vídeos de referencia y en la hoja vóxel aprobada (`referencias-visuales/01-estilo-voxel-definitivo/`).
+- **Ojos grandes** de 2×2 vóxeles con un punto de brillo.
+- **Proporciones:** cabezas grandes en las comunes; siluetas grandes y complejas en Legendarios y Míticos.
+- **Color:** paleta limitada, de 12 colores como máximo (16 en Legendarios y Míticos). El sombreado ligero por vóxel lo añade Claude en el motor.
+- **Partes luminosas** (lava, cristales, núcleos): color plano saturado; en el juego son Neon con Bloom.
+- **Entornos:** bloques escalonados de colores vivos, recorrido horizontal por zonas y portales dimensionales.
+- **Originalidad:** diseños propios; nada que recuerde a personajes de otros juegos.
+
+**Texto de estilo para los prompts** (sustituye a `[STYLE]` en todas las plantillas):
+```
+cute chunky voxel style (cubic blocks, like a colorful toy made of cubes), big 2x2 block eyes with a
+white highlight, limited flat palette, clean readable blocky silhouette, bright saturated colors,
+original design not resembling any existing game character.
+```
+
+### 2.4-bis (histórico v1.1) «Faceted Vinyl»: solo como referencia de concepto y color
 - **Superficies orgánicas** (cuerpo, cara, barriga, patas): **vinilo liso y brillante**, formas redondeadas tipo juguete coleccionable.
 - **Partes duras** (cuernos, garras, dientes, gemas, armaduras, huesos de las alas, rocas): **facetadas**, con caras planas y aristas limpias.
 - **Proporción por rareza** (vinilo/facetado): Común ~80/20 (mono y sencillo) · Raro y Épico ~50/50 · Legendario y Mítico ~30/70 (imponente y detallado) · Anomalías: rompen la regla a propósito.
@@ -122,7 +143,7 @@ Las cifras son aproximadas: si alguna imagen hay que rehacerla, suben.
 - **Entornos:** *low-poly* facetado con profundidad, vegetación e iluminación; **nada de cubos, vóxeles ni terrazas escalonadas.**
 - **Prohibido:** «Minecraft-like», bloques, píxeles, cuadrículas o superficies hechas de cubos.
 
-**Texto de estilo para los prompts** (sustituye a `[STYLE]` en todas las plantillas):
+Texto de estilo antiguo (ya no se usa):
 ```
 stylized low-poly vinyl toy style: smooth glossy vinyl body with rounded collectible-toy shapes,
 crisp faceted low-poly hard parts (horns, claws, teeth, gems, armor, rocks), limited flat palette,
@@ -211,7 +232,28 @@ Indicate camera moves with arrows, clean colored sketches in the approved style,
   - La cápsula se lee algo como un misil: se pide una variante con morro más redondo y un anillo luminoso (el propietario elige).
   - Aurelion ya es casi igual en los estilos 2 y 3: sirve de base directa para el híbrido.
 
-### 4.2 Paquete PC3D: Prueba de Conversión 3D (14 imágenes) ⬅️ **LO ÚNICO QUE SE PIDE AHORA**
+### 4.2 (v1.2) Revisión visual del prototipo ⬅️ **LO QUE TOCA AHORA**
+
+El prototipo 0.1.0 de Primordial Isle ya es jugable. Pasos:
+
+1. El propietario graba las capturas y vídeos de la lista del `throw-into-dimensions/README.md` (§4).
+2. Se los pasa a ChatGPT junto con `referencias-visuales/01-estilo-voxel-definitivo/`.
+3. ChatGPT responde, para cada captura, **qué cambiar**: color, proporción, efecto, legibilidad o composición.
+   - Si hace falta, propone una **referencia corregida** de un elemento concreto, solo de ese elemento.
+
+**Prompt sugerido para ChatGPT:**
+```
+You are the art director of "Throw into Dimensions!", a Roblox voxel collecting game. Attached: the approved
+voxel style sheet and real Roblox Studio screenshots/videos of the prototype. For each screenshot, list the
+top 3 visual fixes (color, proportions, readability, effects, composition) in priority order, and say which
+ones matter most for a first impression on TikTok. Be specific (which creature/part, which color).
+```
+
+**Después de la revisión** se piden por lotes pequeños de 3 a 5 imágenes:
+- la referencia vóxel de los elementos que falten: lobby, base personal, tienda e iconos de la UI;
+- después, la hoja vóxel de las 10 criaturas de Buccaneer Seas.
+
+### 4.2-bis (cancelado en la v1.2) Paquete PC3D: Prueba de Conversión 3D (14 imágenes)
 
 **Para qué sirve:** comprobar que puedo convertir las imágenes de ChatGPT en modelos 3D fieles y ligeros **antes** de pedir cientos de imágenes. Con estas 14 construyo la cápsula, Chomplet (Común) y Aurelion (Mítico, el caso más difícil).
 
@@ -505,7 +547,8 @@ La cápsula y Chomplet ya se hacen en la PC3D, así que salen de este lote.
 | Lote | Necesario antes de | Imágenes aprox. | Comentario |
 |---|---|---|---|
 | **P0, ronda A** | ✅ Hecha | 6 | Híbrido elegido |
-| **Paquete PC3D** | **Ya (diciembre)** | **14** | Prueba de conversión a 3D |
+| ~~Paquete PC3D~~ | Cancelado (v1.2) | 0 | El vóxel se convierte de forma directa |
+| **Revisión del prototipo** | **Ya (diciembre)** | 0 nuevas (revisión de capturas) | §4.2 |
 | P0, resto de la ronda B | Tras la PC3D (lo que no es modelo, en paralelo) | ~12 | Aprobación estética definitiva |
 | P1, lote 1 | Inicio de la Fase 1 | ~25 | Después de aprobar la PC3D |
 | P1, lote 2 | Inicio de la Fase 1 | ~120 | Los conceptos A primero y la producción B después |
@@ -518,7 +561,13 @@ La cápsula y Chomplet ya se hacen en la PC3D, así que salen de este lote.
 - **No hace falta tener todo un lote para empezar su fase:** basta con las imágenes de los primeros elementos. Por ejemplo, para la Fase 1 bastan la cápsula y Chomplet (de la PC3D), Volcanorex y el entorno de D1.
 - **No pedir cientos de imágenes antes de aprobar la PC3D.**
 
-## 10. Siguiente acción concreta
+## 10. Siguiente acción concreta (v1.2)
+1. El propietario abre `throw-into-dimensions/build/ThrowIntoDimensions.rbxlx` en Roblox Studio y graba la lista de capturas y vídeos del README.
+2. ChatGPT las revisa con el prompt de la §4.2.
+3. Claude aplica las correcciones.
+4. Se piden las siguientes referencias vóxel por lotes pequeños: lobby, base y tienda.
+
+*Plan anterior (v1.1, ya no aplica):*
 1. Pegar en ChatGPT la **§2.4** (estilo) y la **§4.2** y generar **PC3D-01 a PC3D-14**, adjuntando la imagen de la ronda A.
    - Orden recomendado: PC3D-01, después la cápsula (02-05), Chomplet (06-09) y Aurelion (10-14).
 2. El propietario elige la variante de la cápsula (PC3D-02) y sube las imágenes al repositorio en `arte/P0/PC3D/`.

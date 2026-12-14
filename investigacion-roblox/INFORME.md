@@ -22,7 +22,7 @@
 
 ## 1. Análisis de los tres vídeos que adjuntaste ✅
 
-Extraje los fotogramas de los tres vídeos a 1 fps. Las hojas de contacto están en `referencias-visuales/`.
+Extraje los fotogramas de los tres vídeos a 1 fps. Las hojas de contacto están en `referencias-visuales/00-videos-originales/`.
 
 ### Vídeo 1: @snipeforanimals, «RARER than being millionaire Btw ☠️» (38 s, vertical)
 **Juego:** *Snipe For Animals*, de Marde Studios. El usuario de TikTok coincide con el nombre del juego.

@@ -1,0 +1,4 @@
+std = "tid"
+
+[lints]
+multiple_statements = "allow"

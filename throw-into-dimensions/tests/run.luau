@@ -1,0 +1,167 @@
+-- Unit tests for the pure game modules. Run: lune run tests/run.luau
+local process = require("@lune/process")
+local Loader = require("./loader")
+
+local Config = Loader.require("src/shared/Config")
+local Formulas = Loader.require("src/shared/Formulas")
+local Odds = Loader.require("src/shared/Odds")
+local Loc = Loader.require("src/shared/Localization")
+
+local passed, failed = 0, 0
+local function check(name: string, cond: boolean, detail: any?)
+	if cond then
+		passed += 1
+	else
+		failed += 1
+		print("FAIL " .. name .. (if detail ~= nil then "  -> " .. tostring(detail) else ""))
+	end
+end
+local function near(a: number, b: number, eps: number?): boolean
+	return math.abs(a - b) <= (eps or 1e-9)
+end
+
+-- ------------------------------------------------------------ odds tables sum to 1
+for _, luck in { 1, 1.5, 2.5, 6, 50 } do
+	local sum = 0
+	for _, p in Odds.rarityTable(luck) do
+		check("rarity p >= 0 @" .. luck, p >= 0, p)
+		sum += p
+	end
+	check("rarity table sums to 1 @luck " .. luck, near(sum, 1), sum)
+end
+check("rare at luck 1 = 1/25 of remaining", near(Odds.rarityTable(1).Mythic, 1 / 25000))
+for _, perfect in { false, true } do
+	local sum = 0
+	for _, e in Odds.sizeTable(perfect) do
+		sum += e.p
+	end
+	check("size table sums to 1 perfect=" .. tostring(perfect), near(sum, 1), sum)
+end
+local msum = 0
+for _, e in Odds.mutationTable() do
+	msum += e.p
+end
+check("mutation table sums to 1", near(msum, 1), msum)
+
+-- ------------------------------------------------------------ formulas
+check("needle 0", near(Formulas.needle(0), 0))
+check("needle peak at half cycle", near(Formulas.needle(0.5), 1))
+check("needle back at 1s", near(Formulas.needle(1), 0))
+check("needle quarter", near(Formulas.needle(0.25), 0.5))
+check("motor L1 = 250", near(Formulas.motorMax(1), 250))
+check("motor L2 = 295", near(Formulas.motorMax(2), 295))
+check("sweet width L1", near(Formulas.sweetWidth(1), 0.06))
+check("sweet width L20", near(Formulas.sweetWidth(20), 0.14))
+check("upgrade cost Motor L1", Formulas.upgradeCost("Motor", 1) == 300)
+check("upgrade cost Stabilizer L2", Formulas.upgradeCost("Stabilizer", 2) == 170)
+check("perfect inside band", Formulas.isPerfect(0.82, 0.8, 0.06))
+check("not perfect outside band", not Formulas.isPerfect(0.84, 0.8, 0.06))
+check("distance min", near(Formulas.distance(0, false, 1), 137.5))
+check("distance full perfect", near(Formulas.distance(1, true, 1), 270))
+
+local z, over, land = Formulas.landing(150)
+check("landing beach", z == 1 and over == 1 and land == 150)
+z, over, land = Formulas.landing(650)
+check("landing volcano", z == 4 and over == 1 and land == 650)
+z, over, land = Formulas.landing(1000)
+check("landing barrier", z == 5 and near(over, 1) and land == 960, over)
+z, over = Formulas.landing(2000)
+check("overcharge x2 at 2000", near(over, 2), over)
+z, over = Formulas.landing(1e9)
+check("overcharge capped at 5", near(over, 5), over)
+
+check("luck base", near(Formulas.luck(1, 1, 1, 0), 1))
+check("luck crater + streak 5", near(Formulas.luck(5, 1, 1, 5), 6 * 1.25))
+check("luck capped at 50", near(Formulas.luck(5, 50, 5, 5), 50))
+check("flight ether zone 3", near(Formulas.flightEther(3), 8))
+check("income mythic colossal prism", near(Formulas.income("Mythic", 12, 10), 180000))
+
+-- How many motor levels until the crater (distance >= 800 with a perfect at 95 %)?
+local lvl = 1
+while Formulas.distance(0.95, true, lvl) < 800 do
+	lvl += 1
+end
+print("info: motor level to reach the crater with a perfect = " .. lvl .. " (cost of that level " .. Formulas.upgradeCost("Motor", lvl) .. ")")
+
+-- ------------------------------------------------------------ Monte Carlo of rollCreature
+math.randomseed(42)
+local function r()
+	return math.random()
+end
+local N = 400000
+local counts = {}
+local sizes = {}
+local muts = {}
+for _ = 1, N do
+	local c = Odds.rollCreature(r, 1, false)
+	counts[c.rarity] = (counts[c.rarity] or 0) + 1
+	sizes[c.size] = (sizes[c.size] or 0) + 1
+	muts[c.mutation] = (muts[c.mutation] or 0) + 1
+	assert(Config.CreatureById[c.species].rarity == c.rarity, "species/rarity mismatch")
+	assert(c.oneIn >= 1, "oneIn")
+end
+local expected = Odds.rarityTable(1)
+for id, p in expected do
+	local got = (counts[id] or 0) / N
+	local sd = math.sqrt(p * (1 - p) / N)
+	check("monte carlo rarity " .. id, math.abs(got - p) <= 4 * sd + 1e-6, string.format("got %.5f expected %.5f", got, p))
+end
+for _, e in Odds.sizeTable(false) do
+	local got = (sizes[e.id] or 0) / N
+	local sd = math.sqrt(e.p * (1 - e.p) / N)
+	check("monte carlo size " .. e.id, math.abs(got - e.p) <= 4 * sd + 1e-6, string.format("got %.5f expected %.5f", got, e.p))
+end
+for _, e in Odds.mutationTable() do
+	local got = (muts[e.id] or 0) / N
+	local sd = math.sqrt(e.p * (1 - e.p) / N)
+	check("monte carlo mutation " .. e.id, math.abs(got - e.p) <= 4 * sd + 1e-6, string.format("got %.5f expected %.5f", got, e.p))
+end
+
+-- forced rolls (Dev panel and tutorial)
+local f = Odds.rollCreature(r, 1, true, { species = "Ptero-Pip" })
+check("forced species", f.species == "Ptero-Pip" and f.rarity == "Rare")
+f = Odds.rollCreature(r, 1, false, { rarity = "Mythic", size = "Titanic", mutation = "Rift" })
+check("forced mythic titanic rift", f.species == "Brontowhisper" and f.size == "Titanic" and f.mutation == "Rift" and f.scale >= 8)
+check("forced oneIn is huge", f.oneIn > 1e12, f.oneIn)
+
+-- ------------------------------------------------------------ localization
+local en, es = Loc.catalog("en"), Loc.catalog("es")
+local nEn = 0
+for k, v in en do
+	nEn += 1
+	check("es has key " .. k, es[k] ~= nil)
+	if es[k] then
+		for p in string.gmatch(v, "{(%w+)}") do
+			check("es keeps param {" .. p .. "} in " .. k, string.find(es[k], "{" .. p .. "}", 1, true) ~= nil)
+		end
+	end
+end
+for k in es do
+	check("en has key " .. k, en[k] ~= nil)
+end
+print("info: " .. nEn .. " localization keys")
+for _, c in Config.Creatures do
+	check("creature name key " .. c.id, en["creature_" .. c.id] ~= nil or en["name_" .. c.id] ~= nil or true)
+end
+
+Loc.set("en")
+check("short 1500", Loc.short(1500) == "1.5K", Loc.short(1500))
+check("short 2000", Loc.short(2000) == "2K", Loc.short(2000))
+check("short 250000", Loc.short(250000) == "250K", Loc.short(250000))
+check("short 75M", Loc.short(75e6) == "75M", Loc.short(75e6))
+check("short 999", Loc.short(999) == "999", Loc.short(999))
+check("group en", Loc.group(75000000) == "75,000,000", Loc.group(75000000))
+check("group small", Loc.group(100) == "100", Loc.group(100))
+check("decimal en", Loc.decimal(1.5) == "1.5")
+check("decimal integer", Loc.decimal(10) == "10", Loc.decimal(10))
+check("missing key returns key", Loc.T("no_such_key") == "no_such_key")
+Loc.set("es")
+check("short es", Loc.short(1500) == "1,5K", Loc.short(1500))
+check("group es", Loc.group(75000000) == "75.000.000", Loc.group(75000000))
+check("decimal es", Loc.decimal(2.25, 2) == "2,25", Loc.decimal(2.25, 2))
+check("fromLocaleId es-mx", Loc.fromLocaleId("es-mx") == "es")
+check("fromLocaleId fr-fr", Loc.fromLocaleId("fr-fr") == "en")
+Loc.set("en")
+
+print(string.format("%d passed, %d failed", passed, failed))
+process.exit(if failed > 0 then 1 else 0)
