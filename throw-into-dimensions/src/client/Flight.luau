@@ -447,7 +447,7 @@ function Flight.seaEvents(d: number)
 		task.delay(delay, function()
 			puff(from, Color3.fromRGB(235, 235, 230), 18, 12, 3)
 			puff(from, Color3.fromRGB(255, 190, 90), 6, 8, 1.5)
-			Audio.play("sonic_boom", { pitch = 0.5, volume = 0.55 })
+			Audio.play("cannon", { pitch = 0.9 + math.random() * 0.2, volume = 0.7 })
 			CameraRig.shake(0.35, 0.2)
 			local ball = Instance.new("Part")
 			ball.Shape = Enum.PartType.Ball
@@ -486,7 +486,7 @@ function Flight.seaEvents(d: number)
 			nextBolt = clock + 0.9 + math.random() * 1.1
 			WorldFx.lightning()
 			flash(Color3.fromRGB(220, 230, 255), 0.35, 0.25)
-			Audio.play("barrier_crash", { pitch = 0.35, volume = 0.35 })
+			Audio.play("thunder", { pitch = 0.9 + math.random() * 0.2, volume = 0.6 })
 			CameraRig.shake(0.3, 0.2)
 		end
 		if whirl and not looked and not slowMo and d > -whirl.Position.Z - 20 and m > -whirl.Position.Z - 70 then
@@ -563,8 +563,8 @@ function Flight.dive(cap: Model, surface: Vector3, bed: Vector3, power: number, 
 	end
 	local up = Vector3.new(0, 1, 0)
 	-- 1. the splash
-	Audio.play("land_water", { volume = 1 })
-	Audio.play("sonic_boom", { pitch = 0.45, volume = 0.5 })
+	Audio.play("splash_big", { volume = 1 })
+	Audio.play("sonic_boom", { pitch = 0.45, volume = 0.4 })
 	CameraRig.shake(1.1 + power, 0.45)
 	CameraRig.kick(84)
 	Cinematic.slowmo(0.3, 0.35, 0.3)
@@ -604,7 +604,8 @@ function Flight.dive(cap: Model, surface: Vector3, bed: Vector3, power: number, 
 	end
 	-- 2. under the waves
 	underwater()
-	Audio.play("land_water", { volume = 0.4, pitch = 0.55 })
+	Audio.play("sea_reveal", { volume = 0.7 })
+	Audio.play("bubbles", { volume = 0.8 })
 	Cinematic.grade("neutral", 0.2)
 	for _ = 1, 26 do
 		bubble(surface - up * (1 + math.random() * 3) + Vector3.new(math.random() * 6 - 3, 0, math.random() * 6 - 3), 0.4 + math.random() * 0.9, 1.6)
@@ -765,8 +766,12 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	if result.boosted then
 		Hud.toast(T("luck_boost_left", { n = result.luckLeft }), 2.5, Color3.fromRGB(40, 110, 60))
 	end
-	Audio.music("flight", 0.6, true)
+	local seasFlight = (Config.dimDef(result.dim).index or 1) == 2
+	Audio.music(if seasFlight then "seas" else "flight", 0.6, true)
 	local wind = Audio.loop("wind_flight", 0.1)
+	if seasFlight then
+		Audio.ambience("amb_seas", 0.8) -- waves and gulls (the lobby loop puts its own back afterwards)
+	end
 
 	local spin = 0
 	local last = padCF.Position
@@ -837,7 +842,8 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 			ring(CFrame.new(wheelC) * CFrame.Angles(0, math.rad(90), 0), Color3.new(1, 1, 1), 8, 50, 0.6)
 		end)
 		puff(wheelC - Vector3.new(0, 4, 2), Color3.fromRGB(235, 252, 255), 46, 26, 3)
-		Audio.play("land_water", { volume = 0.6, pitch = 1.25 })
+		Audio.play("splash_big", { volume = 0.5, pitch = 1.3 })
+		Audio.play("gull", { volume = 0.5 })
 		last = Vector3.new(wheelC.X, startY, wheelC.Z + 2)
 	end
 

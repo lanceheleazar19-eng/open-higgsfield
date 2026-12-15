@@ -1308,7 +1308,7 @@ ACT_FN.Puffcannon = function(e, m, tt, s, h)
 			end
 			local f = fx()
 			if f.A then
-				f.A.play("sonic_boom", { at = e.model.PrimaryPart, pitch = 1.8, volume = 0.35 })
+				f.A.play("cannon", { at = e.model.PrimaryPart, pitch = 1.9, volume = 0.4 })
 			end
 		end
 	end
@@ -1428,7 +1428,7 @@ ACT_FN.Inkmaw = function(e, m, tt, s, h)
 		end
 		local f = fx()
 		if f.A then
-			f.A.play("land_water", { at = e.model.PrimaryPart, pitch = 0.7, volume = 0.7 })
+			f.A.play("bubbles", { at = e.model.PrimaryPart, pitch = 0.6, volume = 0.7 })
 		end
 	end
 end

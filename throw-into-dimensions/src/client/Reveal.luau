@@ -561,7 +561,7 @@ local function lowCam(ctx, height: number, lookY: number, k: number?)
 end
 
 local function splashAt(size: number)
-	Audio.play("land_water", { volume = 0.9, pitch = 0.8 })
+	Audio.play("splash_big", { volume = 0.9, pitch = 0.9 })
 	burst(STAGE + Vector3.new(0, 0.6, 0), Color3.fromRGB(235, 252, 255), math.floor(40 * size), 26 * size, 1.1, 30)
 	ring(STAGE + Vector3.new(0, 0.1, 0), Color3.fromRGB(225, 250, 255), 4, 40 * size, 0.8)
 	task.delay(0.12, function()
@@ -578,7 +578,7 @@ end
 
 local function stormBolt()
 	local b = part(Vector3.new(0.35, 40, 0.35), Color3.fromRGB(210, 225, 255), CFrame.new(STAGE + Vector3.new(math.random(-16, 16), 20, -14 + math.random(-4, 4))) * CFrame.Angles(0, 0, math.rad(math.random(-18, 18))))
-	Audio.play("barrier_crash", { pitch = 0.35, volume = 0.35 })
+	Audio.play("thunder", { pitch = 0.9 + math.random() * 0.25, volume = 0.5 })
 	task.delay(0.09, function()
 		b:Destroy()
 	end)
@@ -601,7 +601,8 @@ ENTRANCES.Bonewhale = function(ctx)
 	lowCam(ctx, 1.4, -h * 0.25, 0.95)
 	sinkCapsule(ctx, 0.45)
 	-- a glowing shadow far below, rising, with bubbles streaming up
-	Audio.play("creature_roar", { pitch = 0.42, volume = 0.6 })
+	Audio.play("whale_song", { volume = 0.9 })
+	Audio.play("sea_reveal", { volume = 0.6 })
 	local t = 0
 	while t < 1.0 and not skipping do
 		t += step()
@@ -649,7 +650,8 @@ ENTRANCES.Inkmaw = function(ctx)
 	local ink = part(Vector3.new(0.3, 2, 2), Color3.fromRGB(34, 12, 46), CFrame.new(STAGE + Vector3.new(0, -0.05, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
 	ink.Transparency = 0.25
 	UI.tween(ink, 0.8, { Size = Vector3.new(0.3, h * 4, h * 4) })
-	Audio.play("land_water", { volume = 0.5, pitch = 0.5 })
+	Audio.play("bubbles", { volume = 0.8, pitch = 0.7 })
+	Audio.play("sea_reveal", { volume = 0.6 })
 	local t = 0
 	while t < 0.8 and not skipping do
 		t += step()
@@ -720,7 +722,8 @@ ENTRANCES["Maelstrom Serpent"] = function(ctx)
 		end
 	end)
 	sinkCapsule(ctx, 0.4)
-	Audio.play("land_water", { volume = 0.6, pitch = 0.45 })
+	Audio.play("whirlpool", { volume = 0.9 })
+	Audio.play("thunder", { volume = 0.4, pitch = 0.8 })
 	local t = 0
 	while t < 0.9 and not skipping do
 		t += step()

@@ -175,6 +175,89 @@ def wind_flight() -> np.ndarray:
     return master(loopify(out, L, X), drive=1.0, target_rms=0.05)
 
 
+# ---- Buccaneer Seas: synth sea sounds (all made here from noise and sine waves)
+def gull_call(seed: int, calls: int = 3) -> np.ndarray:
+    """A gull: a falling, nasal 'kee-ow' a few times."""
+    r = np.random.default_rng(seed)
+    parts = []
+    t0 = 0.0
+    for _ in range(calls):
+        d = r.uniform(0.22, 0.34)
+        t = _t(d)
+        f0 = r.uniform(1500, 1900)
+        f = f0 * (1 - 0.35 * (t / d) ** 1.5) * (1 + 0.04 * np.sin(TAU * 32 * t))
+        ph = TAU * np.cumsum(f) / SR
+        voice = np.sin(ph) + 0.5 * np.sin(2 * ph) + 0.3 * np.sin(3 * ph)
+        env = np.sin(np.pi * np.clip(t / d, 0, 1)) ** 0.7
+        parts.append((band(voice * env, 2200, 0.8) * 0.5, t0))
+        t0 += d + r.uniform(0.05, 0.16)
+    return mixdown(*parts)
+
+
+def bubble_run(d: float, count: int, seed: int, lo: float = 500, hi: float = 1400) -> np.ndarray:
+    """Bubbles: short sine blips whose pitch jumps up as they leave (the classic bubble shape)."""
+    r = np.random.default_rng(seed)
+    out = np.zeros(int(d * SR))
+    for _ in range(count):
+        bd = r.uniform(0.03, 0.09)
+        t = _t(bd)
+        f0 = r.uniform(lo, hi)
+        f = f0 * (1 + 2.2 * t / bd)
+        b = np.sin(TAU * np.cumsum(f) / SR) * np.exp(-t * 40) * r.uniform(0.3, 1)
+        i = int(r.uniform(0, d - bd) * SR)
+        out[i: i + len(b)] += b[: len(out) - i]
+    return out
+
+
+def waves_layer(total: float, every: float, seed: int) -> np.ndarray:
+    """Waves rolling in and washing out: swells of low noise with a hiss on the crest."""
+    r = np.random.default_rng(seed)
+    n = int(total * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    k = 0.0
+    while k < total:
+        d = r.uniform(3.0, 4.6)
+        i0 = int(k * SR)
+        tt = np.arange(min(int(d * SR), n - i0)) / SR
+        env = np.sin(np.pi * np.clip(tt / d, 0, 1)) ** 2 * (tt / d < 0.6) + np.exp(-(tt - 0.6 * d) * 2.2) * (tt / d >= 0.6) * (np.sin(np.pi * 0.6) ** 2)
+        out[i0: i0 + len(tt)] += env * r.uniform(0.6, 1.0)
+        k += every * r.uniform(0.8, 1.2)
+    low = fft_filter(noise(total), lo=60, hi=700) * out
+    hiss = fft_filter(noise(total), lo=1800, hi=7000) * out ** 3 * 0.35
+    return (low + hiss) * (0.9 + 0.1 * np.sin(TAU * t / 9))
+
+
+def amb_seas() -> np.ndarray:
+    L, X = 24.0, 1.5
+    total = L + X
+    n = int(total * SR)
+    waves = np.vstack([waves_layer(total, 4.2, 11), waves_layer(total, 4.9, 12)]) * 0.55
+    wind = np.vstack([band(noise(total), 420, 0.8) * slow_lfo(total, 1 / 11, 0.4, 0.8, p) for p in (0, 2.1)]) * 0.18
+    out = waves + wind
+    r = np.random.default_rng(13)
+    for k in range(6):  # gulls overhead
+        g = gull_call(100 + k, int(r.integers(2, 4))) * 0.5
+        i0 = int(r.uniform(0, total - 1.5) * SR)
+        out[:, i0: i0 + len(g)] += to_stereo(g[: n - i0], float(r.uniform(-0.8, 0.8)))
+    for k in range(3):  # a ship's timbers creaking
+        c = creak(0.9, 200 + k) * 0.35
+        i0 = int(r.uniform(0, total - 1.2) * SR)
+        out[:, i0: i0 + len(c)] += to_stereo(c[: n - i0], float(r.uniform(-0.5, 0.5)))
+    return master(loopify(out, L, X), drive=1.0, target_rms=0.035)
+
+
+def creak(d: float, seed: int) -> np.ndarray:
+    """Wood under strain: stick-slip clicks whose rate glides, through a woody resonance."""
+    r = np.random.default_rng(seed)
+    t = _t(d)
+    rate = r.uniform(28, 45) * (1 + 0.6 * np.sin(np.pi * t / d))
+    ph = np.cumsum(rate) / SR
+    clicks = (np.diff(np.floor(ph), prepend=0) > 0).astype(float)
+    x = band(clicks + noise(d) * 0.02, r.uniform(600, 900), 3) + band(clicks, 1700, 4) * 0.5
+    return x * np.sin(np.pi * np.clip(t / d, 0, 1)) ** 0.5
+
+
 # ================================================================== sound effects (mono)
 def _t(d):
     return np.arange(int(d * SR)) / SR
@@ -321,9 +404,33 @@ def build_sfx() -> dict[str, np.ndarray]:
     S["creature_roar"] = sfx_reverb(np.tanh(growl * 2.0) * np.sin(np.pi * np.clip(tt / 0.9, 0, 1)) ** 0.6 * 0.6, 0.3, 1.2)
     S["creature_chirp"] = sweep(1200, 2200, 0.12) * np.sin(np.pi * _t(0.12) / 0.12) * 0.4
     S["creature_hop"] = sweep(220, 520, 0.14) * np.exp(-_t(0.14) * 12) * 0.5
+    # ---- Buccaneer Seas
+    tt = _t(1.6)
+    S["cannon"] = sfx_reverb(mixdown((boom(1.6, 48) * 0.9, 0), (fft_filter(noise(0.08), lo=400, hi=4000) * np.exp(-_t(0.08) * 30), 0),
+                                     (fft_filter(noise(1.2), lo=200, hi=1500) * np.exp(-_t(1.2) * 3) * 0.3, 0.05)), 0.4, 1.6)
+    splash = fft_filter(noise(1.6), lo=250, hi=6500) * (np.minimum(tt / 0.03, 1) * np.exp(-tt * 2.4)) * (0.7 + 0.3 * np.sin(TAU * 6 * tt))
+    S["splash_big"] = sfx_reverb(mixdown((splash * 0.8, 0), (kick(1.3) * 0.7, 0), (bubble_run(1.0, 14, 21, 700, 2000) * 0.25, 0.35)), 0.3, 1.2)
+    S["bubbles"] = sfx_reverb(bubble_run(1.0, 26, 22), 0.35, 1.0)
+    rumble = fft_filter(noise(3.0), lo=25, hi=220) * (np.minimum(_t(3.0) / 0.15, 1) * np.exp(-_t(3.0) * 1.1)) * (0.7 + 0.3 * np.sin(TAU * 3.3 * _t(3.0)))
+    S["thunder"] = sfx_reverb(mixdown((fft_filter(noise(0.12), lo=1200) * np.exp(-_t(0.12) * 25) * 0.12, 0), (np.tanh(rumble * 0.6) * 2.2, 0.04)), 0.4, 2.0)
+    tw = _t(2.2)
+    swirl = np.zeros(len(tw))
+    nz = noise(2.2)
+    for k, f in enumerate((300, 500, 800)):  # three bands whose levels rotate
+        swirl += band(nz, f, 1.5) * (0.5 + 0.5 * np.sin(TAU * 1.4 * tw + k * 2.1)) ** 2
+    S["whirlpool"] = sfx_reverb((swirl + band(nz, 120, 1) * 0.6) * np.sin(np.pi * np.clip(tw / 2.2, 0, 1)) ** 0.8, 0.35, 1.5)
+    S["gull"] = gull_call(31, 3)
+    S["creak"] = creak(0.9, 41)
+    tr = _t(1.6)
+    S["sea_reveal"] = sfx_reverb(mixdown((fft_filter(noise(1.6), hi=500) * np.sin(np.pi * np.clip(tr / 1.6, 0, 1)) ** 2 * 0.8, 0),
+                                         (bubble_run(1.4, 30, 23, 350, 1100) * 0.6, 0.1), (boom(1.4, 40) * 0.6, 0.9)), 0.45, 2.0)
+    tws = _t(2.6)
+    fws = 190 * (1 + 0.6 * np.sin(np.pi * np.clip(tws / 2.6, 0, 1)) - 0.25 * (tws / 2.6) ** 2) * (1 + 0.015 * np.sin(TAU * 5 * tws))
+    phw = TAU * np.cumsum(fws) / SR
+    S["whale_song"] = sfx_reverb((np.sin(phw) + 0.35 * np.sin(2 * phw) + 0.12 * np.sin(3.01 * phw)) * np.sin(np.pi * np.clip(tws / 2.6, 0, 1)) ** 0.6 * 0.5, 0.6, 2.5)
     for k, v in S.items():
         v = fade(np.asarray(v, dtype=float), 0.001, 0.01)
-        S[k] = normalize(v, 0.9) * {"ui_hover": 0.5, "ether_tick": 0.5, "count_tick": 0.75, "mutation_spin": 0.6, "charge_loop": 0.7}.get(k, 1.0)
+        S[k] = normalize(v, 0.9) * {"ui_hover": 0.5, "ether_tick": 0.5, "count_tick": 0.75, "mutation_spin": 0.6, "charge_loop": 0.7, "gull": 0.45, "creak": 0.7}.get(k, 1.0)
     return S
 
 
@@ -482,6 +589,8 @@ def main():
         ("amb_sanctuary", amb_sanctuary, {"loop": True, "volume": 0.4, "group": "Ambience"}),
         ("amb_portal", amb_portal, {"loop": True, "volume": 0.45, "group": "Ambience"}),
         ("wind_flight", wind_flight, {"loop": True, "volume": 0.35, "group": "Ambience"}),
+        ("seas", song("seas"), {"loop": True, "volume": 0.5}),
+        ("amb_seas", amb_seas, {"loop": True, "volume": 0.4, "group": "Ambience"}),
     ]
     pieces = []
     for name, fn, meta in music:

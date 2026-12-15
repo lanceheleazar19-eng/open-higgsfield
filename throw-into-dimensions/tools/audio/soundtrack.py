@@ -9,6 +9,7 @@ every piece, each in its own colour:
   lab          Capsule Lab           104 BPM  A minor   synth arpeggios, FM piano, vibraphone, pads
   sanctuary    Creature Sanctuary     80 BPM  F major   kalimba, nylon guitar, harp, ocarina, strings
   flight       Into the Dimension    150 BPM  D major   string ostinato, horns, trumpets, timpani, choir
+  seas         Buccaneer Seas        104 BPM  D dorian  shanty: accordion, fiddle, tuba, crew choir, whistle
   reveal_build Odds counter          120 BPM  D minor   tremolo strings, timpani pulse, clock ticks
   cue_legendary / cue_mythic / cue_anomaly: one-shots timed to the reveal cinematics (Reveal.luau)
 
@@ -546,6 +547,68 @@ def flight() -> Song:
     return s
 
 
+# ================================================================== BUCCANEER SEAS: the shanty
+# D dorian at 104 BPM: stomps and claps, an oom-pah tuba, accordion on the off-beats and a fiddle
+# with the main theme; the B section is the crew singing the answer (choir "ahs" in octaves); the C
+# section is a reel: the fiddle runs in 16ths while the accordion takes the theme an octave down.
+DORIAN = [0, 2, 3, 5, 7, 9, 10]
+
+
+def seas() -> Song:
+    s = Song("seas", 104, 24, seed=77)
+    s.reverb.update(room_size=0.5, level=0.7)
+    s.master_comp.update(threshold_db=-15, ratio=2.4)
+    T = m("D4")
+    A = ["Dm", "Am", "G", "Em", "Dm", "G", ("Am", "Dm"), "Dm"]
+    B = ["Dm", "G7", "F", "C", ("Dm", "G"), "G", ("Am", "G"), ("F", "Am")]
+    form = [A, B, A]
+    kit = s.part("kit", 0, drum=True, vol=0.85, verb=0.12)
+    tuba = s.part("tuba", 58, vol=0.95, pan=0.05, verb=0.12)
+    acc = s.part("accordion", 21, vol=0.75, pan=0.3, verb=0.25)
+    acc_mel = s.part("accordion_melody", 21, vol=0.8, pan=0.2, verb=0.25)
+    fid = s.part("fiddle", 110, vol=1.05, pan=-0.3, verb=0.3)
+    fid2 = s.part("fiddle2", 40, vol=0.55, pan=-0.15, verb=0.3)
+    crew = s.part("crew", 52, vol=0.85, verb=0.4, hp=120)
+    crew_lo = s.part("crew_low", 53, vol=0.7, verb=0.4, hp=90)
+    whistle = s.part("whistle", 72, vol=0.45, pan=0.4, verb=0.35)
+    for sec, ch in enumerate(form):
+        b0 = sec * 8
+        s.harmony += [(b, d, sym) for b, d, sym, _ in each(ch, b0)]
+        for b, d, sym, _ in each(ch, b0):
+            r = bass_note(sym, m("D2"), m("C#3"))
+            fifth = fifth_of(sym, r)
+            # oom-pah: tuba on the beats, accordion chords on the off-beats
+            for t in range(int(d)):
+                tuba.n(b + t, r if t % 2 == 0 else fifth, .45, 100 if t % 2 == 0 else 84)
+                acc.chord(b + t + .5, voicing(sym, m("A3"), m("F4")), .35, 74 if sec != 1 else 66)
+            if sec == 1:
+                crew_lo.chord(b, voicing(sym, m("D3"), m("A3")), d - .1, 62)
+            if sec == 2:  # the reel: 16th-note runs over the chord
+                vv = voicing(sym, m("D5"), m("D6"))
+                for k in range(int(d * 4)):
+                    note = vv[(0, 1, 2, 1, 3, 2, 1, 0)[k % 8] % len(vv)]
+                    fid.n(b + k * .25, note, .22, 92 if k % 4 == 0 else 74)
+        for bar in range(8):
+            bb = (b0 + bar) * 4
+            pattern(kit, bb, KICK, "x.......x.......", 104)  # stomp
+            pattern(kit, bb, CLAP, "....x.......x...", 92)
+            pattern(kit, bb, TAMB, "x.x.x.x.x.x.x.x.", 66, accent=10)
+            if sec >= 1:  # a bodhran-like roll on the low tom
+                pattern(kit, bb, TOM_LO, "x..x..x.x..x..x.", 70)
+        kit.n(b0 * 4, CRASH, 2, 96)
+    melody(fid, 0, THEME_A, T, DORIAN, vel=96, legato=0.85)
+    melody(whistle, 0, THEME_A, T, DORIAN, vel=70, octave=1, legato=0.8)
+    melody(crew, 8, THEME_B, T, DORIAN, vel=96, octave=-1, legato=0.9)
+    melody(crew, 8, THEME_B, T, DORIAN, vel=84, legato=0.9)
+    harmony_line(fid2, 8, THEME_B, T, DORIAN, vel=78)
+    melody(acc_mel, 16, THEME_A, T, DORIAN, vel=96, octave=-1, legato=0.88)
+    melody(whistle, 16, THEME_A, T, DORIAN, vel=72, octave=1, legato=0.8)
+    fill(kit, 7 * 4 + 2, "tom", 100)
+    fill(kit, 15 * 4 + 2, "tom", 100)
+    fill(kit, 23 * 4 + 2, "snare", 96)
+    return s
+
+
 # ================================================================== reveal counter (loops while the odds climb)
 def reveal_build() -> Song:
     s = Song("reveal_build", 120, 4, seed=66)
@@ -737,6 +800,7 @@ TRACKS = {
     "lab": (lab, "loop"),
     "sanctuary": (sanctuary, "loop"),
     "flight": (flight, "loop"),
+    "seas": (seas, "loop"),
     "reveal_build": (reveal_build, "loop"),
     "cue_legendary": (cue_legendary, "oneshot"),
     "cue_mythic": (cue_mythic, "oneshot"),

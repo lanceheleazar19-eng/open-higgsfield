@@ -737,6 +737,9 @@ task.spawn(function()
 				if Training.active and Training.frenzy then
 					track = "flight" -- FRENZY: the fast track takes over while it lasts
 				end
+				if track == "lobby" and State.dimIndex() == 2 then
+					track = "seas" -- the plaza plays the shanty while you sail the Buccaneer Seas
+				end
 				if Audio.currentMusic() ~= track then
 					Audio.music(track, 1.6)
 				end
