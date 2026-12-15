@@ -108,12 +108,6 @@ function Hud.build(parent: Frame)
 		max = 18,
 	})
 	refs.setPumpBar = setPump
-	-- precision target chip (skill challenge): shown once the player has a target
-	local tchip = UI.frame(canvas, { size = UDim2.fromOffset(200, 40), pos = UDim2.fromOffset(330, 198), color = Color3.fromRGB(200, 40, 60), radius = 14, strokeSize = 3, z = 2, name = "TargetChip" })
-	UI.gradient(tchip, Color3.fromRGB(255, 90, 90), Color3.fromRGB(170, 20, 50), 90)
-	refs.target = UI.text(tchip, { text = "", size = UDim2.new(1, -16, 1, -8), pos = UDim2.fromOffset(8, 4), max = 22, z = 3 })
-	refs.targetChip = tchip
-	tchip.Visible = false
 	table.insert(hideInFlight, pumpBack)
 	UI.icon(pumpBack, "pump", { size = UDim2.fromOffset(34, 34), pos = UDim2.new(0, -24, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 6 })
 
@@ -283,6 +277,20 @@ function Hud.build(parent: Frame)
 	UI.corner(sweet, 6)
 	sweet.Parent = bar
 	refs.sweet = sweet
+	-- precision target: the power band that lands on the target without PERFECT (no extra HUD chip)
+	local tband = Instance.new("Frame")
+	tband.Name = "TargetBand"
+	tband.AnchorPoint = Vector2.new(0.5, 0.5)
+	tband.BackgroundColor3 = Color3.fromRGB(255, 60, 80)
+	tband.BackgroundTransparency = 0.25
+	tband.BorderSizePixel = 0
+	tband.ZIndex = 3
+	tband.Visible = false
+	UI.stroke(tband, 2, Color3.new(1, 1, 1), Enum.ApplyStrokeMode.Border)
+	UI.corner(tband, 4)
+	tband.Parent = bar
+	local tlabel = UI.text(tband, { text = "🎯", size = UDim2.fromOffset(34, 34), pos = UDim2.new(0, -6, 0.5, 0), anchor = Vector2.new(1, 0.5), max = 28, z = 5 })
+	refs.targetBand, refs.targetLabel = tband, tlabel
 	local needle = Instance.new("Frame")
 	needle.Name = "Needle"
 	needle.BackgroundColor3 = Color3.new(1, 1, 1)
@@ -398,6 +406,8 @@ function Hud.build(parent: Frame)
 		})
 	end
 	refs.reachMark = UI.frame(track, { size = UDim2.fromOffset(6, 34), pos = UDim2.fromScale(0.25, 0.5), anchor = Vector2.new(0.5, 0.5), color = Color3.new(1, 1, 1), radius = 3, strokeSize = 2, z = 3 })
+	refs.targetTick = UI.text(track, { text = "🎯", size = UDim2.fromOffset(30, 30), pos = UDim2.fromScale(0, -0.4), anchor = Vector2.new(0.5, 1), max = 26, z = 3 })
+	refs.targetTick.Visible = false
 	refs.flightDot = UI.frame(track, { size = UDim2.fromOffset(30, 30), pos = UDim2.fromScale(0, 0.5), anchor = Vector2.new(0.5, 0.5), color = Color3.new(1, 1, 1), radius = 15, strokeSize = 4, z = 4 })
 	UI.icon(refs.flightDot, "capsule", { size = UDim2.fromScale(0.9, 0.9), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 5 })
 	refs.speed = UI.text(flight, {
@@ -487,17 +497,35 @@ function Hud.refresh(p)
 	refs.streak.Text = "🔥 " .. T("streak", { n = p.streak or 0 })
 	refs.dest.Text = "🌀 " .. T("dim_PrimordialIsle")
 	refs.reachMark.Position = UDim2.fromScale(math.clamp((p.reach or 0) / Config.Dimension.length, 0, 1), 0.5)
-	refs.targetChip.Visible = p.target ~= nil
-	if p.target then
-		local txt = "🎯 " .. T("target_hud", { m = Loc.group(p.target) })
-		if refs.target.Text ~= txt then
-			refs.target.Text = txt
-			UI.pop(refs.targetChip)
-		end
+	Hud.updateTarget(p)
+end
+
+-- power needed to land at `m` without PERFECT (Formulas.distance: reach x (0.55 + 0.45 x power))
+local function powerFor(m: number, reach: number): number
+	return math.clamp((m / math.max(reach, 1) - 0.55) / 0.45, 0, 1)
+end
+
+local barOn = false
+function Hud.updateTarget(p)
+	local m, reach = p and p.target, p and p.reach
+	refs.targetTick.Visible = m ~= nil
+	if not m or not reach then
+		refs.targetBand.Visible = false
+		return
 	end
+	local tol = p.targetTol or 8
+	local lo, hi = powerFor(m - tol, reach), powerFor(m + tol, reach)
+	refs.targetBand.Position = UDim2.fromScale(0.5, 1 - (lo + hi) / 2)
+	refs.targetBand.Size = UDim2.new(1.15, 0, math.max(hi - lo, 0.02), 0)
+	refs.targetBand.Visible = barOn
+	refs.targetLabel.Text = "🎯 " .. T("target_hud", { m = Loc.group(m) })
+	refs.targetLabel.Size = UDim2.fromOffset(170, 30)
+	refs.targetTick.Position = UDim2.fromScale(math.clamp(m / Config.Dimension.length, 0, 1), -0.4)
 end
 
 function Hud.setBarVisible(on: boolean)
+	barOn = on
+	Hud.updateTarget(State.profile)
 	refs.sweet.Visible = on
 	refs.needle.Visible = on
 	refs.powerPct.Visible = on

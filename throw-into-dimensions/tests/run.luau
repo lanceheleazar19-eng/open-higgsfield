@@ -213,7 +213,7 @@ do
 		check("target tolerance " .. strength, Formulas.targetTolerance(strength) >= Config.Target.tolMin)
 	end
 	check("target reward streak", Formulas.targetReward(10, 3) == 3 * math.max(Config.Target.rewardMin, 10 * Config.Target.rewardSeconds))
-	check("target reward cap x5", Formulas.targetReward(0, 9) == 5 * Config.Target.rewardMin)
+	check("target reward streak cap", Formulas.targetReward(0, 9) == Config.Target.streakCap * Config.Target.rewardMin)
 	-- bestiary entries metric: 1 per species + 1 per size and mutation recorded
 	local dE = { bestiary = { Chomplet = { count = 4, sizes = { Normal = true, Big = true, Huge = true }, mutations = { Aureate = true } }, Mossback = { count = 1, sizes = { Normal = true }, mutations = {} } } }
 	check("entries metric", Progress.metric(dE, "entries") == 5, Progress.metric(dE, "entries"))

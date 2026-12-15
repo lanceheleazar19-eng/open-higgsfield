@@ -33,8 +33,12 @@ Config.Target = {
 	tolFrac = 0.035, -- tolerance = 3.5 % of the reach, at least `tolMin` metres
 	tolMin = 8,
 	missesBeforeNew = 8,
-	rewardSeconds = 30, -- seconds of Sanctuary income (at least rewardMin), x the bullseye streak up to 5
+	-- reward = seconds of Sanctuary income (at least rewardMin) x the bullseye streak (capped).
+	-- Balanced with a streak model: one launch cycle is ~13 s, so a player hitting 30 % of targets
+	-- earns ~+35 % income and a 50 % hitter ~+80 % (it was +100 % / +220 % at 30 s and x5).
+	rewardSeconds = 12,
 	rewardMin = 80,
+	streakCap = 3,
 }
 Config.RarityIndex = {} :: { [string]: number }
 for i, r in Config.Rarities do

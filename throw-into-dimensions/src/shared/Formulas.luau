@@ -112,7 +112,7 @@ end
 
 function Formulas.targetReward(perSec: number, streak: number): number
 	local T = Config.Target
-	return math.floor(math.max(T.rewardMin, perSec * T.rewardSeconds) * math.min(math.max(streak, 1), 5))
+	return math.floor(math.max(T.rewardMin, perSec * T.rewardSeconds) * math.min(math.max(streak, 1), T.streakCap))
 end
 
 function Formulas.flightEther(zone: number): number
