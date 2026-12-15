@@ -521,6 +521,25 @@ SIDE = {
 }
 
 
+LOD_NEAR, LOD_FAR = 100, 180  # studs from the flight line: 8-stud cells beyond NEAR, 16-stud beyond FAR
+
+
+def lod_far():
+    """Coarser terrain far from the flight line (copy each 2x2 / 4x4 block from its corner cell).
+    The capsule flies along path_x, so these cells are always seen from a distance; the greedy
+    mesher then merges each block into one box (about -30 % terrain Parts)."""
+    for i in range(NX):
+        for j in range(NZ):
+            x, z = cell_center(i, j)
+            if z > -40:
+                continue  # the lobby keeps full detail
+            d = abs(x - path_x(-z))
+            b = 4 if d > LOD_FAR else (2 if d > LOD_NEAR else 1)
+            if b > 1:
+                i0, j0 = i - i % b, j - j % b
+                H[i][j], TOP[i][j], STYLE[i][j], FLAG[i][j] = H[i0][j0], TOP[i0][j0], STYLE[i0][j0], FLAG[i0][j0]
+
+
 def voxelize():
     """Exposed voxels only: each column is filled from its lowest neighbour up to its top."""
     vox = {}
@@ -544,9 +563,9 @@ def voxelize():
                 if k == kt:
                     key = tp
                 elif k == kt - 1 and tp not in ("lava", "crust", "ccrack"):
-                    key = sub if STYLE[i][j] in ("grass", "lobby", "stone") and tp in ("grass", "grass2", "grass3", "jgrass", "jgrass2", "moss") else strata[(k // 3) % len(strata)]
+                    key = sub if STYLE[i][j] in ("grass", "lobby", "stone") and tp in ("grass", "grass2", "grass3", "jgrass", "jgrass2", "moss") else strata[(k // 4) % len(strata)]
                 else:
-                    key = strata[(k // 3) % len(strata)]
+                    key = strata[(k // 4) % len(strata)]
                 if tp == "lava" and k == kt:
                     key = "lava"
                 vox[(i, k, j)] = (key, grp)
@@ -1125,7 +1144,7 @@ def export(prop_models):
     models = {}
     for name in prop_models:
         mdl = worldprops.PROPS[name]()
-        mdl.speckle_scale = 0.15
+        mdl.speckle_scale = 0.05  # less colour noise = fewer Parts (props are seen at a distance)
         boxes = mdl.mesh()
         keys = sorted({b["key"] for b in boxes})
         pal = []
@@ -1147,6 +1166,7 @@ def export(prop_models):
 
 def main():
     build_heightmap()
+    lod_far()
     dress_course()  # may carve pools into the heightmap
     vox = voxelize()
     nterr = greedy(vox, C, S, C, X0, 0, Z0)
