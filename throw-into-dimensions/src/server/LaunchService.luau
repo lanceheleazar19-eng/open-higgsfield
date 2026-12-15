@@ -87,6 +87,7 @@ local function onRelease(player: Player, id: string, clientTime: number)
 	end
 
 	local distance = Formulas.distance(power, perfect, d.strength)
+	local strengthBefore = d.strength
 	local zone, overcharge, landAt = Formulas.landing(distance, d.tracks.Range)
 	if perfect then
 		d.streak += 1
@@ -174,6 +175,40 @@ local function onRelease(player: Player, id: string, clientTime: number)
 	if stored == "placed" then
 		ProgressService.event(player, "place", 1)
 	end
+
+	-- precision target (skill challenge)
+	local target = nil
+	if not tutorial and d.target then
+		local tol = Formulas.targetTolerance(strengthBefore)
+		local err = distance - d.target.m
+		local hit = math.abs(err) <= tol and overcharge <= 1
+		local st = d.stats
+		target = { m = d.target.m, err = math.floor(err + 0.5), hit = hit, tol = math.floor(tol + 0.5) }
+		if hit then
+			st.bullseyes += 1
+			st.bullseyeStreak += 1
+			st.bestBullseyeStreak = math.max(st.bestBullseyeStreak, st.bullseyeStreak)
+			local reward = Formulas.targetReward(Sync.incomePerSecond(d), st.bullseyeStreak)
+			d.ether += reward
+			target.reward, target.streak = reward, st.bullseyeStreak
+			ProgressService.event(player, "bullseye", 1)
+			ProgressService.event(player, "ether", reward)
+			d.target = nil
+		else
+			st.bullseyeStreak = 0
+			d.target.misses += 1
+			if d.target.misses >= Config.Target.missesBeforeNew then
+				d.target = nil
+			end
+		end
+	end
+	if not d.target and d.launches >= Config.Target.unlockLaunches then
+		local m = Formulas.targetPick(roll, d.strength)
+		d.target = if m then { m = m, misses = 0 } else nil
+	end
+	if target then
+		target.next = d.target and d.target.m
+	end
 	task.defer(Sync.push, player)
 	task.defer(ProgressService.check, player)
 	return {
@@ -197,6 +232,7 @@ local function onRelease(player: Player, id: string, clientTime: number)
 		record = comp.record,
 		serverBest = comp.serverBest,
 		boosted = boost > 1,
+		target = target,
 		luckLeft = d.boosts.luckLaunches,
 		pity = d.pity,
 	}

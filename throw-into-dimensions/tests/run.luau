@@ -202,6 +202,18 @@ do
 	check("smart pity with every species known still gives an Epic", ak.rarity == "Epic" and ak.pity == true)
 	local np = Odds.rollCreature(function() return 0.999 end, 1, false, nil, { Epic = 0, Legendary = 0 }, { [epics[1].id] = { count = 1 } })
 	check("no pity: species roll unchanged", np.pity == false)
+	-- precision target: always reachable without PERFECT and on the course
+	for _, strength in { 10000, 40000, 100000, 175000, 1e7 } do
+		local reach = Formulas.maxReach(strength)
+		for _, u in { 0, 0.5, 0.999 } do
+			local m = Formulas.targetPick(function() return u end, strength)
+			check("target reachable " .. strength .. " " .. u, m == nil or (m >= reach * 0.58 and m <= reach + 0.5 and m <= Config.Dimension.length - 59), m)
+			check("target exists early " .. strength, strength > 175000 or m ~= nil)
+		end
+		check("target tolerance " .. strength, Formulas.targetTolerance(strength) >= Config.Target.tolMin)
+	end
+	check("target reward streak", Formulas.targetReward(10, 3) == 3 * math.max(Config.Target.rewardMin, 10 * Config.Target.rewardSeconds))
+	check("target reward cap x5", Formulas.targetReward(0, 9) == 5 * Config.Target.rewardMin)
 	-- bestiary entries metric: 1 per species + 1 per size and mutation recorded
 	local dE = { bestiary = { Chomplet = { count = 4, sizes = { Normal = true, Big = true, Huge = true }, mutations = { Aureate = true } }, Mossback = { count = 1, sizes = { Normal = true }, mutations = {} } } }
 	check("entries metric", Progress.metric(dE, "entries") == 5, Progress.metric(dE, "entries"))
@@ -242,7 +254,7 @@ do
 			both(k .. "_" .. id)
 		end
 	end
-	check("38 achievements", #Progress.Achievements == 38, #Progress.Achievements)
+	check("42 achievements", #Progress.Achievements == 42, #Progress.Achievements)
 	-- every cosmetic except the defaults can be earned
 	for _, id in Progress.TrailOrder do
 		check("trail earnable " .. id, id == "Default" or unlockSeen["trail" .. id] == true)

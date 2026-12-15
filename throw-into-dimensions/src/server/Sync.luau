@@ -78,6 +78,8 @@ function Sync.snapshot(player: Player)
 		perfects = d.perfects,
 		streak = d.streak,
 		bestDistance = d.bestDistance,
+		target = d.target and d.target.m,
+		targetTol = Formulas.targetTolerance(d.strength),
 		reps = d.reps,
 		bestiary = d.bestiary,
 		settings = d.settings,

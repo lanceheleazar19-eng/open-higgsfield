@@ -196,6 +196,9 @@ local function onDev(player: Player, action: any, arg: any)
 			end
 		end
 		Sync.devForce[player] = f
+	elseif action == "target_new" then
+		local m = Formulas.targetPick(math.random, d.strength)
+		d.target = if m then { m = m, misses = 0 } else nil
 	elseif action == "clear" then
 		Sync.devForce[player] = nil
 	elseif action == "quests" then

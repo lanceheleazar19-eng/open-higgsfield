@@ -12,6 +12,7 @@ local CourseData = require(Shared.Generated.CourseData)
 local Progress = require(Shared.Progress)
 
 local Creatures = require(script.Parent.Creatures)
+local State = require(script.Parent.State)
 
 local T = Loc.T
 local WorldFx = {}
@@ -361,6 +362,59 @@ local function flock()
 	end
 end
 
+-- ---------------------------------------------------------------- precision target marker
+-- a red/white target disc on the course at the target distance, with a light beam seen from the pads
+local targetModel: Model? = nil
+local targetAt: number? = nil
+local targetBeam: BasePart? = nil
+local function setTarget(m: number?, tol: number?)
+	if m == targetAt then
+		return
+	end
+	targetAt = m
+	if targetModel then
+		targetModel:Destroy()
+		targetModel = nil
+	end
+	if not m or not WorldFx.fxFolder then
+		return
+	end
+	local x, ground, water = WorldFx.lineAt(m)
+	local y = (if water then CourseData.seaLevel else ground) + 0.4
+	local r = math.max(tol or 10, 6)
+	local mdl = Instance.new("Model")
+	mdl.Name = "PrecisionTarget"
+	local colors = { Color3.fromRGB(235, 40, 60), Color3.new(1, 1, 1), Color3.fromRGB(235, 40, 60), Color3.fromRGB(255, 220, 60) }
+	for i, c in colors do
+		local d = neon(Vector3.new(0.4 + i * 0.05, r * 2 * (1 - (i - 1) * 0.25), r * 2 * (1 - (i - 1) * 0.25)), c, 0.15, Enum.PartType.Cylinder)
+		d.Material = Enum.Material.SmoothPlastic
+		d.CFrame = CFrame.new(x, y + i * 0.05, -m) * CFrame.Angles(0, 0, math.rad(90))
+		d.Parent = mdl
+	end
+	local beam = neon(Vector3.new(3, 120, 3), Color3.fromRGB(255, 80, 90), 0.65)
+	beam.CFrame = CFrame.new(x, y + 60, -m)
+	beam.Parent = mdl
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(220, 60)
+	bb.StudsOffsetWorldSpace = Vector3.new(0, 128, 0)
+	bb.AlwaysOnTop = true
+	bb.MaxDistance = 2000
+	bb.Adornee = beam
+	local lbl = Instance.new("TextLabel")
+	lbl.BackgroundTransparency = 1
+	lbl.Size = UDim2.fromScale(1, 1)
+	lbl.Font = Enum.Font.FredokaOne
+	lbl.TextScaled = true
+	lbl.TextColor3 = Color3.new(1, 1, 1)
+	lbl.TextStrokeTransparency = 0
+	lbl.Text = "🎯 " .. Loc.group(m) .. " m"
+	lbl.Parent = bb
+	bb.Parent = beam
+	mdl.Parent = WorldFx.fxFolder
+	targetModel = mdl
+	targetBeam = beam
+end
+
 function WorldFx.start()
 	local folder = workspace:WaitForChild("World", 30) :: Folder
 	WorldFx.folder = folder
@@ -370,6 +424,15 @@ function WorldFx.start()
 	fx.Parent = workspace
 	WorldFx.fxFolder = fx
 	buildPortal(fx)
+	setTarget(State.profile and State.profile.target, State.profile and State.profile.targetTol)
+	State.onChanged(function(p)
+		setTarget(p and p.target, p and p.targetTol)
+	end)
+	WorldFx.addAnimation(function(_, t)
+		if targetBeam and targetBeam.Parent then
+			targetBeam.Transparency = 0.6 + 0.15 * math.sin(t * 3)
+		end
+	end)
 	buildLabShowcase()
 	flock()
 	boardTitles()

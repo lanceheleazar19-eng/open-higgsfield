@@ -632,6 +632,21 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 			hold += RunService.RenderStepped:Wait()
 		end
 	end
+	local tg = result.target
+	if tg then
+		if tg.hit then
+			slam(T("bullseye"), Color3.fromRGB(255, 90, 90), 0.25, 104, 1.0)
+			Audio.play("perfect")
+			ring(CFrame.new(landPos + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(255, 80, 80), 4, 46, 0.7)
+			Hud.toast("🎯 " .. T("bullseye_reward", { n = Loc.short(tg.reward or 0), s = tg.streak or 1 }), 3, Color3.fromRGB(150, 30, 50))
+			local hold = 0
+			while hold < 0.6 do
+				hold += RunService.RenderStepped:Wait()
+			end
+		elseif math.abs(tg.err) <= tg.tol * 3 then
+			Hud.toast("🎯 " .. T(if tg.err > 0 then "target_long" else "target_short", { e = math.abs(tg.err) }), 2.2)
+		end
+	end
 	if result.serverBest and #Players:GetPlayers() > 1 then
 		Hud.toast(T("server_best", { player = Players.LocalPlayer.DisplayName, metres = Loc.group(math.floor(result.distance)) }), 3, Color3.fromRGB(110, 70, 20))
 	end

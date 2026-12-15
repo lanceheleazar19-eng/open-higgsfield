@@ -136,6 +136,12 @@ Progress.metrics = {
 	end,
 	discovered = discovered,
 	entries = entries,
+	bullseyes = function(d)
+		return (d.stats and d.stats.bullseyes) or 0
+	end,
+	bullseyeStreak = function(d)
+		return (d.stats and d.stats.bestBullseyeStreak) or 0
+	end,
 	etherEarned = function(d)
 		return (d.stats and d.stats.etherEarned) or 0
 	end,
@@ -213,6 +219,7 @@ Progress.Daily = {
 	{ id = "d_distance", event = "distance", mode = "max", target = { 250, 400, 600, 800, 1000 } },
 	{ id = "d_ether", event = "ether", mode = "add", target = { 1000, 4000, 15000, 50000, 150000 } },
 	{ id = "d_frenzy", event = "frenzy", mode = "add", target = { 1, 1, 2, 2, 3 } },
+	{ id = "d_bullseye", event = "bullseye", mode = "add", target = { 1, 2, 2, 3, 3 } },
 }
 Progress.DailyById = {}
 for i, q in Progress.Daily do
@@ -247,7 +254,8 @@ end
 function Progress.pickDaily(day: number, userId: number, level: number, reach: number): { string }
 	local pool = {}
 	for _, q in Progress.Daily do
-		if q.id ~= "d_distance" or reach >= q.target[level] then
+		local targetOk = q.id ~= "d_bullseye" or reach * 0.6 <= Config.Dimension.length - 80 -- see Formulas.targetPick
+		if (q.id ~= "d_distance" or reach >= q.target[level]) and targetOk then
 			table.insert(pool, q.id)
 		end
 	end
@@ -261,7 +269,7 @@ function Progress.pickDaily(day: number, userId: number, level: number, reach: n
 	return out
 end
 
--- ---------------------------------------------------------------- achievements (38)
+-- ---------------------------------------------------------------- achievements (42)
 -- Collection (bestiary entries) and skill (PERFECT launches) give long-term goals that do not
 -- depend on luck alone; targets checked with tools/economy/sim.py (collection report).
 -- unlock = cosmetic { kind = "trail" | "color" | "title", id }
@@ -278,6 +286,10 @@ Progress.Achievements = {
 	{ id = "a_perfect50", metric = "perfects", target = 50, ether = 1500 },
 	{ id = "a_perfect250", metric = "perfects", target = 250, ether = 12000, unlock = { kind = "title", id = "Ace" } },
 	{ id = "a_perfect1000", metric = "perfects", target = 1000, ether = 60000 },
+	{ id = "a_bullseye1", metric = "bullseyes", target = 1, ether = 500 },
+	{ id = "a_bullseye25", metric = "bullseyes", target = 25, ether = 8000 },
+	{ id = "a_bullseye100", metric = "bullseyes", target = 100, ether = 40000 },
+	{ id = "a_bullseyeStreak3", metric = "bullseyeStreak", target = 3, ether = 6000, unlock = { kind = "title", id = "Marksman" } },
 	{ id = "a_disc5", metric = "discovered", target = 5, ether = 800 },
 	{ id = "a_disc10", metric = "discovered", target = 10, ether = 20000, unlock = { kind = "title", id = "Naturalist" } },
 	{ id = "a_entries15", metric = "entries", target = 15, ether = 600 },
@@ -336,7 +348,7 @@ Progress.Colors = {
 }
 Progress.ColorOrder = { "Default", "Jungle", "Lava", "Gold", "Ghost", "Negative", "Rainbow", "Void" }
 
-Progress.Titles = { "Rookie", "Sharpshooter", "Ace", "Collector", "Naturalist", "GiantTamer", "Titan", "Frenzied", "Keeper", "Archivist", "BarrierBreaker" }
+Progress.Titles = { "Rookie", "Sharpshooter", "Ace", "Marksman", "Collector", "Naturalist", "GiantTamer", "Titan", "Frenzied", "Keeper", "Archivist", "BarrierBreaker" }
 
 function Progress.defaultCosmetics()
 	return {

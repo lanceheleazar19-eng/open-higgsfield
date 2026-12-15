@@ -26,6 +26,9 @@ function ProgressService.ensure(d, player: Player?)
 	st.bestCombo = st.bestCombo or 0
 	st.frenzies = st.frenzies or 0
 	st.etherEarned = st.etherEarned or 0
+	st.bullseyes = st.bullseyes or 0
+	st.bullseyeStreak = st.bullseyeStreak or 0
+	st.bestBullseyeStreak = st.bestBullseyeStreak or 0
 	d.pity = d.pity or { Epic = 0, Legendary = 0 }
 	d.boosts = d.boosts or { luckLaunches = 0 }
 	d.cosmetics = d.cosmetics or Progress.defaultCosmetics()

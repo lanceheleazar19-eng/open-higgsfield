@@ -89,6 +89,32 @@ function Formulas.luck(zone: number, powerLevel: number, overcharge: number, str
 	return math.min(v, L.luckCap)
 end
 
+-- ---------------------------------------------------------------- precision target
+-- rng() in [0,1). Returns a target distance (whole metres) that the player can reach without PERFECT,
+-- always on the course (before the Barrier); nil once even the weakest launch flies past it.
+function Formulas.targetPick(rng: () -> number, strength: number): number?
+	local T = Config.Target
+	local reach = Formulas.maxReach(strength)
+	local hi = math.min(reach * T.maxFrac, Config.Dimension.length - 60)
+	local lo = math.max(reach * T.minFrac, reach * 0.6)
+	if hi - lo < 20 then
+		lo = hi - 20
+	end
+	if lo < reach * 0.58 then
+		return nil
+	end
+	return math.floor(lo + (hi - lo) * rng() + 0.5)
+end
+
+function Formulas.targetTolerance(strength: number): number
+	return math.max(Config.Target.tolMin, Formulas.maxReach(strength) * Config.Target.tolFrac)
+end
+
+function Formulas.targetReward(perSec: number, streak: number): number
+	local T = Config.Target
+	return math.floor(math.max(T.rewardMin, perSec * T.rewardSeconds) * math.min(math.max(streak, 1), 5))
+end
+
 function Formulas.flightEther(zone: number): number
 	return 2 * Config.Dimension.incomeMult * (1 + zone)
 end

@@ -21,6 +21,21 @@ Config.Rarities = {
 -- Pity (v0.3, transparent and shown in the Odds window): after this many launches in a row without
 -- that rarity or better, the next roll is upgraded to it. Mythic and Anomaly have no pity.
 Config.Pity = { Epic = 60, Legendary = 400 }
+
+-- Precision target (skill challenge): a distance marked on the course. Land within the tolerance for
+-- a BULLSEYE (Ether + bullseye streak). It asks for a controlled release instead of full power, so
+-- it competes with PERFECT launches and makes the player choose. The target stays until it is hit
+-- (or after `missesBeforeNew` misses), so the player can learn the timing.
+Config.Target = {
+	unlockLaunches = 5, -- after the first launches of the tutorial
+	minFrac = 0.62, -- of the player's reach (full power without PERFECT = 1.0)
+	maxFrac = 0.93,
+	tolFrac = 0.035, -- tolerance = 3.5 % of the reach, at least `tolMin` metres
+	tolMin = 8,
+	missesBeforeNew = 8,
+	rewardSeconds = 30, -- seconds of Sanctuary income (at least rewardMin), x the bullseye streak up to 5
+	rewardMin = 80,
+}
 Config.RarityIndex = {} :: { [string]: number }
 for i, r in Config.Rarities do
 	Config.RarityIndex[r.id] = i

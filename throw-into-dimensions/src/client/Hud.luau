@@ -108,6 +108,12 @@ function Hud.build(parent: Frame)
 		max = 18,
 	})
 	refs.setPumpBar = setPump
+	-- precision target chip (skill challenge): shown once the player has a target
+	local tchip = UI.frame(canvas, { size = UDim2.fromOffset(200, 40), pos = UDim2.fromOffset(330, 198), color = Color3.fromRGB(200, 40, 60), radius = 14, strokeSize = 3, z = 2, name = "TargetChip" })
+	UI.gradient(tchip, Color3.fromRGB(255, 90, 90), Color3.fromRGB(170, 20, 50), 90)
+	refs.target = UI.text(tchip, { text = "", size = UDim2.new(1, -16, 1, -8), pos = UDim2.fromOffset(8, 4), max = 22, z = 3 })
+	refs.targetChip = tchip
+	tchip.Visible = false
 	table.insert(hideInFlight, pumpBack)
 	UI.icon(pumpBack, "pump", { size = UDim2.fromOffset(34, 34), pos = UDim2.new(0, -24, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 6 })
 
@@ -481,6 +487,14 @@ function Hud.refresh(p)
 	refs.streak.Text = "🔥 " .. T("streak", { n = p.streak or 0 })
 	refs.dest.Text = "🌀 " .. T("dim_PrimordialIsle")
 	refs.reachMark.Position = UDim2.fromScale(math.clamp((p.reach or 0) / Config.Dimension.length, 0, 1), 0.5)
+	refs.targetChip.Visible = p.target ~= nil
+	if p.target then
+		local txt = "🎯 " .. T("target_hud", { m = Loc.group(p.target) })
+		if refs.target.Text ~= txt then
+			refs.target.Text = txt
+			UI.pop(refs.targetChip)
+		end
+	end
 end
 
 function Hud.setBarVisible(on: boolean)
