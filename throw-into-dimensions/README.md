@@ -35,7 +35,7 @@ La v0.3 es una **revisión profunda de la experiencia de juego** en **Primordial
   - *ducking*;
   - volumen independiente de Música, Efectos y Ambiente.
 - **UI:**
-  - 34 iconos originales en un atlas;
+  - 37 iconos originales en un atlas;
   - ventanas con tema e icono propios;
   - ventanas nuevas *Quests* y *Style*.
 - **Lobby** rehecho con las referencias de ChatGPT:
@@ -129,7 +129,7 @@ Sigue la guía paso a paso de **[`IMPORTAR.md`](IMPORTAR.md)**. Son 3 archivos:
 
 - `assets/audio/TID_Music.ogg`: toda la música, las secuencias y los ambientes (7 min 18 s);
 - `assets/audio/TID_Sfx.ogg`: los 54 efectos (65 s);
-- `assets/icons/TID_Icons.png`: los 34 iconos en una sola imagen.
+- `assets/icons/TID_Icons.png`: los 37 iconos en una sola imagen. **En la v0.4 el atlas cambió de tamaño: hay que subirlo de nuevo y pegar el nuevo ID en `IconAtlas.luau`.**
 
 Sin este paso el juego funciona, pero sin música y con emojis en lugar de iconos. Puedes escuchar las pistas antes de subirlas en `assets/audio/preview/`.
 
@@ -293,6 +293,8 @@ lune run tools/world/build_place.luau .                     # une todo -> build/
 python3 tools/voxel/build.py                                # (solo si cambian criaturas o cápsulas)
 python3 tools/audio/compose.py                              # (solo si cambia el audio) -> assets/audio + AudioMap.luau
 python3 tools/icons/render_icons.py                         # (solo si cambian los iconos) -> assets/icons + IconAtlas.luau
+lune run tools/ui/snap.luau build/ui                        # simula la UI real en Lune y comprueba solapes en 4 pantallas
+python3 tools/ui/render_ui.py draw build/ui/hud_pc.json out.jpg  # vista previa aproximada de la UI (NO es captura de Roblox)
 ```
 
 - **El mundo:** `tools/world/worldgen.py` y `tools/world/worldprops.py`.

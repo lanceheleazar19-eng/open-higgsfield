@@ -57,3 +57,19 @@ Los modelos están en `tools/world/lobbyarch.py`. Estas vistas se han renderizad
 | `v04-lobby-training-zone.jpg` | Pilares de arenisca con runas y braseros, mancuerna de hueso y piedra, suelo de arena con borde de madera, muñecos de entrenamiento |
 | `v04-lobby-capsule-lab.jpg` | Taller de entramado con tejado de teja violeta, toldo, ventanas cálidas, chimenea de cristal, estantes de cápsulas y pedestales redondos con borde dorado |
 | `v04-lobby-portal.jpg` | Columnas del título en arenisca con runas violetas |
+
+## v0.4: vistas previas de la interfaz (NO son capturas de Roblox)
+
+Los archivos `v04-ui-*.jpg` salen de `tools/ui`, que construye los módulos reales de la UI (`UI.luau`, `Hud.luau`, `Panels.luau`) en un entorno simulado con Lune y los dibuja con PIL. Usa las fuentes libres de Google (Fredoka y Luckiest Guy) y da por hecho que el atlas de iconos ya está subido.
+
+Es una aproximación. En Roblox cambiarán:
+
+- el suavizado del texto;
+- los degradados;
+- los modelos 3D de las tarjetas, que aquí aparecen como círculos grises.
+
+Archivos:
+
+- `v04-ui-hud-lobby.jpg`, `v04-ui-hud-carga.jpg`, `v04-ui-hud-vuelo.jpg` y `v04-ui-hud-movil.jpg`: el HUD en cada momento.
+- `v04-ui-ajustes.jpg`, `v04-ui-capsule-lab.jpg` y `v04-ui-misiones.jpg`: ventanas.
+- `v04-mundo-lobby-studs.jpg` y `v04-mundo-recorrido-studs.jpg`: la nueva paleta saturada con el suelo en damero. Son renders de Blender, así que los *studs* clásicos solo se verán en Roblox.
