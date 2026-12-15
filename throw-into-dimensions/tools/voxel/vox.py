@@ -249,3 +249,19 @@ def export_model_luau(m: Model, extra: dict | None = None) -> str:
         f"palette={{{','.join(palette)}}},groups={{{','.join(gl)}}},{ext}"
         f'boxes="{";".join(parts)}"}}'
     )
+
+
+def coarse(m: Model, f: int = 2, name: str | None = None) -> Model:
+    """Distance level of detail: the same model on an f-times bigger voxel grid.
+    Each coarse cell that holds any voxel takes the most common paint inside it, so thin parts (palm
+    fronds, branches) keep their silhouette. One rig group: far props are never animated."""
+    out = Model(name or m.name + "Far", voxel=m.voxel * f, seed=m.seed)
+    out.paints = dict(m.paints)
+    out.speckle_scale = m.speckle_scale
+    cells: dict[tuple[int, int, int], dict[str, int]] = {}
+    for (x, y, z), (p, _g) in m.vox.items():
+        c = cells.setdefault((x // f, y // f, z // f), {})
+        c[p] = c.get(p, 0) + 1
+    for pos, counts in cells.items():
+        out.vox[pos] = (max(sorted(counts), key=lambda k: counts[k]), "body")
+    return out

@@ -7,6 +7,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Voxel = require(Shared.Voxel)
 local Config = require(Shared.Config)
 local Models = require(Shared.Generated.CreatureModels)
+local FarModels = require(Shared.Generated.CreatureModelsFar)
 
 local Creatures = {}
 
@@ -42,6 +43,29 @@ function Creatures.build(species: string, scale: number): Model
 	local model = Voxel.build(data, scale, species)
 	model:SetAttribute("Species", species)
 	return model
+end
+
+-- Distance copy of a creature (voxels twice as big, one rig group, about a fifth of the Parts).
+-- Used on plots seen from afar; nil if the species has none.
+function Creatures.buildFar(species: string, scale: number): Model?
+	local data = FarModels[species]
+	if not data then
+		return nil
+	end
+	local model = Voxel.build(data, scale, species)
+	model:SetAttribute("Species", species)
+	return model
+end
+
+-- Parent a registered creature together with its Echo ghosts (they live beside the model).
+function Creatures.setParent(model: Model, parent: Instance?)
+	model.Parent = parent
+	local e = live[model]
+	if e and e.ghosts then
+		for _, g in e.ghosts do
+			g.Parent = parent
+		end
+	end
 end
 
 function Creatures.register(model: Model, mode: string?)

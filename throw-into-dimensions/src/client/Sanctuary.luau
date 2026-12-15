@@ -23,9 +23,15 @@ local DISPLAY_MAX_HEIGHT = 11 -- studs: colossal creatures are shrunk on the plo
 local WANDER = 17 -- half-size of the area they walk in (plot is 44 x 44 with a fence)
 local OTHERS_MAX = 14 -- creatures shown on other players' plots (yours shows all)
 local LOD_RADIUS = 190
+-- beyond FAR_IN studs a plot's creatures swap to their light distance copies; back under FAR_OUT
+local FAR_IN, FAR_OUT = 85, 72
 
 type Pet = {
-	model: Model,
+	model: Model, -- the copy on display (near or far)
+	near: Model,
+	farModel: Model?,
+	data: any,
+	scale: number,
 	uid: number,
 	pos: Vector3,
 	target: Vector3?,
@@ -37,7 +43,7 @@ type Pet = {
 	nextPop: number,
 	rarity: string,
 }
-type Plot = { owner: Player, n: number, center: CFrame, pets: { [number]: Pet }, visible: boolean, folder: Folder }
+type Plot = { owner: Player, n: number, center: CFrame, pets: { [number]: Pet }, visible: boolean, far: boolean, folder: Folder }
 
 local plots: { [Player]: Plot } = {}
 local rng = Random.new()
@@ -135,6 +141,10 @@ local function spawnPet(plot: Plot, c): Pet?
 	local def = Config.CreatureById[c.s]
 	return {
 		model = m,
+		near = m,
+		farModel = nil,
+		data = c,
+		scale = scale,
 		uid = c.u,
 		pos = pos,
 		target = nil,
@@ -146,6 +156,36 @@ local function spawnPet(plot: Plot, c): Pet?
 		nextPop = os.clock() + rng:NextNumber(3, 8),
 		rarity = c.r or "Common",
 	}
+end
+
+-- Swap a pet between its full model and its light distance copy (built the first time it is needed).
+-- The far copy keeps the mutation but has no aura: from that distance only the shape and colours read.
+local function setFar(pet: Pet, plot: Plot, on: boolean)
+	local want = pet.near
+	if on then
+		if not pet.farModel then
+			local f = Creatures.buildFar(pet.data.s, pet.scale)
+			if not f then
+				return
+			end
+			f.Name = pet.data.s
+			f:PivotTo(pet.model:GetPivot())
+			f.Parent = plot.folder
+			Creatures.register(f, "idle")
+			if pet.data.m and pet.data.m ~= "None" then
+				Creatures.applyMutation(f, pet.data.m)
+			end
+			pet.farModel = f
+		end
+		want = pet.farModel :: Model
+	end
+	if want == pet.model then
+		return
+	end
+	want:PivotTo(pet.model:GetPivot())
+	Creatures.setParent(want, plot.folder)
+	Creatures.setParent(pet.model, nil)
+	pet.model = want
 end
 
 local function decode(p: Player): { any }
@@ -163,6 +203,12 @@ end
 local function clear(p: Player)
 	local plot = plots[p]
 	if plot then
+		for _, pet in plot.pets do -- the copy not on display sits outside the folder
+			pet.near:Destroy()
+			if pet.farModel then
+				pet.farModel:Destroy()
+			end
+		end
 		plot.folder:Destroy()
 		plots[p] = nil
 	end
@@ -188,7 +234,7 @@ local function refresh(p: Player)
 		local f = Instance.new("Folder")
 		f.Name = "Plot" .. n .. "_" .. p.Name
 		f.Parent = WorldFx.fxFolder
-		plot = { owner = p, n = n, center = marker.CFrame, pets = {}, visible = true, folder = f }
+		plot = { owner = p, n = n, center = marker.CFrame, pets = {}, visible = true, far = false, folder = f }
 		plots[p] = plot
 	end
 	local list = decode(p)
@@ -202,7 +248,10 @@ local function refresh(p: Player)
 	end
 	for uid, pet in plot.pets do
 		if not keep[uid] then
-			pet.model:Destroy()
+			pet.near:Destroy()
+			if pet.farModel then
+				pet.farModel:Destroy()
+			end
 			plot.pets[uid] = nil
 		end
 	end
@@ -211,6 +260,9 @@ local function refresh(p: Player)
 			local pet = spawnPet(plot, c)
 			if pet then
 				plot.pets[uid] = pet
+				if plot.far then
+					setFar(pet, plot, true)
+				end
 			end
 		end
 	end
@@ -231,10 +283,18 @@ local function step(dt: number)
 	local now = os.clock()
 	local me = Players.LocalPlayer
 	for owner, plot in plots do
-		local vis = (plot.center.Position - camPos).Magnitude < LOD_RADIUS
+		local dist = (plot.center.Position - camPos).Magnitude
+		local vis = dist < LOD_RADIUS
 		if vis ~= plot.visible then
 			plot.visible = vis
 			plot.folder.Parent = if vis then WorldFx.fxFolder else nil
+		end
+		local far = if plot.far then dist > FAR_OUT else dist > FAR_IN
+		if far ~= plot.far then
+			plot.far = far
+			for _, pet in plot.pets do
+				setFar(pet, plot, far)
+			end
 		end
 		if not vis then
 			continue

@@ -26,7 +26,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "voxel"))
 
-from vox import hex_rgb  # noqa: E402
+from vox import coarse, hex_rgb  # noqa: E402
 import worldprops  # noqa: E402
 
 C = 4  # horizontal cell size (studs)
@@ -1197,10 +1197,33 @@ def flight_profile():
     return prof
 
 
+# distance level of detail for course props: trees and boulders far from the flight line use a coarse
+# copy (voxels twice as big, about half the Parts). The ones near the line keep full detail.
+LOD_PROPS = {"Palm14", "Palm17", "Palm11", "Broadleaf1", "Broadleaf2", "Broadleaf3", "Jungle14a", "TreeFern8",
+             "TreeFern11", "Mossy5", "Mossy3", "Cycad1", "Bush1", "Bush2", "Bush3"}
+LOD_PROP_DIST = 60
+
+
+def lod_props():
+    n = 0
+    for p in SC.props:
+        name, x, z, gi = p[0], p[1], p[3], p[6]
+        if name in LOD_PROPS and SC.groups[gi].startswith("Course/") and abs(x - path_x(-z)) > LOD_PROP_DIST:
+            p[0] = name + "Far"
+            n += 1
+    return n
+
+
+def make_prop(name):
+    if name.endswith("Far"):
+        return coarse(worldprops.PROPS[name[:-3]](), 2, name)
+    return worldprops.PROPS[name]()
+
+
 def export(prop_models):
     models = {}
     for name in prop_models:
-        mdl = worldprops.PROPS[name]()
+        mdl = make_prop(name)
         mdl.speckle_scale = 0.05  # less colour noise = fewer Parts (props are seen at a distance)
         boxes = mdl.mesh()
         keys = sorted({b["key"] for b in boxes})
@@ -1229,6 +1252,7 @@ def main():
     nterr = greedy(vox, C, S, C, X0, 0, Z0)
     nfar = far_mountains()
     dress_lobby()
+    print("far props:", lod_props())
     used = sorted({p[0] for p in SC.props})
     models, palette = export(used)
     prop_parts = sum(len(models[p[0]]["boxes"]) for p in SC.props)

@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from creatures import ALL, CAPSULES, capsule  # noqa: E402
 from props import ALL_PROPS  # noqa: E402
-from vox import export_model_luau  # noqa: E402
+from vox import coarse, export_model_luau  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "src", "shared", "Generated")
@@ -37,6 +37,10 @@ def models_module(models: dict, speckle_scale: float = 1.0) -> tuple[str, dict]:
 
 body, cc = models_module({**ALL, "Capsule": capsule, **{"Capsule" + k: f for k, f in CAPSULES.items()}})
 write("CreatureModels.luau", body)
+# distance level of detail for creatures on plots seen from afar: voxels twice as big, one rig group
+body, fc = models_module({k: (lambda f=f: coarse(f(), 2)) for k, f in ALL.items()}, speckle_scale=0.3)
+write("CreatureModelsFar.luau", body)
+print("far creature parts:", fc)
 body, pc = models_module(ALL_PROPS, speckle_scale=0.2)
 write("PropModels.luau", body)
 print("creature parts:", cc)
