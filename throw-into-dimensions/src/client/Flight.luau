@@ -19,6 +19,8 @@ local Hud = require(script.Parent.Hud)
 local UI = require(script.Parent.UI)
 local WorldFx = require(script.Parent.WorldFx)
 local CameraRig = require(script.Parent.CameraRig)
+local Cinematic = require(script.Parent.Cinematic)
+local Impact = require(script.Parent.Impact)
 
 local T = Loc.T
 local Flight = {}
@@ -376,6 +378,55 @@ local function smoothstep(a: number, b: number, x: number): number
 end
 
 -- Plays the whole flight. Yields until the capsule has landed. Returns the landing position.
+-- ---------------------------------------------------------------- zone gates
+-- A cubic portal ring (16 neon blocks + a soft disc) stands where each zone begins; the capsule
+-- flies through it and the ring bursts outwards. Built when the capsule approaches, gone after.
+local function buildGate(center: Vector3, color: Color3, radius: number): Model
+	local m = Instance.new("Model")
+	m.Name = "ZoneGate"
+	local n = 16
+	for i = 1, n do
+		local a = i / n * math.pi * 2
+		local b = Instance.new("Part")
+		b.Anchored, b.CanCollide, b.CanQuery, b.CanTouch, b.CastShadow = true, false, false, false, false
+		b.Material = Enum.Material.Neon
+		b.Color = if i % 2 == 0 then color else color:Lerp(Color3.new(1, 1, 1), 0.45)
+		b.Name = "S" .. i
+		b.Size = Vector3.new(radius * 0.42, radius * 0.42, radius * 0.42)
+		b.CFrame = CFrame.new(center + Vector3.new(math.cos(a) * radius, math.sin(a) * radius, 0)) * CFrame.Angles(0, 0, a)
+		b.Parent = m
+	end
+	local disc = Instance.new("Part")
+	disc.Name = "Disc"
+	disc.Shape = Enum.PartType.Cylinder
+	disc.Anchored, disc.CanCollide, disc.CanQuery, disc.CanTouch, disc.CastShadow = true, false, false, false, false
+	disc.Material = Enum.Material.Neon
+	disc.Color = color
+	disc.Transparency = 0.82
+	disc.Size = Vector3.new(0.2, radius * 1.9, radius * 1.9)
+	disc.CFrame = CFrame.new(center) * CFrame.Angles(0, math.rad(90), 0)
+	disc.Parent = m
+	m.Parent = workspace
+	return m
+end
+
+local function burstGate(g: Model, center: Vector3)
+	for _, b in g:GetChildren() do
+		if b:IsA("BasePart") then
+			if b.Name == "Disc" then
+				b.Transparency = 0.3
+				UI.tween(b, 0.35, { Transparency = 1, Size = b.Size * Vector3.new(1, 1.6, 1.6) })
+			else
+				local out = (b.Position - center).Unit
+				UI.tween(b, 0.5, { CFrame = b.CFrame + out * 14, Transparency = 1, Size = b.Size * 0.3 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			end
+		end
+	end
+	task.delay(0.55, function()
+		g:Destroy()
+	end)
+end
+
 function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	ensureLines()
 	local root = cap.PrimaryPart :: BasePart
@@ -431,6 +482,8 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 		Hud.banner(T("throw_weak"), Color3.fromRGB(200, 200, 200), 1)
 	end
 	Hud.setFlightMode(true)
+	Cinematic.bars(true, 0.25)
+	Cinematic.grade("flight", 0.3)
 	if result.boosted then
 		Hud.toast(T("luck_boost_left", { n = result.luckLeft }), 2.5, Color3.fromRGB(40, 110, 60))
 	end
@@ -451,6 +504,7 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	local entry = portal + Vector3.new(0, 0, 6)
 	local dur = 0.95
 	local t = 0
+	local dirA = Cinematic.director({ { kind = "side", seconds = 0.4, cut = true }, { kind = "chase", seconds = 99 } }, false, 0.45)
 	while t < dur do
 		local dt = RunService.RenderStepped:Wait()
 		t += dt
@@ -459,7 +513,7 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 		local v = 1 - e
 		local p = a * v * v + mid * 2 * v * e + entry * e * e
 		place(p, p - last, dt, 6 + u * 10)
-		CameraRig.follow(p, p - last, 20 - u * 4, 7)
+		dirA:update(dt, p, if (p - last).Magnitude > 1e-3 then p - last else Vector3.new(0, 0, -1), 2)
 		CameraRig.setFov(72 + u * 14)
 		if fire then
 			fire.Rate = 40 + u * 120
@@ -494,6 +548,37 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	t = 0
 	local prevM = 0
 	local lineT = 0
+	-- the path as a function of normalised time u (also used to place the zone gates ahead)
+	local function pathAt(u: number): (Vector3, number, number)
+		local s = 1 - (1 - u) ^ 2.3
+		local m = d * s
+		local x = WorldFx.lineAt(m)
+		local cruiseY = sample(cruise, m) + peak * math.sin(math.pi * math.min(s * 1.05, 1)) * (1 - s * 0.5)
+		local y = startY + (cruiseY - startY) * smoothstep(0, 0.12, s)
+		if not crash then
+			y += (groundY + 1.5 - y) * smoothstep(0.82, 1, s)
+		end
+		return Vector3.new(x + math.sin(u * math.pi * 4) * 1.5, y, -m), m, s
+	end
+	local gates = {}
+	for zi = 2, #zones do
+		local from = zones[zi].from
+		if from < d - 10 then
+			local uz = 1 - (1 - from / d) ^ (1 / 2.3)
+			table.insert(gates, { zi = zi, from = from, center = (pathAt(uz)), model = nil :: Model?, passed = false })
+		end
+	end
+	-- the camera director: chase, side tracking, a fly-by past the lens, a top shot... (loops)
+	local dirB = Cinematic.director({
+		{ kind = "chase", seconds = 1.5 },
+		{ kind = "side", seconds = 1.2 },
+		{ kind = "flyby", seconds = 0.9, cut = true },
+		{ kind = "chase", seconds = 1.3, cut = true },
+		{ kind = "top", seconds = 0.9 },
+		{ kind = "chase", seconds = 1.2 },
+		{ kind = "side", seconds = 1.0 },
+	}, true, 0.45)
+	dirB:set(dirB.shots, true)
 	while t < flightTime do
 		local dt = RunService.RenderStepped:Wait()
 		local u0 = t / flightTime
@@ -504,26 +589,49 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 			Hud.banner(T("landing"), Color3.new(1, 1, 1), 0.9)
 			Audio.play("throw_swing", { pitch = 0.6, volume = 0.6 })
 			Audio.musicPitch(0.85)
+			Cinematic.grade("slow", 0.2)
+			-- the final approach is seen from the ground, looking up at the falling capsule
+			dirB:set({ { kind = "low", seconds = 99, cut = true } })
 		end
 		t += dt * scale
 		local u = math.min(t / flightTime, 1)
-		local s = 1 - (1 - u) ^ 2.3
-		local m = d * s
-		local x = WorldFx.lineAt(m)
-		local cruiseY = sample(cruise, m) + peak * math.sin(math.pi * math.min(s * 1.05, 1)) * (1 - s * 0.5)
-		local y = startY + (cruiseY - startY) * smoothstep(0, 0.12, s)
-		if not crash then
-			y += (groundY + 1.5 - y) * smoothstep(0.82, 1, s)
-		end
-		local p = Vector3.new(x + math.sin(u * math.pi * 4) * 1.5, y, -m)
+		local p, m, s = pathAt(u)
 		local vel = p - last
 		place(p, vel, dt, 14 * (1 - s) + 3)
 		-- speed: metres per second of game time
 		local mps = (m - prevM) / math.max(dt * scale, 1e-3)
 		prevM = m
 		local norm = math.clamp(mps / 260, 0, 1)
-		CameraRig.follow(p, vel, 22 + norm * 8, 7 + norm * 3)
+		dirB:update(dt * scale, p, if vel.Magnitude > 1e-3 then vel else Vector3.new(0, 0, -1), 2)
 		CameraRig.setFov(if slowMo then 62 else 70 + norm * 32)
+		-- zone gates: appear ahead, burst as the capsule flies through
+		for _, g in gates do
+			if not g.passed then
+				if not g.model and m > g.from - 160 then
+					g.model = buildGate(g.center, UI.rgb(zones[g.zi].color), 9)
+				end
+				if g.model then
+					local ang = os.clock() * 1.5
+					local cfRot = CFrame.new(g.center) * CFrame.Angles(0, 0, ang)
+					for k = 1, 16 do
+						local b = g.model:FindFirstChild("S" .. k) :: BasePart?
+						if b then
+							local ga = k / 16 * math.pi * 2
+							b.CFrame = cfRot * CFrame.new(math.cos(ga) * 9, math.sin(ga) * 9, 0) * CFrame.Angles(0, 0, ga)
+						end
+					end
+				end
+				if m >= g.from then
+					g.passed = true
+					if g.model then
+						burstGate(g.model, g.center)
+					end
+					CameraRig.kick(110)
+					CameraRig.shake(0.9, 0.3)
+					Audio.play("portal_enter", { pitch = 0.9 + g.zi * 0.08, volume = 0.7 })
+				end
+			end
+		end
 		lineT += dt * (0.5 + norm)
 		updateLines(if slowMo then 0 else norm, lineT)
 		if fire then
@@ -567,6 +675,11 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 		last = p
 	end
 	hideLines()
+	for _, g in gates do
+		if g.model and g.model.Parent and not g.passed then
+			g.model:Destroy()
+		end
+	end
 	Audio.musicPitch(1)
 	if wind then
 		wind:Destroy()
@@ -616,17 +729,9 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	end
 	cap:PivotTo(CFrame.new(landPos + Vector3.new(0, 0.3, 0)))
 	CameraRig.setFov(70)
-	CameraRig.shake(1.4, 0.35)
 	local zc = zones[math.clamp(result.zone, 1, #zones)]
-	if water then
-		Audio.play("land_water")
-		puff(landPos, Color3.fromRGB(220, 245, 255), 40, 26, 2.2)
-		ring(CFrame.new(landPos + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(200, 240, 255), 3, 26, 0.7)
-	else
-		Audio.play("land_ground")
-		puff(landPos, UI.rgb(zc.color):Lerp(Color3.fromRGB(200, 180, 150), 0.5), 34, 20, 2.4)
-		ring(CFrame.new(landPos + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.rad(90)), UI.rgb(zc.color), 3, 30, 0.6)
-	end
+	-- the impact: crater, fragments, dust, shockwave, slow motion and the scenery reacting
+	Impact.play(landPos, UI.rgb(zc.color), result.power, water)
 	Hud.setDistance(math.floor(result.distance))
 	Hud.setLuckMult(result.luck, true)
 	if result.record then
@@ -655,6 +760,7 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	if result.serverBest and #Players:GetPlayers() > 1 then
 		Hud.toast(T("server_best", { player = Players.LocalPlayer.DisplayName, metres = Loc.group(math.floor(result.distance)) }), 3, Color3.fromRGB(110, 70, 20))
 	end
+	Cinematic.bars(false, 0.3)
 	return landPos
 end
 

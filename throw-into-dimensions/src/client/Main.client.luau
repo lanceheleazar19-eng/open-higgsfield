@@ -24,6 +24,8 @@ local Poses = require(Client.Poses)
 local Flight = require(Client.Flight)
 local Reveal = require(Client.Reveal)
 local CameraRig = require(Client.CameraRig)
+local Cinematic = require(Client.Cinematic)
+local Impact = require(Client.Impact)
 local Audio = require(Client.Audio)
 local Graphics = require(Client.Graphics)
 
@@ -481,6 +483,8 @@ local function cancel()
 	player:SetAttribute("ChargeP", nil)
 	setControls(true)
 	CameraRig.reset()
+	Cinematic.bars(false)
+	Cinematic.grade("neutral")
 	Hud.setBarVisible(false)
 	Flight.stopCharge()
 	if capsule then
@@ -503,9 +507,17 @@ local function startCharge()
 		root.CFrame = spot
 	end
 	local cap = ensureCapsule()
-	-- over-the-shoulder: behind and to the right of the player, looking past them at the portal
-	local camPos = spot.Position - spot.LookVector * 13 + Vector3.new(0, 7, 0) + spot.RightVector * 4.5
-	CameraRig.fixed(CFrame.lookAt(camPos, spot.Position + spot.LookVector * 30 + Vector3.new(0, 6, 0)))
+	-- the preparation is filmed: over the shoulder, a low heroic angle, a close-up on the capsule
+	-- in the hand, then back over the shoulder (smooth whips; the power bar stays centred)
+	local prep = Cinematic.director({
+		{ kind = "shoulder", seconds = 1.3 },
+		{ kind = "low", seconds = 1.2 },
+		{ kind = "closeup", seconds = 1.0 },
+	}, true, 0.5)
+	local feet = spot.Position - Vector3.new(0, 3, 0)
+	Cinematic.bars(true, 0.3)
+	Cinematic.grade("launch", 0.3)
+	prep:update(0, feet, spot.LookVector, 5)
 	CameraRig.setFov(64)
 	Hud.setBarVisible(true)
 	local c = Net.get("StartCharge"):InvokeServer()
@@ -516,7 +528,11 @@ local function startCharge()
 	charge = c
 	Hud.setSweet(c.center, c.width)
 	-- the player may already have released while we waited for the server
+	local lastT = os.clock()
 	while charge == c do
+		local now = os.clock()
+		prep:update(now - lastT, feet, spot.LookVector, 5)
+		lastT = now
 		local elapsed = workspace:GetServerTimeNow() - c.t0
 		local pw = Formulas.needle(elapsed)
 		local sweet = Formulas.isPerfect(pw, c.center, c.width)
@@ -558,6 +574,18 @@ local function release()
 	player:SetAttribute("Pose", "throw")
 	player:SetAttribute("PoseT", workspace:GetServerTimeNow())
 	Audio.play("throw_swing", { volume = 0.6, pitch = 0.9 })
+	-- cut: the full-body throw seen from the side, then recoil (the thrower slides back a step)
+	local spot = origin or padCF()
+	CameraRig.raw(Cinematic.frame("side", spot.Position - Vector3.new(0, 3, 0), spot.LookVector, 4, 0))
+	CameraRig.kick(76)
+	local root = rootPart()
+	task.delay(0.16, function()
+		if root then
+			root.AssemblyLinearVelocity = -spot.LookVector * 22 + Vector3.new(0, 6, 0)
+		end
+		Cinematic.dust(spot.Position - Vector3.new(0, 2.8, 0), Color3.fromRGB(235, 225, 210), 16, 1.2)
+		CameraRig.shake(0.6, 0.2)
+	end)
 	local t = 0
 	while t < 0.2 do
 		t += RunService.RenderStepped:Wait()
@@ -574,6 +602,10 @@ local function release()
 	if cap.Parent then
 		cap:Destroy()
 	end
+	Impact.clear(0.8)
+	Cinematic.resetTime()
+	Cinematic.bars(false)
+	Cinematic.grade("neutral", 0.4)
 	-- back in the zone
 	CameraRig.reset()
 	setControls(true)
