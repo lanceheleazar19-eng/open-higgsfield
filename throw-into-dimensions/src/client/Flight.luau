@@ -345,11 +345,16 @@ end
 
 -- ---------------------------------------------------------------- the flight path
 -- Cruise altitude every 5 m: highest ground in the next 45 m + clearance, smoothed so it glides.
-local function cruiseTable(d: number): { number }
+-- Over the sea (dim 2) it never drops near the waves and stays higher, to show islands and ships.
+local function cruiseTable(d: number, dim: number?): { number }
 	local n = math.floor(d / 5) + 2
 	local raw = {}
 	for i = 1, n do
-		raw[i] = WorldFx.ceiling((i - 1) * 5, 45) + 9
+		if dim == 2 then
+			raw[i] = math.max(WorldFx.ceiling((i - 1) * 5, 45, dim), CourseData.seaLevel) + 14
+		else
+			raw[i] = WorldFx.ceiling((i - 1) * 5, 45) + 9
+		end
 	end
 	local out = {}
 	for i = 1, n do
@@ -427,22 +432,294 @@ local function burstGate(g: Model, center: Vector3)
 	end)
 end
 
+-- ---------------------------------------------------------------- Buccaneer Seas
+-- Moments along the sea flyover, keyed to the course stud: the galleon fires a broadside at the
+-- capsule, the storm over the Eye throws lightning, and the camera looks straight down into the
+-- whirlpool as the capsule crosses it. Returns the per-frame function the flight calls.
+function Flight.seaEvents(d: number)
+	local galleon = WorldFx.marker("SeasGalleon")
+	local whirl = WorldFx.marker("SeasWhirlpool")
+	local fired = false
+	local looked = false
+	local nextBolt = 0
+	local clock = 0
+	local function cannonball(from: Vector3, to: Vector3, delay: number)
+		task.delay(delay, function()
+			puff(from, Color3.fromRGB(235, 235, 230), 18, 12, 3)
+			puff(from, Color3.fromRGB(255, 190, 90), 6, 8, 1.5)
+			Audio.play("sonic_boom", { pitch = 0.5, volume = 0.55 })
+			CameraRig.shake(0.35, 0.2)
+			local ball = Instance.new("Part")
+			ball.Shape = Enum.PartType.Ball
+			ball.Size = Vector3.new(1.6, 1.6, 1.6)
+			ball.Color = Color3.fromRGB(30, 30, 34)
+			ball.Material = Enum.Material.Metal
+			ball.Anchored = true
+			ball.CanCollide = false
+			ball.CanQuery = false
+			ball.Parent = workspace
+			local k = 0
+			local dur = 0.9
+			while k < dur do
+				k += RunService.RenderStepped:Wait()
+				local u = math.min(k / dur, 1)
+				ball.Position = from:Lerp(to, u) + Vector3.new(0, 22 * 4 * u * (1 - u), 0)
+			end
+			ball:Destroy()
+			puff(to, Color3.fromRGB(230, 250, 255), 22, 18, 2)
+			ring(CFrame.new(to + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(225, 250, 255), 2, 16, 0.5)
+		end)
+	end
+	return function(m: number, p: Vector3, dt: number, slowMo: boolean, dir)
+		clock += dt
+		WorldFx.seaMood(m)
+		if galleon and not fired and m > -galleon.Position.Z - 40 and m < -galleon.Position.Z + 20 then
+			fired = true
+			local side = Vector3.new(if p.X > galleon.Position.X then 1 else -1, 0, 0)
+			for i = 0, 2 do
+				local from = galleon.Position + side * 9 + Vector3.new(0, -2, -10 + i * 9)
+				local to = Vector3.new(p.X + (i - 1) * 7, CourseData.seaLevel, p.Z - 30 - i * 12)
+				cannonball(from, to, i * 0.18)
+			end
+		end
+		if m > 780 and clock > nextBolt then
+			nextBolt = clock + 0.9 + math.random() * 1.1
+			WorldFx.lightning()
+			flash(Color3.fromRGB(220, 230, 255), 0.35, 0.25)
+			Audio.play("barrier_crash", { pitch = 0.35, volume = 0.35 })
+			CameraRig.shake(0.3, 0.2)
+		end
+		if whirl and not looked and not slowMo and d > -whirl.Position.Z - 20 and m > -whirl.Position.Z - 70 then
+			looked = true
+			dir:set({ { kind = "top", seconds = 1.2, cut = true }, { kind = "chase", seconds = 99 } })
+		end
+	end
+end
+
+-- Underwater look: a cool tint and a little blur; Flight.surface() takes it away.
+local underFx: { Instance } = {}
+function Flight.surface()
+	for _, e in underFx do
+		e:Destroy()
+	end
+	table.clear(underFx)
+end
+
+local function underwater()
+	Flight.surface()
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "Underwater"
+	cc.TintColor = Color3.fromRGB(150, 220, 255)
+	cc.Saturation = 0.1
+	cc.Brightness = -0.03
+	cc.Contrast = 0.05
+	cc.Parent = Lighting
+	local blur = Instance.new("BlurEffect")
+	blur.Size = if UI.cinematic then 3 else 0
+	blur.Parent = Lighting
+	table.insert(underFx, cc)
+	table.insert(underFx, blur)
+end
+
+-- bubbles are small glassy balls that wobble up and fade; cheap enough to spawn a few dozen
+local function bubble(pos: Vector3, size: number, life: number)
+	local b = Instance.new("Part")
+	b.Shape = Enum.PartType.Ball
+	b.Size = Vector3.one * size
+	b.Material = Enum.Material.Glass
+	b.Color = Color3.fromRGB(220, 248, 255)
+	b.Transparency = 0.35
+	b.Anchored = true
+	b.CanCollide = false
+	b.CanQuery = false
+	b.CastShadow = false
+	b.Position = pos
+	b.Parent = workspace
+	local rise = 5 + math.random() * 6
+	local ph = math.random() * 6
+	task.spawn(function()
+		local k = 0
+		while k < life and b.Parent do
+			local dt = RunService.RenderStepped:Wait()
+			k += dt
+			local y = b.Position.Y + rise * dt
+			if y > CourseData.seaLevel - 0.3 then
+				break
+			end
+			b.Position = Vector3.new(pos.X + math.sin(k * 5 + ph) * 0.5, y, pos.Z + math.cos(k * 4 + ph) * 0.4)
+			b.Transparency = 0.35 + 0.65 * (k / life)
+		end
+		b:Destroy()
+	end)
+end
+
+-- The splash and the dive: a white column and foam rings at the surface in slow motion, then the
+-- camera goes under with the capsule through bubbles, sun shafts and a passing school of fish,
+-- down to the seabed where it lands in a cloud of sand (Impact).
+function Flight.dive(cap: Model, surface: Vector3, bed: Vector3, power: number, color: Color3, dimId: string, quick: boolean)
+	local trail = cap.PrimaryPart and cap.PrimaryPart:FindFirstChildOfClass("Trail")
+	if trail then
+		trail.Enabled = false
+	end
+	local up = Vector3.new(0, 1, 0)
+	-- 1. the splash
+	Audio.play("land_water", { volume = 1 })
+	Audio.play("sonic_boom", { pitch = 0.45, volume = 0.5 })
+	CameraRig.shake(1.1 + power, 0.45)
+	CameraRig.kick(84)
+	Cinematic.slowmo(0.3, 0.35, 0.3)
+	local col = Instance.new("Part")
+	col.Shape = Enum.PartType.Cylinder
+	col.Anchored = true
+	col.CanCollide = false
+	col.CanQuery = false
+	col.CastShadow = false
+	col.Material = Enum.Material.SmoothPlastic
+	col.Color = Color3.fromRGB(235, 252, 255)
+	col.Transparency = 0.1
+	col.Size = Vector3.new(2, 4, 4)
+	col.CFrame = CFrame.new(surface) * CFrame.Angles(0, 0, math.rad(90))
+	col.Parent = workspace
+	local tall = 18 + power * 14
+	UI.tween(col, 0.7, { Size = Vector3.new(tall, 3, 3), CFrame = CFrame.new(surface + up * (tall / 2)) * CFrame.Angles(0, 0, math.rad(90)), Transparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	task.delay(0.75, function()
+		col:Destroy()
+	end)
+	local flat = CFrame.new(surface + up * 0.2) * CFrame.Angles(0, 0, math.rad(90))
+	ring(flat, Color3.fromRGB(225, 250, 255), 3, 40 + power * 24, 0.9)
+	task.delay(0.12, function()
+		ring(flat, Color3.new(1, 1, 1), 2, 24 + power * 14, 0.7)
+	end)
+	puff(surface + up, Color3.fromRGB(235, 252, 255), 46, 30, 2.4)
+	Cinematic.dust(surface + up * 0.5, Color3.fromRGB(235, 250, 255), 30, 1.8)
+	local side = Vector3.new(1, 0, 0.35).Unit
+	local camA = surface + side * 22 + up * 3.5 + Vector3.new(0, 0, 6)
+	local k = 0
+	while k < 0.5 do
+		local dt = RunService.RenderStepped:Wait()
+		k += dt * Cinematic.scale
+		local u = math.min(k / 0.5, 1)
+		cap:PivotTo(CFrame.new(surface - up * (u * 3)) * CFrame.Angles(0, u * 2, 0))
+		CameraRig.raw(CFrame.lookAt(camA, surface + up * (4 + u * 4)))
+	end
+	-- 2. under the waves
+	underwater()
+	Audio.play("land_water", { volume = 0.4, pitch = 0.55 })
+	Cinematic.grade("neutral", 0.2)
+	for _ = 1, 26 do
+		bubble(surface - up * (1 + math.random() * 3) + Vector3.new(math.random() * 6 - 3, 0, math.random() * 6 - 3), 0.4 + math.random() * 0.9, 1.6)
+	end
+	-- sun shafts slanting down from the surface
+	local shafts = {}
+	for i = 1, 5 do
+		local sh = Instance.new("Part")
+		sh.Anchored = true
+		sh.CanCollide = false
+		sh.CanQuery = false
+		sh.CastShadow = false
+		sh.Material = Enum.Material.Neon
+		sh.Color = Color3.fromRGB(190, 245, 255)
+		sh.Transparency = 1
+		local len = math.max(surface.Y - bed.Y, 8) + 6
+		sh.Size = Vector3.new(2 + i % 2 * 2, len, 0.3)
+		local off = Vector3.new(-14 + i * 6, 0, -10 + (i * 7) % 18)
+		sh.CFrame = CFrame.new(surface + off - up * (len / 2 - 1)) * CFrame.Angles(0.3, 0, 0.25)
+		sh.Parent = workspace
+		UI.tween(sh, 0.5, { Transparency = 0.86 })
+		shafts[i] = sh
+	end
+	-- a small school of reef fish crossing in front of the lens
+	local fish = {}
+	for i = 1, 6 do
+		local ok, f = pcall(Creatures.build, "Reeffin", 1.2)
+		if ok and f then
+			f.Parent = workspace
+			fish[i] = { model = f, off = Vector3.new(-26 - i * 2.5, -2 - (i % 3) * 1.6, 8 + (i % 2) * 3), ph = i }
+		end
+	end
+	local depth = math.max(surface.Y - bed.Y, 4)
+	local dur = 1.1 + math.min(depth, 40) * 0.03
+	local from = surface - up * 3
+	local to = bed + up * 1.2 + Vector3.new(0, 0, -3)
+	local camOff = Vector3.new(7, 2.5, 11)
+	local spin = 2
+	local nextBubble = 0
+	k = 0
+	while k < dur do
+		local dt = RunService.RenderStepped:Wait()
+		k += dt * Cinematic.scale
+		local u = math.min(k / dur, 1)
+		local e = 1 - (1 - u) ^ 2 -- water drag: it slows as it sinks
+		local pos = from:Lerp(to, e) + Vector3.new(math.sin(u * 5) * 0.6, 0, 0)
+		spin += dt * 5 * (1 - u)
+		cap:PivotTo(CFrame.new(pos) * CFrame.Angles(0.25 * (1 - u), spin, 0))
+		local camPos = pos + camOff:Lerp(Vector3.new(10, 1.2, 8), u)
+		CameraRig.raw(CFrame.lookAt(camPos, pos - up * (1.5 * u)))
+		nextBubble -= dt
+		if nextBubble <= 0 then
+			nextBubble = 0.035
+			bubble(pos + Vector3.new(math.random() * 1.6 - 0.8, 1.2, math.random() * 1.6 - 0.8), 0.3 + math.random() * 0.6, 1.3)
+		end
+		for _, fi in fish do
+			local fp = from:Lerp(to, e * 0.85) + fi.off + Vector3.new(u * 44, math.sin(k * 3 + fi.ph) * 0.4, 0)
+			fi.model:PivotTo(CFrame.lookAt(fp, fp + Vector3.new(1, 0, 0)))
+		end
+	end
+	for _, fi in fish do
+		fi.model:Destroy()
+	end
+	-- 3. the seabed: a crater in the sand, a cloud of silt and a ring of bubbles
+	cap:PivotTo(CFrame.new(bed + up * 0.3))
+	for _ = 1, 22 do
+		local a = math.random() * math.pi * 2
+		bubble(bed + Vector3.new(math.cos(a) * 3, 0.8, math.sin(a) * 3), 0.4 + math.random() * 0.8, 1.8)
+	end
+	Cinematic.dust(bed + up * 0.8, Color3.fromRGB(196, 206, 180), 34, 2.6)
+	Impact.play(bed, color, power * 0.85, false, dimId, quick)
+	for _, sh in shafts do
+		UI.tween(sh, 0.4, { Transparency = 1 })
+		task.delay(0.45, function()
+			sh:Destroy()
+		end)
+	end
+end
+
 function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	ensureLines()
 	local root = cap.PrimaryPart :: BasePart
 	local trail = root:FindFirstChildOfClass("Trail") :: Trail
 	local fire, smoke, sparks = fx(cap, "Fire"), fx(cap, "Smoke"), fx(cap, "Sparks")
 	local portal = WorldFx.portalPos()
-	local barrierZ = CourseData.barrierZ
+	-- each dimension has its own course: positions below are course studs, the HUD shows metres
+	local dimDef = Config.dimDef(result.dim)
+	local dimI = dimDef.index or 1
+	local seasCourse = (CourseData :: any).seas
+	local seas = dimI == 2 and seasCourse ~= nil
+	local function toStud(metres: number): number
+		return (metres - dimDef.start) / dimDef.scale
+	end
+	local function toMetres(stud: number): number
+		return dimDef.start + stud * dimDef.scale
+	end
+	local barrierZ = if seas then seasCourse.barrierZ else CourseData.barrierZ
 	local crash = result.overcharge > 1
-	local landM = math.clamp(result.landAt, 8, -barrierZ - 4)
+	local landM = math.clamp(toStud(result.landAt), 8, -barrierZ - 4)
 	local d = if crash then -barrierZ - 2 else landM
-	local lx, ground, water = WorldFx.lineAt(landM)
+	local lx, ground, water = WorldFx.lineAt(landM, dimI)
 	local groundY = if water then CourseData.seaLevel else ground
 	local landPos = Vector3.new(lx, groundY, -landM)
-	local cruise = cruiseTable(d + 20)
-	local dimDef = Config.dimDef(result.dim)
+	local seabed = Vector3.new(lx, ground, -landM)
+	local cruise = cruiseTable(d + 20, dimI)
 	local zones = dimDef.zones
+	local function zoneOf(stud: number): number
+		local metres = toMetres(stud)
+		for i, z in zones do
+			if metres < z.to then
+				return i
+			end
+		end
+		return #zones
+	end
 
 	stopCharge()
 	if sparks then
@@ -538,14 +815,38 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 			UI.tween(disc, 0.6, { Transparency = was })
 		end
 	end
+	local startY = portal.Y
+	if seas then
+		-- out through the coral ship's wheel: it spins up, sea spray bursts and the ocean opens ahead
+		local mk = WorldFx.marker("SeasPortal")
+		local wheelC = if mk then mk.Position else Vector3.new(seasCourse.courseX, 30, 4)
+		startY = wheelC.Y
+		WorldFx.showSeas(true)
+		WorldFx.seaMood(0)
+		WorldFx.wheelSpin = 5
+		task.spawn(function()
+			local k = 0
+			while k < 2.5 do
+				k += task.wait()
+				WorldFx.wheelSpin = 0.25 + 4.75 * (1 - math.min(k / 2.5, 1)) ^ 2
+			end
+		end)
+		flash(Color3.fromRGB(120, 255, 230), 0.8, 0.7)
+		ring(CFrame.new(wheelC) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(90, 250, 220), 14, 80, 0.8)
+		task.delay(0.1, function()
+			ring(CFrame.new(wheelC) * CFrame.Angles(0, math.rad(90), 0), Color3.new(1, 1, 1), 8, 50, 0.6)
+		end)
+		puff(wheelC - Vector3.new(0, 4, 2), Color3.fromRGB(235, 252, 255), 46, 26, 3)
+		Audio.play("land_water", { volume = 0.6, pitch = 1.25 })
+		last = Vector3.new(wheelC.X, startY, wheelC.Z + 2)
+	end
 
 	-- phase B: over the island. Fast start, slow end; total time grows with the distance.
 	local flightTime = 2.2 + 4.2 * (d / 1000) ^ 0.65
-	local peak = 8 + d * 0.035
+	local peak = 8 + d * 0.035 + (if seas then 10 else 0)
 	local zoneShown = 0
 	local boomed = false
 	local slowMo = false
-	local startY = portal.Y
 	t = 0
 	local prevM = 0
 	local lineT = 0
@@ -553,7 +854,7 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	local function pathAt(u: number): (Vector3, number, number)
 		local s = 1 - (1 - u) ^ 2.3
 		local m = d * s
-		local x = WorldFx.lineAt(m)
+		local x = WorldFx.lineAt(m, dimI)
 		local cruiseY = sample(cruise, m) + peak * math.sin(math.pi * math.min(s * 1.05, 1)) * (1 - s * 0.5)
 		local y = startY + (cruiseY - startY) * smoothstep(0, 0.12, s)
 		if not crash then
@@ -563,14 +864,25 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	end
 	local gates = {}
 	for zi = 2, #zones do
-		local from = zones[zi].from
-		if from < d - 10 then
+		local from = toStud(zones[zi].from)
+		if from > 0 and from < d - 10 then
 			local uz = 1 - (1 - from / d) ^ (1 / 2.3)
 			table.insert(gates, { zi = zi, from = from, center = (pathAt(uz)), model = nil :: Model?, passed = false })
 		end
 	end
 	-- the camera director: chase, side tracking, a fly-by past the lens, a top shot... (loops)
-	local dirB = Cinematic.director({
+	local dirB = Cinematic.director(if seas
+		then {
+			-- the capsule bursts out of the wheel past the lens, then the ocean, islands and ships
+			{ kind = "flyby", seconds = 1.0, cut = true },
+			{ kind = "chase", seconds = 1.4, cut = true },
+			{ kind = "side", seconds = 1.3 },
+			{ kind = "top", seconds = 1.0 },
+			{ kind = "chase", seconds = 1.2 },
+			{ kind = "flyby", seconds = 0.9, cut = true },
+			{ kind = "side", seconds = 1.1, cut = true },
+		}
+		else {
 		{ kind = "chase", seconds = 1.5 },
 		{ kind = "side", seconds = 1.2 },
 		{ kind = "flyby", seconds = 0.9, cut = true },
@@ -579,6 +891,7 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 		{ kind = "chase", seconds = 1.2 },
 		{ kind = "side", seconds = 1.0 },
 	}, true, 0.8)
+	local seaFx = if seas then Flight.seaEvents(d) else nil
 	dirB:set(dirB.shots, true)
 	while t < flightTime do
 		local dt = RunService.RenderStepped:Wait()
@@ -651,9 +964,12 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 			wind.Volume = if slowMo then 0.08 else 0.1 + norm * 0.5
 			wind.PlaybackSpeed = 0.8 + norm * 0.5
 		end
-		Hud.setDistance(math.floor(m))
-		Hud.setSpeed(mps * 3.6)
-		local zi = WorldFx.zoneAt(m)
+		Hud.setDistance(math.floor(toMetres(m)))
+		Hud.setSpeed(mps * dimDef.scale * 3.6)
+		if seaFx then
+			seaFx(m, p, dt, slowMo, dirB)
+		end
+		local zi = zoneOf(m)
 		if zi > zoneShown then
 			zoneShown = zi
 			local zc = zones[zi]
@@ -670,7 +986,8 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 		do
 			local zc = zones[math.max(zoneShown, 1)]
 			local nextL = if zones[zoneShown + 1] then zones[zoneShown + 1].luck else zc.luck
-			local frac = math.clamp((m - zc.from) / (zc.to - zc.from), 0, 1)
+			local zFrom = math.max(zc.from, dimDef.start)
+			local frac = math.clamp((toMetres(m) - zFrom) / (zc.to - zFrom), 0, 1)
 			Hud.setLuckMult(luckBase * zc.luck * (nextL / zc.luck) ^ (frac * 0.35))
 		end
 		last = p
@@ -691,7 +1008,8 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 		Audio.play("barrier_crash")
 		CameraRig.shake(2.4, 0.6)
 		flash(Color3.fromRGB(120, 240, 255), 0.9)
-		local wall = WorldFx.folder and WorldFx.folder:FindFirstChild("BarrierWall", true) :: BasePart?
+		local wallRoot = if seas then WorldFx.seas() else WorldFx.folder
+		local wall = wallRoot and wallRoot:FindFirstChild("BarrierWall", true) :: BasePart?
 		if wall then
 			local was = wall.Transparency
 			wall.Transparency = 0
@@ -728,12 +1046,18 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	if smoke then
 		smoke.Rate = 0
 	end
-	cap:PivotTo(CFrame.new(landPos + Vector3.new(0, 0.3, 0)))
 	CameraRig.setFov(70)
 	local zc = zones[math.clamp(result.zone, 1, #zones)]
 	-- the impact: crater, fragments, dust, shockwave, slow motion and the scenery reacting
 	local tierNow = Config.RarityIndex[result.creature and result.creature.rarity or "Common"] or 1
-	Impact.play(landPos, UI.rgb(zc.color), result.power, water, dimDef.id, tierNow <= 2)
+	if seas and water then
+		-- Buccaneer Seas: a big splash, the camera follows it under the waves and it hits the seabed
+		Flight.dive(cap, landPos, seabed, result.power, UI.rgb(zc.color), dimDef.id, tierNow <= 2)
+		landPos = seabed
+	else
+		cap:PivotTo(CFrame.new(landPos + Vector3.new(0, 0.3, 0)))
+		Impact.play(landPos, UI.rgb(zc.color), result.power, water, dimDef.id, tierNow <= 2)
+	end
 	Hud.setDistance(math.floor(result.distance))
 	Hud.setLuckMult(result.luck, true)
 	if result.record then
@@ -763,6 +1087,10 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 		Hud.toast(T("server_best", { player = Players.LocalPlayer.DisplayName, metres = Loc.group(math.floor(result.distance)) }), 3, Color3.fromRGB(110, 70, 20))
 	end
 	Cinematic.bars(false, 0.3)
+	if seas then
+		Flight.surface()
+		WorldFx.seaMood(nil)
+	end
 	return landPos
 end
 

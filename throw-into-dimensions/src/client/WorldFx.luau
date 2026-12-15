@@ -3,12 +3,14 @@
 -- Capsule Lab showcase, and pterosaurs circling in the sky.
 
 local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Loc = require(Shared.Localization)
 local CourseData = require(Shared.Generated.CourseData)
+local Formulas = require(Shared.Formulas)
 local Progress = require(Shared.Progress)
 
 local Creatures = require(script.Parent.Creatures)
@@ -21,6 +23,9 @@ WorldFx.folder = nil :: Folder?
 WorldFx.markers = nil :: Folder?
 WorldFx.fxFolder = nil :: Folder?
 WorldFx.barrierZ = CourseData.barrierZ
+WorldFx.wheelSpin = 0.25 -- the sea portal's coral wheel (radians per second; the flight spins it up)
+WorldFx.wheelAngle = 0
+function WorldFx.lightning() end
 
 local animated = {}
 
@@ -43,9 +48,18 @@ function WorldFx.portalPos(): Vector3
 	return if m then m.Position else Vector3.new(0, 48, 30)
 end
 
--- Ground under the flight line (from CourseData.profile): returns x, ground height, water flag.
-function WorldFx.lineAt(metres: number): (number, number, boolean, number)
-	local prof = CourseData.profile
+-- Ground under the flight line (from CourseData): returns x, ground height, water flag, highest
+-- ground nearby. `metres` is a course position in studs; `dim` 2 reads the Buccaneer Seas course.
+local function profileOf(dim: number?)
+	local seas = (CourseData :: any).seas
+	if dim == 2 and seas then
+		return seas.profile
+	end
+	return CourseData.profile
+end
+
+function WorldFx.lineAt(metres: number, dim: number?): (number, number, boolean, number)
+	local prof = profileOf(dim)
 	local i = math.clamp(math.floor(metres / 5) + 1, 1, #prof - 1)
 	local a, b = prof[i], prof[i + 1]
 	local u = math.clamp((metres - a[1]) / 5, 0, 1)
@@ -57,8 +71,8 @@ function WorldFx.lineAt(metres: number): (number, number, boolean, number)
 end
 
 -- Highest ground in the next `ahead` metres (used to keep the capsule above hills and the volcano).
-function WorldFx.ceiling(metres: number, ahead: number): number
-	local prof = CourseData.profile
+function WorldFx.ceiling(metres: number, ahead: number, dim: number?): number
+	local prof = profileOf(dim)
 	local best = -20
 	local i0 = math.clamp(math.floor(metres / 5) + 1, 1, #prof)
 	local i1 = math.clamp(math.floor((metres + ahead) / 5) + 1, 1, #prof)
@@ -461,16 +475,263 @@ local function flock()
 	end
 end
 
+-- ---------------------------------------------------------------- Buccaneer Seas
+-- The sea course (World/Seas) is only in the scene while the player is in that dimension: it is a
+-- thousand studs of islands, ships and coral that a player in Primordial Isle never sees. While it is
+-- there the coral wheel turns, the whirlpool rings spin, lightning flashes in the storm over the Eye,
+-- and reef fish, rays and parrots move about the markers placed by tools/world/seas.py.
+local seasFolder: Instance? = nil
+local seasOn = true
+local seasLife: { { model: Model, motors: { [string]: Motor6D }, kind: string, c: Vector3, r: number, ph: number, h: number } } = {}
+
+function WorldFx.seas(): Instance?
+	return seasFolder
+end
+
+local function seasActive(): boolean
+	return seasOn and seasFolder ~= nil and seasFolder.Parent ~= nil
+end
+
+function WorldFx.showSeas(on: boolean)
+	seasOn = on
+	if seasFolder then
+		seasFolder.Parent = if on then WorldFx.folder else nil
+	end
+	for _, l in seasLife do
+		l.model.Parent = if on then WorldFx.fxFolder else nil
+	end
+end
+
+local function motorMap(m: Model): { [string]: Motor6D }
+	local out = {}
+	for _, d in m:GetDescendants() do
+		if d:IsA("Motor6D") then
+			out[d.Name] = d
+		end
+	end
+	return out
+end
+
+local function seaLife()
+	local markers = WorldFx.markers
+	if not markers then
+		return
+	end
+	local n = 0
+	for _, mk in markers:GetChildren() do
+		if mk.Name == "SeasLife" and mk:IsA("BasePart") then
+			local kind = (mk:GetAttribute("kind") :: string?) or "Reeffin"
+			local count = if kind == "Reeffin" then 3 else 1
+			for k = 1, count do
+				n += 1
+				local scale = if kind == "Gloomray" then 3.2 elseif kind == "Parrobit" then 1.6 else 1.3
+				local ok, m = pcall(Creatures.build, kind, scale)
+				if ok and m then
+					m.Parent = WorldFx.fxFolder
+					table.insert(seasLife, {
+						model = m,
+						motors = motorMap(m),
+						kind = kind,
+						c = mk.Position + Vector3.new(k * 2.5, -k * 1.2, k * 1.5),
+						r = if kind == "Gloomray" then 26 elseif kind == "Parrobit" then 18 + n % 3 * 5 else 12 + k * 2,
+						ph = n * 1.37,
+						h = if n % 2 == 0 then 1 else -1,
+					})
+				end
+			end
+		end
+	end
+end
+
+-- reef fish wag, rays beat their wings slowly, parrots flap; all circle their marker
+local function animateLife(t: number, camPos: Vector3)
+	for _, l in seasLife do
+		if (l.c - camPos).Magnitude < 420 then
+			local speed = if l.kind == "Reeffin" then 0.55 elseif l.kind == "Gloomray" then 0.18 else 0.42
+			local a = t * speed * l.h + l.ph
+			local bob = if l.kind == "Parrobit" then math.sin(t * 2 + l.ph) * 2 else math.sin(t * 0.8 + l.ph) * 1.2
+			local p = l.c + Vector3.new(math.cos(a) * l.r, bob, math.sin(a) * l.r)
+			local tangent = Vector3.new(-math.sin(a), 0, math.cos(a)) * l.h
+			local bank = if l.kind == "Reeffin" then 0 else -0.3 * l.h
+			l.model:PivotTo(CFrame.lookAt(p, p + tangent) * CFrame.Angles(0, 0, bank))
+			local m = l.motors
+			if l.kind == "Reeffin" then
+				if m.tail then
+					m.tail.Transform = CFrame.Angles(0, math.sin(t * 9 + l.ph) * 0.5, 0)
+				end
+			elseif l.kind == "Gloomray" then
+				local w = math.sin(t * 1.6 + l.ph) * 0.45
+				if m.wingR then
+					m.wingR.Transform = CFrame.Angles(0, 0, w)
+				end
+				if m.wingL then
+					m.wingL.Transform = CFrame.Angles(0, 0, -w)
+				end
+				if m.tail then
+					m.tail.Transform = CFrame.Angles(math.sin(t * 1.6 + l.ph - 1) * 0.2, 0, 0)
+				end
+			else
+				local w = math.sin(t * 14 + l.ph) * 0.8
+				if m.wingR then
+					m.wingR.Transform = CFrame.Angles(0, 0, w)
+				end
+				if m.wingL then
+					m.wingL.Transform = CFrame.Angles(0, 0, -w)
+				end
+				if m.head then
+					m.head.Transform = CFrame.Angles(0, math.sin(t * 0.9 + l.ph) * 0.5, 0)
+				end
+			end
+		end
+	end
+end
+
+local function buildSeas()
+	local folder = WorldFx.folder
+	seasFolder = folder and folder:FindFirstChild("Seas")
+	if not seasFolder then
+		return
+	end
+	local wheel: Model? = nil
+	for _, d in seasFolder:GetDescendants() do
+		if d:IsA("Model") and d.Name == "SeaPortal" then
+			wheel = d
+			break
+		end
+	end
+	local wheelMk = WorldFx.marker("SeasPortal")
+	local wheelC = if wheelMk then wheelMk.Position else Vector3.zero
+	local wheelRel = if wheel then CFrame.new(wheelC):ToObjectSpace(wheel:GetPivot()) else CFrame.new()
+	local whirl = seasFolder:FindFirstChild("Whirlpool", true) :: Model?
+	local whirlMk = WorldFx.marker("SeasWhirlpool")
+	local whirlC = if whirlMk then whirlMk.Position else Vector3.zero
+	local rings = {}
+	if whirl then
+		for k = 1, 4 do
+			local r = whirl:FindFirstChild("Ring" .. k) :: Model?
+			if r then
+				table.insert(rings, { model = r, rel = CFrame.new(whirlC):ToObjectSpace(r:GetPivot()), speed = 0.9 / k })
+			end
+		end
+	end
+	local storm = seasFolder:FindFirstChild("Storm", true)
+	local bolt = storm and storm:FindFirstChild("Lightning") :: PointLight?
+	local nextBolt = 3
+	seaLife()
+	table.insert(animated, function(dt, t)
+		if not seasActive() then
+			return
+		end
+		local cam = workspace.CurrentCamera.CFrame.Position
+		if wheel and (cam - wheelC).Magnitude < 700 then
+			WorldFx.wheelAngle += dt * WorldFx.wheelSpin
+			wheel:PivotTo(CFrame.new(wheelC) * CFrame.Angles(0, 0, WorldFx.wheelAngle) * wheelRel)
+		end
+		if #rings > 0 and (cam - whirlC).Magnitude < 900 then
+			for _, r in rings do
+				r.model:PivotTo(CFrame.new(whirlC) * CFrame.Angles(0, t * r.speed, 0) * r.rel)
+			end
+		end
+		if bolt and (cam - whirlC).Magnitude < 900 then
+			if t > nextBolt then
+				nextBolt = t + 3 + math.random() * 6
+				WorldFx.lightning()
+			end
+		end
+		animateLife(t, cam)
+	end)
+	function WorldFx.lightning()
+		if not bolt then
+			return
+		end
+		bolt.Brightness = 12
+		task.delay(0.07, function()
+			bolt.Brightness = 0
+			task.wait(0.09)
+			bolt.Brightness = 8
+			task.wait(0.06)
+			bolt.Brightness = 0
+		end)
+	end
+	WorldFx.showSeas(State.dimIndex() == 2)
+	State.onChanged(function()
+		local want = State.dimIndex() == 2
+		if want ~= seasOn then
+			WorldFx.showSeas(want)
+		end
+	end)
+end
+
+-- Sea mood along the D2 flight: the water darkens and the air thickens from the reef to the storm.
+-- stud = position on the sea course. WorldFx.seaMood(nil) puts the island look back.
+local MOODS = {
+	{ water = Color3.fromRGB(30, 214, 214), density = 0.24, haze = 0.5, color = Color3.fromRGB(255, 232, 200), decay = Color3.fromRGB(110, 170, 220), cover = 0.5, cloud = Color3.fromRGB(255, 252, 248) },
+	{ water = Color3.fromRGB(26, 196, 200), density = 0.26, haze = 0.6, color = Color3.fromRGB(255, 224, 180), decay = Color3.fromRGB(120, 160, 210), cover = 0.55, cloud = Color3.fromRGB(255, 248, 240) },
+	{ water = Color3.fromRGB(34, 140, 150), density = 0.32, haze = 1.2, color = Color3.fromRGB(210, 205, 190), decay = Color3.fromRGB(100, 120, 140), cover = 0.65, cloud = Color3.fromRGB(220, 222, 226) },
+	{ water = Color3.fromRGB(56, 104, 126), density = 0.46, haze = 2.4, color = Color3.fromRGB(196, 206, 218), decay = Color3.fromRGB(90, 104, 124), cover = 0.8, cloud = Color3.fromRGB(180, 186, 196) },
+	{ water = Color3.fromRGB(18, 60, 92), density = 0.4, haze = 1.6, color = Color3.fromRGB(96, 104, 128), decay = Color3.fromRGB(40, 50, 76), cover = 0.92, cloud = Color3.fromRGB(86, 92, 110) },
+}
+local saved: any = nil
+function WorldFx.seaMood(stud: number?)
+	local atm = Lighting:FindFirstChildOfClass("Atmosphere")
+	local terrain = workspace.Terrain
+	local clouds = terrain:FindFirstChildOfClass("Clouds")
+	if not saved then
+		saved = {
+			water = terrain.WaterColor,
+			density = atm and atm.Density,
+			haze = atm and atm.Haze,
+			color = atm and atm.Color,
+			decay = atm and atm.Decay,
+			cover = clouds and clouds.Cover,
+			cloud = clouds and clouds.Color,
+		}
+	end
+	local mood = saved
+	if stud then
+		local metres = stud / 200 -- one zone every 200 studs
+		local i = math.clamp(math.floor(metres - 0.5) + 1, 1, #MOODS)
+		local a, b = MOODS[i], MOODS[math.min(i + 1, #MOODS)]
+		local u = math.clamp(metres - 0.5 - (i - 1), 0, 1)
+		mood = {
+			water = a.water:Lerp(b.water, u),
+			density = a.density + (b.density - a.density) * u,
+			haze = a.haze + (b.haze - a.haze) * u,
+			color = a.color:Lerp(b.color, u),
+			decay = a.decay:Lerp(b.decay, u),
+			cover = a.cover + (b.cover - a.cover) * u,
+			cloud = a.cloud:Lerp(b.cloud, u),
+		}
+	end
+	terrain.WaterColor = mood.water
+	if atm and mood.density then
+		atm.Density = mood.density
+		atm.Haze = mood.haze
+		atm.Color = mood.color
+		atm.Decay = mood.decay
+	end
+	if clouds and mood.cover then
+		clouds.Cover = mood.cover
+		clouds.Color = mood.cloud
+	end
+	if not stud then
+		saved = nil
+	end
+end
+
 -- ---------------------------------------------------------------- precision target marker
 -- a red/white target disc on the course at the target distance, with a light beam seen from the pads
 local targetModel: Model? = nil
 local targetAt: number? = nil
 local targetBeam: BasePart? = nil
+local targetDim = 1
 local function setTarget(m: number?, tol: number?)
-	if m == targetAt then
+	local dim = State.dimIndex()
+	if m == targetAt and dim == targetDim then
 		return
 	end
 	targetAt = m
+	targetDim = dim
 	if targetModel then
 		targetModel:Destroy()
 		targetModel = nil
@@ -478,20 +739,23 @@ local function setTarget(m: number?, tol: number?)
 	if not m or not WorldFx.fxFolder then
 		return
 	end
-	local x, ground, water = WorldFx.lineAt(m)
+	-- the target is in metres; each dimension draws its course at its own scale (D2: 5 m per stud)
+	local def = Config.dimDef(dim)
+	local stud = Formulas.courseStud(m, def)
+	local x, ground, water = WorldFx.lineAt(stud, dim)
 	local y = (if water then CourseData.seaLevel else ground) + 0.4
-	local r = math.max(tol or 10, 6)
+	local r = math.max((tol or 10) / def.scale, 6)
 	local mdl = Instance.new("Model")
 	mdl.Name = "PrecisionTarget"
 	local colors = { Color3.fromRGB(235, 40, 60), Color3.new(1, 1, 1), Color3.fromRGB(235, 40, 60), Color3.fromRGB(255, 220, 60) }
 	for i, c in colors do
 		local d = neon(Vector3.new(0.4 + i * 0.05, r * 2 * (1 - (i - 1) * 0.25), r * 2 * (1 - (i - 1) * 0.25)), c, 0.15, Enum.PartType.Cylinder)
 		d.Material = Enum.Material.SmoothPlastic
-		d.CFrame = CFrame.new(x, y + i * 0.05, -m) * CFrame.Angles(0, 0, math.rad(90))
+		d.CFrame = CFrame.new(x, y + i * 0.05, -stud) * CFrame.Angles(0, 0, math.rad(90))
 		d.Parent = mdl
 	end
 	local beam = neon(Vector3.new(3, 120, 3), Color3.fromRGB(255, 80, 90), 0.65)
-	beam.CFrame = CFrame.new(x, y + 60, -m)
+	beam.CFrame = CFrame.new(x, y + 60, -stud)
 	beam.Parent = mdl
 	local bb = Instance.new("BillboardGui")
 	bb.Size = UDim2.fromOffset(220, 60)
@@ -535,6 +799,7 @@ function WorldFx.start()
 	buildLabShowcase()
 	throwZoneArrows(folder)
 	flock()
+	buildSeas()
 	boardTitles()
 	localizeSigns()
 	plotSigns()
