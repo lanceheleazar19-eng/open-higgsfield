@@ -445,4 +445,5 @@ return {
 	["rec_entries"] = "Bestiary entries",
 	["rec_ether"] = "Ether earned",
 	["rec_launches"] = "Launches",
+	["board_marksman"] = "BEST MARKSMAN",
 }

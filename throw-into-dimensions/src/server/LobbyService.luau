@@ -1,5 +1,5 @@
 -- Lobby: terrain water, spawn, player join/leave, leaderstats, the Strength sign over every head,
--- the three leaderboards (in-server ranking) and a fall guard.
+-- the four leaderboards (in-server ranking) and a fall guard.
 local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage").Shared
@@ -150,6 +150,7 @@ end
 local BOARDS = {
 	{ marker = "BoardStrength", attr = "Strength", icon = "💪" },
 	{ marker = "BoardDistance", attr = "BestDistance", icon = "📏", suffix = " m" },
+	{ marker = "BoardMarksman", attr = "BullseyeBest", icon = "🎯", suffix = "x" },
 	{ marker = "BoardIncome", attr = "PerSec", icon = "✦", suffix = "/s" },
 }
 

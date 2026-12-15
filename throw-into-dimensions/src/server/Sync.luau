@@ -117,6 +117,7 @@ function Sync.attributes(player: Player)
 	player:SetAttribute("Capsule", d.capsule)
 	player:SetAttribute("Strength", d.strength)
 	player:SetAttribute("BestDistance", d.bestDistance)
+	player:SetAttribute("BullseyeBest", d.stats and d.stats.bestBullseyeStreak or 0)
 	player:SetAttribute("PerSec", Sync.incomePerSecond(d))
 	local ls = player:FindFirstChild("leaderstats")
 	if ls then

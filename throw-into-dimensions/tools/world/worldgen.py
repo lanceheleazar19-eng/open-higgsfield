@@ -1102,8 +1102,10 @@ def dress_lobby():
         SC.prop("Cherry1" if k % 2 else "Cherry2", PC[0] + math.cos(a) * 62, Y, PC[1] + math.sin(a) * 62, group=G + "/Decor")
     # ---- leaderboards (south)
     B = G + "/Leaderboards"
-    for k, (name, key) in enumerate((("Strength", "board_strength"), ("Distance", "board_distance"), ("Income", "board_income"))):
-        x = -34 + k * 34
+    boards = (("Strength", "board_strength"), ("Distance", "board_distance"), ("Marksman", "board_marksman"),
+              ("Income", "board_income"))
+    for k, (name, key) in enumerate(boards):
+        x = -51 + k * 34
         SC.prop("BoardFrame", x, Y, 268, yaw=0, group=B)
         SC.marker(f"Board{name}", x, Y + 15, 267.2, 0, w=21, h=24, key=key)
     SC.marker("Spawn", 0, Y + 0.5, 244, 0)
@@ -1133,7 +1135,7 @@ def dress_lobby():
             return False
         if math.hypot(x - PC[0], z - PC[1]) < 56 or math.hypot(x - PORTAL[0], z - PORTAL[1]) < 76:
             return False
-        if -92 < x < -32 and 148 < z < 252 or 28 < x < 96 and 160 < z < 240 or abs(x) < 50 and z > 236:
+        if -92 < x < -32 and 148 < z < 252 or 28 < x < 96 and 160 < z < 240 or abs(x) < 68 and z > 236:
             return False
         if abs(x) < 16 and z > 170:
             return False

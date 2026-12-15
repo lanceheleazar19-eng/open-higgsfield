@@ -445,4 +445,5 @@ return {
 	["rec_entries"] = "Entradas del bestiario",
 	["rec_ether"] = "Éter ganado",
 	["rec_launches"] = "Lanzamientos",
+	["board_marksman"] = "MEJOR PUNTERÍA",
 }
