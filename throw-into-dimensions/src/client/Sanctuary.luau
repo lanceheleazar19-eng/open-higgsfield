@@ -15,6 +15,7 @@ local Models = require(Shared.Generated.CreatureModels)
 local Audio = require(script.Parent.Audio)
 local Creatures = require(script.Parent.Creatures)
 local WorldFx = require(script.Parent.WorldFx)
+local CameraRig = require(script.Parent.CameraRig)
 
 local T = Loc.T
 local Sanctuary = {}
@@ -42,6 +43,9 @@ type Pet = {
 	income: number,
 	nextPop: number,
 	rarity: string,
+	mode: string?,
+	looking: boolean?,
+	reacted: number?,
 }
 type Plot = { owner: Player, n: number, center: CFrame, pets: { [number]: Pet }, visible: boolean, far: boolean, folder: Folder }
 
@@ -277,6 +281,74 @@ function Sanctuary.plotCFrame(p: Player): CFrame?
 	return m and m.CFrame
 end
 
+local function setMode(pet: Pet, mode: string)
+	pet.mode = mode
+	Creatures.setMode(pet.model, mode)
+end
+
+-- What a creature does when it reaches the spot it walked to (v0.4.1): its own signature action,
+-- a look around, sitting or lying down, a nap, grazing, a shake, a roar (Epic and up) or a hop.
+local function nextBehaviour(pet: Pet): (string, number)
+	local def = Config.CreatureById[pet.data.s]
+	local arch = if def then def.archetype else "Biped"
+	local quad = arch == "Quadruped" or arch == "BigQuadruped"
+	local ri = Config.RarityIndex[pet.rarity] or 1
+	local options = {
+		{ "act", if Creatures.actLength(pet.data.s) > 0 then 0.24 else 0 },
+		{ "idle", 0.22 },
+		{ "sit", if arch ~= "Flyer" and arch ~= "Floater" then 0.1 else 0 },
+		{ "lie", if quad then 0.08 else 0 },
+		{ "sleep", if arch ~= "Floater" then 0.06 else 0 },
+		{ "eat", if arch ~= "Floater" then 0.12 else 0 },
+		{ "shake", if arch ~= "Floater" then 0.06 else 0 },
+		{ "roar", if ri >= Config.RarityIndex.Epic then 0.08 else 0 },
+		{ "hop", if ri <= Config.RarityIndex.Uncommon then 0.07 else 0 },
+	}
+	local total = 0
+	for _, o in options do
+		total += o[2]
+	end
+	local r = rng:NextNumber() * total
+	local mode = "idle"
+	for _, o in options do
+		r -= o[2]
+		if r <= 0 then
+			mode = o[1]
+			break
+		end
+	end
+	local len = if mode == "act" then Creatures.actLength(pet.data.s) + 0.3
+		elseif mode == "sleep" then rng:NextNumber(8, 14)
+		elseif mode == "sit" or mode == "lie" then rng:NextNumber(4, 8)
+		elseif mode == "eat" then rng:NextNumber(3, 5)
+		elseif mode == "shake" then 1.3
+		elseif mode == "roar" then 1.6
+		elseif mode == "hop" then 1.4
+		else rng:NextNumber(1.5, 4)
+	return mode, len
+end
+
+-- sound and weight: big creatures shake the ground near you when they roar or stomp
+local STOMP_AT = { Volcanorex = { 1.55, 0.5 }, Thunderhorn = { 0.65, 0.35 }, Brontowhisper = { 0.2, 0.25 } }
+local function onBehaviour(pet: Pet, mode: string, myRoot: BasePart?)
+	local root = pet.model.PrimaryPart
+	if not root then
+		return
+	end
+	local dist = if myRoot then (myRoot.Position - pet.pos).Magnitude else math.huge
+	if mode == "roar" or (mode == "act" and pet.h >= 4) then
+		Audio.play("creature_roar", { at = root, volume = 0.6, pitch = math.clamp(1.3 - pet.h * 0.06, 0.55, 1.2) })
+	elseif mode == "act" or mode == "hop" then
+		Audio.play(if mode == "hop" then "creature_hop" else "creature_chirp", { at = root, volume = 0.5, pitch = 1.5 - math.min(pet.h, 8) * 0.08 })
+	end
+	local st = STOMP_AT[pet.data.s]
+	if mode == "act" and st and dist < 45 then
+		task.delay(st[1], function()
+			CameraRig.shake(st[2] * (1 - dist / 60), 0.35)
+		end)
+	end
+end
+
 local function step(dt: number)
 	local cam = workspace.CurrentCamera
 	local camPos = cam.CFrame.Position
@@ -300,26 +372,40 @@ local function step(dt: number)
 			continue
 		end
 		for _, pet in plot.pets do
+			-- react to the local player: heads turn to follow you; small ones come to look
+			local myRoot = me.Character and me.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local near = false
+			if myRoot and not plot.far then
+				local dv = myRoot.Position - pet.pos
+				near = Vector3.new(dv.X, 0, dv.Z).Magnitude < 10 + pet.h * 1.5
+			end
+			if near ~= pet.looking then
+				pet.looking = near
+				Creatures.lookAt(pet.model, if near and myRoot then myRoot.Position else nil)
+				if near and not pet.target and pet.mode ~= "sleep" and now - (pet.reacted or 0) > 12 and rng:NextNumber() < 0.6 then
+					pet.reacted = now
+					-- the shy Mossback hides in its shell, everyone else comes to look at you
+					local mode = if pet.data.s == "Mossback" then "act" else "look"
+					setMode(pet, mode)
+					pet.wait = if mode == "act" then Creatures.actLength("Mossback") else 1.8
+					Audio.play("creature_chirp", { at = pet.model.PrimaryPart, volume = 0.45, pitch = 1.6 - math.min(pet.h, 8) * 0.08 })
+				end
+			elseif near and myRoot then
+				Creatures.lookAt(pet.model, myRoot.Position)
+			end
 			if pet.target then
 				local to = pet.target - pet.pos
 				local d = Vector3.new(to.X, 0, to.Z).Magnitude
 				if d < 0.6 then
 					pet.target = nil
-					pet.wait = rng:NextNumber(1.5, 5)
-					local ri = Config.RarityIndex[pet.rarity] or 1
-					local roll = rng:NextNumber()
-					if ri >= Config.RarityIndex.Epic and roll < 0.25 then
-						Creatures.setMode(pet.model, "roar")
-						pet.wait = 1.6
-					elseif ri <= Config.RarityIndex.Uncommon and roll < 0.3 then
-						Creatures.setMode(pet.model, "hop")
-						pet.wait = 1.4
-					else
-						Creatures.setMode(pet.model, "idle")
-					end
+					local mode, len = nextBehaviour(pet)
+					setMode(pet, mode)
+					pet.wait = len
+					onBehaviour(pet, mode, myRoot)
 				else
 					local dir = Vector3.new(to.X, 0, to.Z).Unit
-					pet.pos += dir * math.min(d, pet.speed * dt)
+					local sp = pet.speed * (if pet.mode == "run" then 2.1 else 1)
+					pet.pos += dir * math.min(d, sp * dt)
 					local want = math.atan2(-dir.X, -dir.Z)
 					local diff = (want - pet.yaw + math.pi) % (math.pi * 2) - math.pi
 					pet.yaw += diff * math.min(1, dt * 5)
@@ -329,7 +415,8 @@ local function step(dt: number)
 				pet.wait -= dt
 				if pet.wait <= 0 then
 					pet.target = randomSpot(plot)
-					Creatures.setMode(pet.model, "walk")
+					-- big creatures never sprint; small ones sometimes dash across the plot
+					setMode(pet, if pet.h < 4 and rng:NextNumber() < 0.25 then "run" else "walk")
 				end
 			end
 			if owner == me and pet.income > 0 and now >= pet.nextPop then

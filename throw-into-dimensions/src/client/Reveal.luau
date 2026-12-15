@@ -803,6 +803,15 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	-- ---------- 6) result
 	skipping = false
 	skipBtn:Destroy()
+	-- the creature shows its personality behind the result card (its signature action)
+	if Creatures.actLength(c.species) > 0 then
+		Creatures.setMode(model, "act")
+		task.delay(Creatures.actLength(c.species), function()
+			if model.Parent then
+				Creatures.setMode(model, "idle")
+			end
+		end)
+	end
 	word.Text = ""
 	nameL.Visible = false
 	local panel = Instance.new("Frame")

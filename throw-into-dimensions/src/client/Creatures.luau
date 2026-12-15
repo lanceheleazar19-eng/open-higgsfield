@@ -90,6 +90,11 @@ function Creatures.register(model: Model, mode: string?)
 	end)
 end
 
+-- tools/voxel/pose_dump.luau reads the live entry to pose creatures offline
+function Creatures._entry(model: Model): any
+	return live[model]
+end
+
 function Creatures.setMode(model: Model, mode: string)
 	local e = live[model]
 	if e then
@@ -372,86 +377,606 @@ local function personality(e: Entry, m: { [string]: Motor6D }, tt: number, roar:
 	end
 end
 
+-- ---------------------------------------------------------------- v0.4.1 behaviour animation
+-- Every rigged creature is animated joint by joint (never as one rigid block). Modes:
+--   idle, walk, run, hop, roar, look (react to the player), sit, lie, sleep, eat, shake,
+--   act (the species' own signature action, see ACTS)
+-- Gaits by archetype: bipeds swing legs with counter-swinging arms; quadrupeds walk with diagonal
+-- pairs and gallop with front/back pairs; the flyer flaps, glides and banks in the air.
+-- Joints ease toward their pose (smooth transitions between modes).
+
+-- signature action lengths (seconds); Sanctuary and Reveal read them
+local ACTS = {
+	Chomplet = 2.4,
+	Mossback = 5,
+	Pebblebeak = 3.4,
+	Trikoko = 2.8,
+	["Ptero-Pip"] = 4.6,
+	Spinosnap = 3.2,
+	Thunderhorn = 3,
+	Prismaback = 3.4,
+	Volcanorex = 3.8,
+	Brontowhisper = 5.6,
+	["The Watcher"] = 4.2,
+}
+Creatures.ACTS = ACTS
+
+function Creatures.actLength(species: string): number
+	return ACTS[species] or 0
+end
+
+function Creatures.lookAt(model: Model, pos: Vector3?)
+	local e = live[model]
+	if e then
+		(e :: any).lookAt = pos
+	end
+end
+
+local function ease(u: number): number
+	u = math.clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+
+-- 0 -> 1 over [a, a+fade], 1 until b-fade, -> 0 at b (for phases inside an action)
+local function window(s: number, a: number, b: number, fade: number?): number
+	local f = fade or 0.25
+	if s <= a or s >= b then
+		return 0
+	end
+	return math.min(ease((s - a) / f), ease((b - s) / f))
+end
+
+local function set(m: { [string]: Motor6D }, name: string, cf: CFrame, k: number?)
+	local mo = m[name]
+	if mo then
+		mo.Transform = mo.Transform:Lerp(cf, k or 0.35)
+	end
+end
+
+-- small props created the first time an action needs them (parented to the model, destroyed with it)
+local function prop(e: any, key: string, make: () -> Instance): any
+	e.props = e.props or {}
+	local p = e.props[key]
+	if not p or not p.Parent then
+		p = make()
+		e.props[key] = p
+	end
+	return p
+end
+
+local function ball(name: string, size: number, color: Color3, material: Enum.Material?): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Shape = Enum.PartType.Ball
+	p.Size = Vector3.new(size, size, size)
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	return p
+end
+
+local function partOf(m: { [string]: Motor6D }, name: string): BasePart?
+	local mo = m[name]
+	return mo and mo.Part1 :: BasePart?
+end
+
+-- head yaw toward a point (the player), clamped, in the model's frame
+local function lookYaw(e: any): number
+	local at = e.lookAt
+	if not at then
+		return 0
+	end
+	local piv = e.model:GetPivot()
+	local rel = piv:PointToObjectSpace(at)
+	-- the rigs face -Z
+	local yaw = math.deg(math.atan2(-rel.X, -rel.Z))
+	return math.clamp(yaw, -55, 55)
+end
+
+local function bipedGait(e: any, m, tt: number, h: number, mode: string)
+	local run = mode == "run"
+	local walk = mode == "walk" or run
+	local f = if run then 13 else 8
+	local amp = if run then 42 else 26
+	local cyc = tt * f
+	local bob = if walk then math.abs(math.sin(cyc)) * (if run then 0.07 else 0.04) * h else math.sin(tt * 2.2) * 0.012 * h
+	local lean = if run then -12 else 0
+	local roll = if walk then math.sin(cyc) * 3 else 0
+	set(m, "body", CFrame.new(0, bob, 0) * rot(lean, 0, roll))
+	for _, side in { "R", "L" } do
+		local ph = if side == "R" then 0 else math.pi
+		local swing = if walk then math.sin(cyc + ph) * amp else 0
+		set(m, "leg" .. side, rot(swing, 0, 0), 0.6)
+		set(m, "arm" .. side, rot(if walk then -swing * 0.7 else math.sin(tt * 2) * 8, 0, 0), 0.6)
+	end
+	set(m, "tail", rot(math.sin(tt * 1.5) * 4, (if walk then -math.sin(cyc) * 14 else math.sin(tt * 2.2) * 12), 0))
+	set(m, "head", rot(if walk then math.sin(cyc * 2) * 3 else math.sin(tt * 1.3) * 5, lookYaw(e) + math.sin(tt * 0.9) * (if e.lookAt then 3 else 10), 0))
+	set(m, "jaw", rot(-math.max(0, math.sin(tt * 1.7)) * 6, 0, 0))
+end
+
+local function quadGait(e: any, m, tt: number, h: number, mode: string)
+	local run = mode == "run"
+	local walk = mode == "walk" or run
+	local f = if run then 12 else 7
+	local amp = if run then 36 else 22
+	local cyc = tt * f
+	local bob = if walk then math.abs(math.sin(cyc)) * (if run then 0.06 else 0.025) * h else math.sin(tt * 2) * 0.01 * h
+	local pitch = if run then math.sin(cyc) * 5 else 0
+	set(m, "body", CFrame.new(0, bob, 0) * rot(pitch, 0, 0))
+	for _, side in { "R", "L" } do
+		local diag = if side == "R" then 0 else math.pi
+		local fr, br
+		if run then
+			-- gallop: front pair together, back pair together, half a beat apart
+			fr = math.sin(cyc + (if side == "R" then 0 else 0.4)) * amp
+			br = math.sin(cyc + math.pi * 0.6 + (if side == "R" then 0 else 0.4)) * amp
+		elseif walk then
+			-- walk: diagonal pairs (front-right with back-left)
+			fr = math.sin(cyc + diag) * amp
+			br = math.sin(cyc + diag + math.pi) * amp
+		else
+			fr, br = 0, 0
+		end
+		set(m, "legF" .. side, rot(fr, 0, 0), 0.6)
+		set(m, "legB" .. side, rot(br, 0, 0), 0.6)
+	end
+	set(m, "tail", rot(math.sin(tt * 1.5) * 4, math.sin(tt * (if walk then f * 0.5 else 2.2)) * 12, 0))
+	set(m, "neck", rot(if walk then math.sin(cyc * 2) * 3 else math.sin(tt * 1.1) * 4, math.sin(tt * 0.7) * 6 + lookYaw(e) * 0.4, 0))
+	set(m, "head", rot(if walk then math.sin(cyc * 2) * 3 else math.sin(tt * 1.3) * 5, lookYaw(e) * (if m.neck then 0.6 else 1) + math.sin(tt * 0.9) * (if e.lookAt then 3 else 10), 0))
+	set(m, "jaw", rot(-math.max(0, math.sin(tt * 1.7)) * 6, 0, 0))
+end
+
+local function flyerGait(e: any, m, tt: number, h: number, mode: string)
+	local air = mode == "walk" or mode == "run"
+	local glide = air and math.sin(tt * 0.7) > 0.55
+	local flap = if not air then 34 + math.sin(tt * 3) * 6 elseif glide then 8 + math.sin(tt * 2) * 3 else math.sin(tt * 14) * 48
+	local y = if air then 1.3 * h + math.sin(tt * 3) * 0.08 * h else math.abs(math.sin(tt * 1.1)) * 0.01 * h
+	local bank = if air then math.sin(tt * 0.8) * 14 else 0
+	set(m, "body", CFrame.new(0, y, 0) * rot(if air then -6 + math.sin(tt * 14) * 2 else 0, 0, bank), 0.18)
+	set(m, "wingR", rot(0, 0, flap), 0.7)
+	set(m, "wingL", rot(0, 0, -flap), 0.7)
+	set(m, "tail", rot(math.sin(tt * 2) * 6, math.sin(tt * 1.4) * 8, 0))
+	-- on the ground it pecks now and then
+	local peck = if air then 0 else bump(tt % 5, 3.6, 4.2)
+	set(m, "head", rot(-30 * peck + math.sin(tt * 1.3) * 5, lookYaw(e) + math.sin(tt * 0.9) * 8, 0))
+end
+
+-- resting poses: sit, lie, sleep, eat, shake, look, roar, hop
+local function restPose(e: any, m, tt: number, s: number, h: number, mode: string, quad: boolean)
+	if mode == "sit" then
+		if quad then
+			set(m, "body", CFrame.new(0, -0.12 * h, 0.04 * h) * rot(16, 0, 0), 0.2)
+			set(m, "legBR", rot(70, 0, 0), 0.2)
+			set(m, "legBL", rot(70, 0, 0), 0.2)
+			set(m, "legFR", rot(-16, 0, 0), 0.2)
+			set(m, "legFL", rot(-16, 0, 0), 0.2)
+		else
+			set(m, "body", CFrame.new(0, -0.16 * h, 0) * rot(-4, 0, 0), 0.2)
+			set(m, "legR", rot(60, 0, 6), 0.2)
+			set(m, "legL", rot(60, 0, -6), 0.2)
+		end
+		set(m, "head", rot(math.sin(tt * 1.3) * 4, lookYaw(e) + math.sin(tt * 0.7) * 12, 0))
+		set(m, "tail", rot(0, math.sin(tt * 2.6) * 18, 0))
+	elseif mode == "lie" or mode == "sleep" then
+		local sleep = mode == "sleep"
+		local breathe = math.sin(tt * (if sleep then 1.1 else 2)) * 0.012 * h
+		set(m, "body", CFrame.new(0, -0.2 * h + breathe, 0) * rot(0, 0, if sleep then 6 else 0), 0.15)
+		for _, side in { "R", "L" } do
+			set(m, "legF" .. side, rot(-75, 0, 0), 0.15)
+			set(m, "legB" .. side, rot(75, 0, 0), 0.15)
+			set(m, "leg" .. side, rot(80, 0, 0), 0.15)
+			set(m, "arm" .. side, rot(-20, 0, 0), 0.15)
+		end
+		set(m, "neck", rot(if sleep then -16 else -6, if sleep then 18 else 0, 0), 0.15)
+		set(m, "head", rot(if sleep then -22 else math.sin(tt * 1.2) * 4, (if sleep then 14 else lookYaw(e)), if sleep then 10 else 0), 0.15)
+		set(m, "tail", rot(0, if sleep then 28 else math.sin(tt * 1.6) * 10, 0), 0.15)
+		set(m, "jaw", rot(0, 0, 0))
+	elseif mode == "eat" then
+		local chew = math.sin(tt * 11)
+		set(m, "neck", rot(-26, 0, 0), 0.25)
+		set(m, "head", rot((if m.neck then -18 else -36) + chew * 4, math.sin(tt * 0.8) * 6, 0), 0.4)
+		set(m, "jaw", rot(-math.max(0, chew) * 14, 0, 0), 0.6)
+		set(m, "tail", rot(0, math.sin(tt * 2.4) * 10, 0))
+	elseif mode == "shake" then
+		local fade = math.max(0, 1 - s / 1.2)
+		set(m, "body", rot(0, 0, math.sin(tt * 30) * 10 * fade), 0.7)
+		set(m, "head", rot(0, math.sin(tt * 30 + 1) * 24 * fade, 0), 0.7)
+		set(m, "neck", rot(0, math.sin(tt * 30 + 0.5) * 12 * fade, 0), 0.7)
+		set(m, "tail", rot(0, math.sin(tt * 30 + 2) * 20 * fade, 0), 0.7)
+	elseif mode == "look" then
+		-- curious: head tilted toward the player, a little hop of interest at the start
+		local hop = bump(s, 0, 0.45)
+		set(m, "body", CFrame.new(0, hop * 0.12 * h, 0), 0.5)
+		set(m, "head", rot(8, lookYaw(e), math.sin(tt * 1.6) * 14), 0.3)
+		set(m, "tail", rot(0, math.sin(tt * 9) * 18, 0), 0.5)
+	elseif mode == "hop" then
+		local air = math.abs(math.sin(tt * 6))
+		set(m, "body", CFrame.new(0, air * 0.22 * h, 0), 0.7)
+		for _, side in { "R", "L" } do
+			set(m, "leg" .. side, rot(air * 30, 0, 0), 0.7)
+			set(m, "legF" .. side, rot(-air * 25, 0, 0), 0.7)
+			set(m, "legB" .. side, rot(air * 25, 0, 0), 0.7)
+		end
+	elseif mode == "roar" then
+		set(m, "body", rot(-6, 0, 0), 0.4)
+		set(m, "head", rot(22 + math.sin(tt * 18) * 3, 0, 0), 0.5)
+		set(m, "neck", rot(12, 0, 0), 0.5)
+		set(m, "jaw", rot(-26, 0, 0), 0.6)
+		set(m, "tail", rot(0, math.sin(tt * 9) * 18, 0), 0.6)
+		for _, side in { "R", "L" } do
+			set(m, "arm" .. side, rot(-30, 0, 0), 0.5)
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- signature actions
+local ACT_FN = {}
+
+-- Chomplet: three quick snaps at the air with a happy tail wag, then a little hop
+function ACT_FN.Chomplet(_e, m, _tt, s, h)
+	local bite = bump(s, 0.2, 0.55) + bump(s, 0.75, 1.1) + bump(s, 1.3, 1.65)
+	local hop = bump(s, 1.85, 2.3)
+	set(m, "body", CFrame.new(0, hop * 0.2 * h, -bite * 0.05 * h) * rot(-bite * 6, 0, 0), 0.6)
+	set(m, "head", rot(-10 * bite, 0, 0), 0.7)
+	set(m, "jaw", rot(-30 * bite, 0, 0), 0.8)
+	set(m, "tail", rot(10, math.sin(s * 30) * 28, 0), 0.8)
+	for _, side in { "R", "L" } do
+		set(m, "arm" .. side, rot(-25 * bite - 30 * hop, 0, 0), 0.6)
+		set(m, "leg" .. side, rot(25 * hop, 0, 0), 0.6)
+	end
+end
+
+-- Mossback: a long yawn, then it tucks its head and legs under its mossy shell for a nap
+function ACT_FN.Mossback(_e, m, _tt, s, h)
+	local yawn = window(s, 0.1, 1.8, 0.5)
+	local hide = window(s, 2.1, 4.8, 0.45)
+	set(m, "head", CFrame.new(0, -0.06 * h * hide, 0.14 * h * hide) * rot(30 * yawn - 10 * hide, 0, 0), 0.3)
+	set(m, "body", CFrame.new(0, -0.18 * h * hide + yawn * 0.02 * h, 0) * rot(-4 * yawn, 0, 0), 0.25)
+	for _, side in { "R", "L" } do
+		set(m, "legF" .. side, rot(-70 * hide - 10 * yawn, 0, 0), 0.25)
+		set(m, "legB" .. side, rot(70 * hide + 10 * yawn, 0, 0), 0.25)
+	end
+	set(m, "tail", CFrame.new(0, 0, -0.05 * h * hide) * rot(0, 0, 0), 0.25)
+end
+
+-- Pebblebeak: tosses its favourite pebble, catches it, then gives it a kick and trots after it
+function ACT_FN.Pebblebeak(e, m, _tt, s, h)
+	local stone = prop(e, "stone", function()
+		local b = ball("Pebble", math.max(0.18 * h, 0.25), Color3.fromRGB(150, 158, 172), Enum.Material.Slate)
+		b.Parent = e.model
+		return b
+	end)
+	local piv = e.model:GetPivot()
+	local headP = partOf(m, "head")
+	local front = piv * CFrame.new(0, 0.06 * h, -0.42 * h)
+	local dip = bump(s, 0.1, 0.6) + bump(s, 1.5, 1.9)
+	local pos
+	if s >= 0.45 and s < 1.6 then
+		local u = (s - 0.45) / 1.15
+		local beak = if headP then headP.Position + piv.LookVector * 0.1 * h else front.Position
+		pos = front.Position:Lerp(beak, ease(u)) + Vector3.new(0, math.sin(u * math.pi) * 0.9 * h, 0)
+	elseif s >= 2.3 then
+		-- kicked forward, rolls back by the end
+		local u = (s - 2.3) / 1.1
+		pos = (piv * CFrame.new(0, 0.06 * h + math.sin(math.min(u * 2, 1) * math.pi) * 0.25 * h, -0.42 * h - math.sin(u * math.pi) * 0.9 * h)).Position
+	else
+		pos = front.Position
+	end
+	stone.CFrame = CFrame.new(pos) * CFrame.Angles(s * 6, s * 4, 0)
+	local up = window(s, 0.6, 1.5, 0.2)
+	local kick = bump(s, 2.15, 2.5)
+	set(m, "head", rot(-34 * dip + 26 * up, 0, 0), 0.6)
+	set(m, "legR", rot(-45 * kick, 0, 0), 0.7)
+	set(m, "legL", rot(10 * kick, 0, 0), 0.7)
+	set(m, "tail", rot(0, math.sin(s * 14) * 16, 0), 0.6)
+	set(m, "body", CFrame.new(0, up * 0.03 * h, 0), 0.4)
+end
+
+-- Trikoko: paws the ground with its head down, then a short proud charge and a head shake
+function ACT_FN.Trikoko(_e, m, _tt, s, h)
+	local paw = window(s, 0, 1.1, 0.2)
+	local charge = window(s, 1.1, 1.9, 0.15)
+	local shakeHead = window(s, 2, 2.7, 0.15)
+	set(m, "head", rot(-18 * (paw + charge), math.sin(s * 30) * 18 * shakeHead, 0), 0.6)
+	set(m, "legFR", rot(math.sin(s * 14) * 32 * paw + math.sin(s * 16) * 36 * charge, 0, 0), 0.7)
+	set(m, "legFL", rot(math.sin(s * 16 + math.pi) * 36 * charge, 0, 0), 0.7)
+	set(m, "legBR", rot(math.sin(s * 16 + 2) * 36 * charge, 0, 0), 0.7)
+	set(m, "legBL", rot(math.sin(s * 16 + 5) * 36 * charge, 0, 0), 0.7)
+	set(m, "body", CFrame.new(0, -0.03 * h * paw, -0.4 * h * charge) * rot(-5 * paw, 0, 0), 0.35)
+	set(m, "tail", rot(10 * paw, math.sin(s * 12) * 14, 0), 0.6)
+end
+
+-- Ptero-Pip: takes off, does a loop around its spot and lands with a flare of its wings
+function ACT_FN.PteroPip(_e, m, _tt, s, h)
+	local up = window(s, 0.05, 4.4, 0.6)
+	local a = math.max(0, s - 0.6) * 2.1
+	local r = 0.9 * h * window(s, 0.5, 4, 0.5)
+	local flare = bump(s, 3.9, 4.6)
+	local flap = if s > 1.4 and s < 3.2 and math.sin(s * 2) > 0.3 then 10 else math.sin(s * 15) * 52
+	set(m, "body", CFrame.new(math.cos(a) * r - r, up * 1.6 * h, math.sin(a) * r) * rot(-8 + 20 * flare, -math.deg(a) * 0.5 * up, 24 * up * (if r > 0.1 then 1 else 0)), 0.5)
+	set(m, "wingR", rot(0, 0, flap - 30 * flare), 0.8)
+	set(m, "wingL", rot(0, 0, -flap + 30 * flare), 0.8)
+	set(m, "head", rot(10 * up, 0, 0), 0.4)
+	set(m, "tail", rot(-10 * up, math.sin(s * 3) * 10, 0), 0.4)
+end
+ACT_FN["Ptero-Pip"] = ACT_FN.PteroPip
+
+-- Spinosnap: crouches, lunges at the ground and comes up with a wriggling fish, then gulps it
+function ACT_FN.Spinosnap(e, m, _tt, s, h)
+	local crouch = window(s, 0, 1, 0.3)
+	local dive = bump(s, 0.7, 1.15)
+	local lift = window(s, 1.1, 2.5, 0.3)
+	local gulp = bump(s, 2.3, 2.8)
+	set(m, "body", CFrame.new(0, -0.05 * h * crouch, -0.08 * h * dive) * rot(-10 * crouch - 8 * dive, 0, 0), 0.5)
+	set(m, "head", rot(-40 * dive - 18 * crouch + 26 * lift + 20 * gulp, 0, 0), 0.6)
+	set(m, "jaw", rot(-30 * dive - 10 * lift * (1 - gulp) - 28 * gulp, 0, 0), 0.7)
+	set(m, "tail", rot(0, math.sin(s * 8) * 16 * (crouch + lift), 0), 0.5)
+	set(m, "sail", rot(0, 0, math.sin(s * 10) * 4 * lift), 0.5)
+	local fish = prop(e, "fish", function()
+		local f = Instance.new("Part")
+		f.Name = "Fish"
+		f.Size = Vector3.new(0.08, 0.14, 0.32) * math.max(h, 1.5)
+		f.Color = Color3.fromRGB(255, 150, 60)
+		f.Material = Enum.Material.SmoothPlastic
+		f.Anchored, f.CanCollide, f.CanQuery, f.CanTouch, f.CastShadow = true, false, false, false, false
+		f.Parent = e.model
+		return f
+	end)
+	local jawP = partOf(m, "jaw") or partOf(m, "head")
+	local holding = s > 1.05 and s < 2.55
+	fish.Transparency = if holding then 0 else 1
+	if jawP and holding then
+		fish.CFrame = jawP.CFrame * CFrame.new(0, -0.02 * h, -0.12 * h) * CFrame.Angles(0, math.rad(90 + math.sin(s * 22) * 30), 0)
+		fish.Size = Vector3.new(0.08, 0.14, 0.32) * math.max(h, 1.5) * (1 - gulp * 0.7)
+	end
+end
+
+-- Thunderhorn: rears up and stomps; lightning crackles around its frill
+function ACT_FN.Thunderhorn(e, m, _tt, s, h)
+	local rear = window(s, 0, 0.7, 0.25)
+	local stomp = bump(s, 0.6, 0.95)
+	local zap = window(s, 0.75, 2.4, 0.1)
+	set(m, "body", CFrame.new(0, -0.03 * h * stomp, 0) * rot(14 * rear - 6 * stomp, 0, 0), 0.6)
+	set(m, "legFR", rot(34 * rear - 12 * stomp, 0, 0), 0.6)
+	set(m, "legFL", rot(34 * rear - 12 * stomp, 0, 0), 0.6)
+	set(m, "head", rot(-14 * zap + 10 * rear, math.sin(s * 20) * 4 * zap, 0), 0.6)
+	set(m, "frill", rot(18 * zap + math.sin(s * 40) * 4 * zap, 0, 0), 0.7)
+	local frillP = partOf(m, "frill") or partOf(m, "head")
+	for i = 1, 4 do
+		local bolt = prop(e, "bolt" .. i, function()
+			local b = Instance.new("Part")
+			b.Name = "Bolt"
+			b.Material = Enum.Material.Neon
+			b.Color = Color3.fromRGB(255, 240, 120)
+			b.Anchored, b.CanCollide, b.CanQuery, b.CanTouch, b.CastShadow = true, false, false, false, false
+			b.Parent = e.model
+			return b
+		end)
+		local on = zap > 0.2 and math.random() < 0.6
+		bolt.Transparency = if on then 0.05 else 1
+		if on and frillP then
+			local len = (0.2 + math.random() * 0.25) * h
+			bolt.Size = Vector3.new(0.04 * h, len, 0.04 * h)
+			bolt.CFrame = frillP.CFrame * CFrame.new((math.random() - 0.5) * 0.5 * h, (math.random() - 0.2) * 0.35 * h, (math.random() - 0.5) * 0.3 * h) * CFrame.Angles(math.random() * 6, 0, math.random() * 6)
+		end
+	end
+end
+
+-- Prismaback: lifts its head proudly and its crystal plates light up in waves of colour
+function ACT_FN.Prismaback(e, m, _tt, s, h)
+	local glow = window(s, 0.2, 3.2, 0.4)
+	set(m, "head", rot(14 * glow, math.sin(s * 1.5) * 10, 0), 0.4)
+	set(m, "plates", CFrame.new(0, 0.05 * h * glow, 0) * rot(0, 0, math.sin(s * 3) * 3 * glow), 0.4)
+	set(m, "body", CFrame.new(0, 0.015 * h * glow, 0), 0.3)
+	local plates = prop(e, "plates", function()
+		local f = Instance.new("Folder")
+		f.Name = "PlateGlow"
+		local list = {}
+		for _, d in e.model:GetDescendants() do
+			if d:IsA("BasePart") and d:GetAttribute("Group") == "plates" then
+				table.insert(list, { part = d, mat = d.Material, color = d.Color })
+			end
+		end
+		e.plateList = list
+		f.Parent = e.model
+		return f
+	end)
+	_ = plates
+	for i, pl in e.plateList or {} do
+		if glow > 0.05 then
+			pl.part.Material = Enum.Material.Neon
+			pl.part.Color = pl.color:Lerp(Color3.fromHSV((s * 0.35 + i * 0.07) % 1, 0.6, 1), glow * 0.8)
+		else
+			pl.part.Material = pl.mat
+			pl.part.Color = pl.color
+		end
+	end
+end
+
+-- Volcanorex: a mighty roar, a ground-shaking stomp, then it spits a shower of embers
+function ACT_FN.Volcanorex(e, m, _tt, s, h)
+	local roar = window(s, 0, 1.5, 0.3)
+	local stomp = bump(s, 1.5, 2)
+	local spit = window(s, 2.1, 3.4, 0.2)
+	set(m, "body", CFrame.new(0, -0.03 * h * stomp, -0.04 * h * spit) * rot(-6 * roar + 4 * stomp - 8 * spit, 0, 0), 0.5)
+	set(m, "head", rot(24 * roar + math.sin(s * 18) * 3 * roar - 10 * spit, 0, 0), 0.5)
+	set(m, "jaw", rot(-34 * roar - 30 * spit, 0, 0), 0.7)
+	set(m, "legR", rot(-30 * stomp, 0, 0), 0.6)
+	set(m, "tail", rot(6 * roar, math.sin(s * 9) * 20 * roar, 0), 0.5)
+	for _, side in { "R", "L" } do
+		set(m, "arm" .. side, rot(-34 * roar, 0, (if side == "R" then 1 else -1) * 16 * roar), 0.5)
+	end
+	local jawP = partOf(m, "jaw")
+	if jawP then
+		local em = prop(e, "embers", function()
+			local a = Instance.new("Attachment")
+			a.Name = "EmberMouth"
+			a.Position = Vector3.new(0, 0, -0.12 * h)
+			a.Parent = jawP
+			local pe = Instance.new("ParticleEmitter")
+			pe.Name = "Embers"
+			pe.Rate = 0
+			pe.Lifetime = NumberRange.new(0.5, 1)
+			pe.Speed = NumberRange.new(0.8 * h, 1.6 * h)
+			pe.SpreadAngle = Vector2.new(22, 22)
+			pe.EmissionDirection = Enum.NormalId.Front
+			pe.Acceleration = Vector3.new(0, -0.6 * h, 0)
+			pe.Color = ColorSequence.new(Color3.fromRGB(255, 230, 120), Color3.fromRGB(255, 80, 20))
+			pe.LightEmission = 1
+			pe.Size = NumberSequence.new(0.07 * h, 0)
+			pe.Parent = a
+			return pe
+		end)
+		em.Rate = if spit > 0.3 then 90 else 0
+	end
+end
+
+-- Brontowhisper: raises its long neck to the sky and an aurora ripples above it
+function ACT_FN.Brontowhisper(e, m, _tt, s, h)
+	local rise = window(s, 0, 5.4, 1.1)
+	set(m, "neck", rot(26 * rise + math.sin(s * 0.8) * 3, math.sin(s * 0.5) * 6, 0), 0.15)
+	set(m, "head", rot(-14 * rise, 0, 0), 0.15)
+	set(m, "mane", rot(0, 0, math.sin(s * 1.6) * 9), 0.3)
+	set(m, "tail", rot(4 * rise, math.sin(s * 0.9) * 12, 0), 0.2)
+	local body = partOf(m, "body")
+	if not body then
+		return
+	end
+	local colors = { Color3.fromRGB(120, 255, 190), Color3.fromRGB(110, 200, 255), Color3.fromRGB(200, 140, 255) }
+	for i = 1, 3 do
+		local beam = prop(e, "aurora" .. i, function()
+			local a0 = Instance.new("Attachment")
+			a0.Position = Vector3.new(-0.45 * h, (0.75 + i * 0.12) * h, (i - 2) * 0.12 * h)
+			a0.Parent = body
+			local a1 = Instance.new("Attachment")
+			a1.Position = Vector3.new(0.45 * h, (0.75 + i * 0.12) * h, (i - 2) * 0.12 * h)
+			a1.Parent = body
+			local b = Instance.new("Beam")
+			b.Attachment0, b.Attachment1 = a0, a1
+			b.Color = ColorSequence.new(colors[i], colors[(i % 3) + 1])
+			b.LightEmission = 1
+			b.FaceCamera = true
+			b.Width0, b.Width1 = 0.28 * h, 0.22 * h
+			b.CurveSize0, b.CurveSize1 = 0.25 * h, -0.25 * h
+			b.Segments = 16
+			b.Parent = body
+			return b
+		end)
+		local a = window(s, 1 + i * 0.25, 5 - i * 0.15, 0.6)
+		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 1 - a * 0.65), NumberSequenceKeypoint.new(1, 1) })
+		beam.CurveSize0 = math.sin(s * 1.4 + i) * 0.3 * h
+		beam.CurveSize1 = -math.sin(s * 1.1 + i) * 0.3 * h
+	end
+end
+
+-- The Watcher: the orbit races, every eye snaps open, the iris stares and the whole thing glitches
+ACT_FN["The Watcher"] = function(_e, m, tt, s, h)
+	local surge = window(s, 0.1, 3.9, 0.4)
+	local glitch = if surge > 0.5 and math.random() < 0.12 then 1 else 0
+	set(m, "body", CFrame.new((math.random() - 0.5) * 0.08 * h * glitch, 0.25 * h * surge + math.sin(s * 3) * 0.04 * h, 0) * rot(0, 0, math.sin(s * 2) * 6), 0.4)
+	if m.orbit then
+		m.orbit.Transform = CFrame.Angles(0, tt * (0.7 + 6 * surge), math.sin(s * 2) * 0.3 * surge)
+	end
+	set(m, "iris", rot(math.sin(s * 7) * 8 * surge, math.sin(s * 5) * 14 * surge, 0), 0.6)
+	for i = 1, 6 do
+		-- a blink wave runs round the eyes
+		local ph = (s * 2 - i * 0.18) % 1
+		local a = if ph < 0.12 then math.sin(ph / 0.12 * math.pi) * 180 else 0
+		set(m, "eye" .. i, CFrame.Angles(math.rad(a), 0, 0), 1)
+	end
+end
+
 local function animate(e: Entry, t: number)
 	local m = e.motors
-	local p = e.phase
-	local roar = e.mode == "roar"
-	local walk = e.mode == "walk" or e.mode == "hop"
-	local hop = e.mode == "hop"
-	local tt = t + p
-	local breathe = math.sin(tt * 2.2)
+	local tt = t + e.phase
 	local h = (e.model:GetAttribute("Height") :: number?) or 3
-	if e.archetype == "Floater" and m.body then
-		m.body.Transform = CFrame.new(0, math.sin(tt * 1.6) * 0.07 * h, 0) * rot(math.sin(tt * 0.8) * 6, 0, math.sin(tt * 1.1) * 4)
-	elseif m.body then
-		local bob = if hop then math.abs(math.sin(tt * 6)) * 0.22 * h elseif walk then math.abs(math.sin(tt * 8)) * 0.05 * h else breathe * 0.012 * h
-		m.body.Transform = CFrame.new(0, bob, 0) * rot(if roar then -6 else 0, 0, 0)
-	end
-	if m.head then
-		local pitch = if roar then 22 + math.sin(tt * 18) * 3 else math.sin(tt * 1.3) * 5
-		m.head.Transform = rot(pitch, math.sin(tt * 0.9) * 10, 0)
-	end
-	if m.neck then
-		m.neck.Transform = rot(if roar then 12 else math.sin(tt * 1.1) * 4, math.sin(tt * 0.7) * 6, 0)
-	end
-	if m.jaw then
-		local open = if roar then 26 else math.max(0, math.sin(tt * 1.7)) * 8
-		m.jaw.Transform = rot(-open, 0, 0)
-	end
-	if m.tail then
-		m.tail.Transform = rot(math.sin(tt * 1.5) * 4, math.sin(tt * (if roar then 9 else 2.2)) * (if roar then 18 else 12), 0)
-	end
-	for _, side in { "R", "L" } do
-		local s = if side == "R" then 1 else -1
-		local w = m["wing" .. side]
-		if w then
-			w.Transform = rot(0, 0, s * math.sin(tt * (if roar then 14 else 6)) * (if roar then 35 else 22))
+	local mode = e.mode
+	local s = os.clock() - (e.modeStart or 0)
+	local arch = e.archetype
+	local quad = arch == "Quadruped" or arch == "BigQuadruped"
+	if mode == "act" and ACT_FN[e.species] and s < (ACTS[e.species] or 0) then
+		ACT_FN[e.species](e, m, tt, s, h)
+	elseif arch == "Floater" then
+		if m.body then
+			m.body.Transform = CFrame.new(0, math.sin(tt * 1.6) * 0.07 * h, 0) * rot(math.sin(tt * 0.8) * 6, 0, math.sin(tt * 1.1) * 4)
 		end
-		local swing = if walk then math.sin(tt * 8 + (if side == "R" then 0 else math.pi)) * 25 else 0
-		if m["leg" .. side] then
-			m["leg" .. side].Transform = rot(swing, 0, 0)
+		local roar = mode == "roar"
+		if m.orbit then
+			m.orbit.Transform = CFrame.Angles(0, tt * (if roar then 3 else 0.7), 0)
 		end
-		if m["legF" .. side] then
-			m["legF" .. side].Transform = rot(swing, 0, 0)
+		if m.iris then
+			m.iris.Transform = if roar then rot(math.sin(tt * 23) * 6, math.cos(tt * 19) * 8, 0) else rot(math.sin(tt * 0.9) * 10, math.sin(tt * 0.55 + 1) * 16 + lookYaw(e), 0)
 		end
-		if m["legB" .. side] then
-			m["legB" .. side].Transform = rot(-swing, 0, 0)
+		for i = 1, 6 do
+			local eye = m["eye" .. i]
+			if eye then
+				local ph = (tt * 0.6 + i * 1.37) % 3.2
+				local a = if ph < 0.32 then math.sin(ph / 0.32 * math.pi) * 180 else 0
+				eye.Transform = CFrame.Angles(math.rad(a), 0, 0)
+			end
 		end
-		if m["arm" .. side] then
-			m["arm" .. side].Transform = rot(if roar then -30 else math.sin(tt * 2) * 8, 0, 0)
+	else
+		local moving = mode == "walk" or mode == "run" or mode == "idle" or mode == "act"
+		if arch == "Flyer" then
+			flyerGait(e, m, tt, h, if mode == "act" then "idle" else mode)
+		elseif moving and quad then
+			quadGait(e, m, tt, h, if mode == "act" then "idle" else mode)
+		elseif moving then
+			bipedGait(e, m, tt, h, if mode == "act" then "idle" else mode)
+		else
+			-- poses keep the gait's breathing underneath
+			if quad then
+				quadGait(e, m, tt, h, "idle")
+			elseif arch ~= "Flyer" then
+				bipedGait(e, m, tt, h, "idle")
+			end
+			restPose(e, m, tt, s, h, mode, quad)
 		end
-	end
-	if m.sail then
-		m.sail.Transform = rot(0, 0, math.sin(tt * 1.4) * 2)
+		if mode == "idle" or mode == "walk" or mode == "roar" then
+			personality(e, m, tt, mode == "roar", mode == "walk")
+		end
 	end
 	if m.core then
 		m.core.Transform = CFrame.Angles(0, tt * 2.5, 0)
 	end
-	-- The Watcher: the orbit spins, the iris looks around, little eyes blink out of sync
-	if m.orbit then
-		m.orbit.Transform = CFrame.Angles(0, tt * (if roar then 3 else 0.7), 0)
-	end
-	if m.iris then
-		local look = if roar then rot(math.sin(tt * 23) * 6, math.cos(tt * 19) * 8, 0) else rot(math.sin(tt * 0.9) * 10, math.sin(tt * 0.55 + 1) * 16, 0)
-		m.iris.Transform = look
-	end
-	for i = 1, 6 do
-		local eye = m["eye" .. i]
-		if eye then
-			local ph = (tt * 0.6 + i * 1.37) % 3.2
-			local a = if ph < 0.32 then math.sin(ph / 0.32 * math.pi) * 180 else 0
-			eye.Transform = CFrame.Angles(math.rad(a), 0, 0)
+	-- hide action props once the action is over
+	local ep = (e :: any).props
+	if ep and mode ~= "act" then
+		local fish = ep.fish
+		if fish then
+			fish.Transparency = 1
 		end
+		for i = 1, 4 do
+			local b = ep["bolt" .. i]
+			if b then
+				b.Transparency = 1
+			end
+		end
+		if ep.embers then
+			ep.embers.Rate = 0
+		end
+		for i = 1, 3 do
+			local b = ep["aurora" .. i]
+			if b then
+				b.Transparency = NumberSequence.new(1)
+			end
+		end
+		if (e :: any).plateList and not (e :: any).platesReset then
+			for _, pl in (e :: any).plateList do
+				pl.part.Material = pl.mat
+				pl.part.Color = pl.color
+			end
+		end
+		(e :: any).platesReset = true
+	elseif ep then
+		(e :: any).platesReset = false
 	end
-	personality(e, m, tt, roar, walk)
 	local al = e.auraLight
 	if al then
-		al.Brightness = (if roar then 3 else 1.4) + math.sin(tt * 2) * 0.4
+		al.Brightness = (if mode == "roar" or mode == "act" then 3 else 1.4) + math.sin(tt * 2) * 0.4
 	end
 	if e.prism then
-		local k = 0
 		for _, pr in e.prism do
-			k += 1
 			local hue = (pr.h + t * 0.25 + pr.part.Position.Y * 0.04) % 1
 			pr.part.Color = Color3.fromHSV(hue, pr.s, pr.v)
 		end
