@@ -349,6 +349,16 @@ local STYLE = {
 	Prismaback = { gait = 1, bounce = 0.9, sway = 0.8, head = 1.2, tail = 1, lean = 0, crouch = 0, headPitch = 2, voice = 1.2 },
 	Volcanorex = { gait = 0.85, bounce = 1.1, sway = 1.4, head = 1.1, tail = 1.3, lean = 4, crouch = 0, headPitch = 4, voice = 0.55 },
 	Brontowhisper = { gait = 0.8, bounce = 0.8, sway = 1.2, head = 0.6, tail = 1, lean = 0, crouch = 0, headPitch = 0, voice = 0.45 },
+	Barnacrab = { gait = 1, bounce = 1, sway = 1, head = 1, tail = 1, lean = 0, crouch = 0, headPitch = 0, voice = 1.35 },
+	Puffcannon = { gait = 1, bounce = 1, sway = 1, head = 1, tail = 1, lean = 0, crouch = 0, headPitch = 0, voice = 1.75 },
+	Gullbeard = { gait = 0.9, bounce = 1, sway = 1, head = 1.2, tail = 1, lean = 0, crouch = 0, headPitch = 0, voice = 1.55 },
+	Sharkhook = { gait = 1, bounce = 1, sway = 1, head = 1, tail = 1, lean = 0, crouch = 0, headPitch = 0, voice = 1.05 },
+	Lanternjelly = { gait = 1, bounce = 1, sway = 1, head = 1, tail = 1, lean = 0, crouch = 0, headPitch = 0, voice = 1.5 },
+	["Anchor Turtle"] = { gait = 0.55, bounce = 0.4, sway = 1.5, head = 0.5, tail = 0.6, lean = 0, crouch = -0.02, headPitch = -4, voice = 0.65 },
+	Sirenfish = { gait = 1, bounce = 1, sway = 1, head = 1, tail = 1, lean = 0, crouch = 0, headPitch = 0, voice = 1.25 },
+	Bonewhale = { gait = 1, bounce = 1, sway = 1, head = 1, tail = 1, lean = 0, crouch = 0, headPitch = 0, voice = 0.42 },
+	Inkmaw = { gait = 1, bounce = 1, sway = 1, head = 1, tail = 1, lean = 0, crouch = 0, headPitch = 0, voice = 0.62 },
+	["Maelstrom Serpent"] = { gait = 1, bounce = 1, sway = 1, head = 1, tail = 1, lean = 0, crouch = 0, headPitch = 0, voice = 0.36 },
 }
 local PLAIN = { gait = 1, bounce = 1, sway = 1, head = 1, tail = 1, lean = 0, crouch = 0, headPitch = 0, voice = 1 }
 local function styleOf(species: string): any
@@ -492,6 +502,21 @@ local function personality(e: Entry, m: { [string]: Motor6D }, tt: number, roar:
 					m["arm" .. s].Transform = rot(-20 * toss, 0, 0)
 				end
 			end
+		end
+	elseif sp == "Anchor Turtle" then
+		-- wise and unhurried: the anchor on its back swings with every step; it nods slowly, chewing on a thought
+		local cyc = (e :: any).cyc
+		put(m, "anchor", rot(0, 0, if cyc then math.sin(cyc) * 12 else math.sin(tt * 0.8) * 3), 0.4)
+		if idle then
+			local nod = bump(tt % 10, 6, 8.5)
+			put(m, "head", rot(-10 * nod + math.sin(tt * 0.7) * 3, math.sin(tt * 0.4) * 10, 0), 0.3)
+			put(m, "jaw", rot(-math.max(0, math.sin(tt * 3)) * 5 * nod, 0, 0), 0.4)
+		end
+	elseif sp == "Gullbeard" then
+		-- a thief on the lookout: quick glances left and right, the head ducks when it struts
+		if idle and not e.lookAt then
+			local k = math.floor(tt / 0.7)
+			put(m, "head", rot(math.sin(tt * 1.2) * 4, math.noise(k * 1.9, e.phase) * 80, 0), 0.75)
 		end
 	elseif sp == "Brontowhisper" then
 		-- serene: slow wide neck sway, the head stays level, the aurora mane waves like a curtain
@@ -683,6 +708,10 @@ local function flyerGait(e: any, m, tt: number, h: number, mode: string)
 	set(m, "body", CFrame.new(0, y, 0) * rot(if air then -6 + math.sin(tt * 14) * 2 else 0, 0, bank), 0.18)
 	set(m, "wingR", rot(0, 0, flap), 0.7)
 	set(m, "wingL", rot(0, 0, -flap), 0.7)
+	-- long-winged birds bend the tips after the stroke and fold them on the ground
+	local tip = if not air then -30 elseif glide then 4 else math.sin(tt * 14 * fs - 0.8) * 26
+	set(m, "wingR2", rot(0, 0, tip), 0.7)
+	set(m, "wingL2", rot(0, 0, -tip), 0.7)
 	set(m, "tail", rot(math.sin(tt * 2) * 6, math.sin(tt * 1.4) * 8, 0))
 	-- on the ground it pecks now and then
 	local peck = if air then 0 else bump(tt % 5, 3.6, 4.2)
@@ -1036,6 +1065,402 @@ ACT_FN["The Watcher"] = function(_e, m, tt, s, h)
 	end
 end
 
+-- ---------------------------------------------------------------- Buccaneer Seas archetypes
+-- Sea creatures do not walk on legs: the crab scuttles sideways, everything else floats a little
+-- above the ground as if it were swimming, and long bodies bend joint by joint (a wave runs down
+-- every chain, so nothing moves as one stiff block).
+local SEA = {}
+
+local function pace(mode: string): number
+	return if mode == "run" then 2.1
+		elseif mode == "walk" then 1.5
+		elseif mode == "sleep" then 0.35
+		elseif mode == "lie" or mode == "sit" then 0.6
+		elseif mode == "roar" then 1.7
+		else 1
+end
+
+local function resting(mode: string): boolean
+	return mode == "sleep" or mode == "lie" or mode == "sit"
+end
+
+-- float height above the ground plus a slow swimming bob
+local function hover(tt: number, h: number, lift: number, mode: string): number
+	return (if resting(mode) then lift * 0.3 else lift) * h + math.sin(tt * 1.4) * 0.035 * h
+end
+
+-- the horizontal axis that lifts the tip of a limb pointing out at authoring angle a (rigs face -Z)
+local function liftAxis(a: number): Vector3
+	return Vector3.new(math.sin(a), 0, math.cos(a))
+end
+
+function SEA.Crab(e, m, tt, h, mode, _s)
+	local walk = mode == "walk" or mode == "run"
+	local cyc = tt * (if mode == "run" then 16 else 11)
+	e.cyc = if walk then cyc else nil
+	-- crabs walk sideways: the whole rig turns a quarter and scuttles
+	local bob = if walk then math.abs(math.sin(cyc)) * 0.06 * h else math.sin(tt * 2.4) * 0.015 * h
+	local low = if resting(mode) then -0.12 * h else 0
+	set(m, "body", CFrame.new(0, bob + low, 0) * rot(0, if walk then 80 else 0, if walk then math.sin(cyc) * 4 else 0), 0.25)
+	for i = 0, 2 do
+		for _, sd in { "R", "L" } do
+			local sx = if sd == "R" then 1 else -1
+			local ph = i * 2.1 + (if sd == "R" then 0 else math.pi)
+			local lift = if walk then math.max(0, math.sin(cyc + ph)) * 34 elseif resting(mode) then 20 else math.sin(tt * 1.5 + i) * 3
+			local sw = if walk then math.cos(cyc + ph) * 18 else 0
+			set(m, "leg" .. i .. sd, rot(sw, 0, sx * lift), 0.6)
+		end
+	end
+	-- grumpy claws held up; the big one snaps at nothing every few seconds
+	local c = tt % 5.2
+	local snap = if mode == "idle" then bump(c, 3.6, 3.85) + bump(c, 4, 4.25) else 0
+	local raise = if mode == "roar" or mode == "look" then 1 elseif resting(mode) then 0 else 0.35
+	local eat = if mode == "eat" then math.max(0, math.sin(tt * 5)) else 0
+	set(m, "clawR", rot(18 * raise + snap * 10 + eat * 30, -10 * raise - eat * 30, 0), 0.4)
+	set(m, "clawL", rot(12 * raise + (if mode == "eat" then math.max(0, -math.sin(tt * 5)) * 30 else 0), 8 * raise, 0), 0.4)
+	set(m, "pinchR", rot(-(snap * 30 + (if mode == "roar" then math.abs(math.sin(tt * 14)) * 30 else 0)), 0, 0), 0.7)
+	set(m, "pinchL", rot(-math.abs(math.sin(tt * 1.7)) * 10, 0, 0), 0.5)
+	-- the eye stalks look around on their own and droop when it sleeps
+	local sleep = mode == "sleep"
+	for k, sd in { "R", "L" } do
+		local yaw = math.noise(math.floor(tt / 1.1) * 1.3, k * 3.1, e.phase) * 70
+		set(m, "eye" .. sd, rot(if sleep then -60 else math.sin(tt * 1.9 + k) * 6, if sleep then 0 else yaw * (if e.lookAt then 0.3 else 1) + lookYaw(e) * 0.6, 0), 0.3)
+	end
+end
+
+function SEA.Puffer(_e, m, tt, h, mode, s)
+	local p = pace(mode)
+	-- scared of everything: it puffs up when you come close, when it roars, and now and then for no reason
+	local puff = if mode == "roar" or mode == "shake" or mode == "look" then ease(s / 0.2)
+		elseif mode == "idle" then bump(tt % 7.5, 5.6, 6.8)
+		else 0
+	local swim = if mode == "walk" or mode == "run" then -8 else 0
+	set(m, "body", CFrame.new(0, hover(tt, h, 0.3, mode) + puff * 0.05 * h, 0) * rot(math.sin(tt * 2.1) * 5 + swim, math.sin(tt * 0.9) * 8, math.sin(tt * 1.7) * 5 + math.sin(tt * 40) * 3 * puff), 0.3)
+	local fl = math.sin(tt * 9 * p) * 35 * (1 + puff)
+	set(m, "finR", rot(0, fl, 0), 0.7)
+	set(m, "finL", rot(0, -fl, 0), 0.7)
+	set(m, "tail", rot(0, math.sin(tt * 5 * p) * 22, 0), 0.6)
+	local out = puff * 0.09 * h
+	set(m, "spikesU", CFrame.new(0, out, 0), 0.6)
+	set(m, "spikesD", CFrame.new(0, -out, 0), 0.6)
+	set(m, "spikesR", CFrame.new(out, 0, 0), 0.6)
+	set(m, "spikesL", CFrame.new(-out, 0, 0), 0.6)
+	set(m, "hat", CFrame.new(0, puff * 0.07 * h, 0) * rot(-6 + math.sin(tt * 2.3) * 4, 0, math.sin(tt * 1.3) * 6 + puff * 16), 0.4)
+	set(m, "cannonR", CFrame.new(), 0.3)
+	set(m, "cannonL", CFrame.new(), 0.3)
+end
+
+function SEA.Swimmer(e, m, tt, h, mode, _s)
+	local p = pace(mode)
+	local f = 3.2 * p
+	-- cocky: every few seconds a barrel roll, just to show off
+	local c = tt % 9
+	local roll = if mode == "idle" and c > 7.6 then ease((c - 7.6) / 0.9) * 360 else 0
+	set(m, "body", CFrame.new(0, hover(tt, h, 0.25, mode), 0) * rot(math.sin(tt * 1.1) * 3, math.sin(tt * f) * 6 + lookYaw(e) * 0.4, roll + math.sin(tt * 0.8) * 5), 0.35)
+	set(m, "mid", rot(0, math.sin(tt * f - 1) * 14, 0), 0.5)
+	set(m, "tail", rot(0, math.sin(tt * f - 2) * 26, 0), 0.5)
+	set(m, "finR", rot(math.sin(tt * f * 0.5) * 8, 0, -10 + math.sin(tt * f - 0.5) * 12), 0.5)
+	set(m, "finL", rot(math.sin(tt * f * 0.5) * 8, 0, 10 - math.sin(tt * f - 0.5) * 12), 0.5)
+	local bite = if mode == "roar" or mode == "eat" then math.abs(math.sin(tt * (if mode == "eat" then 6 else 12))) else math.max(0, math.sin(tt * 0.7)) * 0.3
+	set(m, "jaw", rot(-22 * bite, 0, 0), 0.6)
+end
+
+function SEA.Jelly(_e, m, tt, h, mode, _s)
+	local p = if mode == "sleep" then 0.4 else pace(mode) * 0.7
+	local beat = tt * 1.7 * p
+	local pulse = math.max(0, math.sin(beat)) ^ 2
+	-- dreamy: drifts up with every pulse and turns slowly, never in a hurry
+	set(m, "body", CFrame.new(0, hover(tt, h, 0.32, mode) + pulse * 0.05 * h, 0) * rot(math.sin(tt * 0.6) * 6, tt * 12 % 360, math.sin(tt * 0.5) * 5), 0.25)
+	for i = 0, 5 do
+		local a = i / 6 * 2 * math.pi + 0.3
+		local ax = liftAxis(a)
+		local drift = rot(math.sin(tt * 1.3 + i * 1.1) * 8, 0, math.cos(tt * 1.1 + i * 1.7) * 8)
+		set(m, "tent" .. i .. "a", drift * CFrame.fromAxisAngle(ax, pulse * 0.35), 0.5)
+		set(m, "tent" .. i .. "b", rot(math.sin(tt * 1.3 + i * 1.1 - 0.9) * 14, 0, math.cos(tt * 1.1 + i * 1.7 - 0.9) * 14) * CFrame.fromAxisAngle(ax, -pulse * 0.25), 0.5)
+	end
+end
+
+function SEA.Serpent(e, m, tt, h, mode, _s)
+	local p = pace(mode)
+	local f = 2.2 * p
+	set(m, "head", CFrame.new(0, hover(tt, h, 0.2, mode), 0) * rot(math.sin(tt * 0.9) * 5, math.sin(tt * f + 0.6) * 8 + lookYaw(e) * 0.6, math.sin(tt * 0.7) * 4), 0.3)
+	for i = 1, 9 do
+		set(m, "seg" .. i, rot(math.sin(tt * f * 0.7 - i * 0.6) * 4, math.sin(tt * f - i * 0.75) * (7 + i * 0.8), 0), 0.5)
+	end
+	local sing = if mode == "roar" then 1 elseif mode == "idle" then bump(tt % 8, 4.5, 7) else 0
+	set(m, "jaw", rot(-16 * sing - math.max(0, math.sin(tt * 1.3)) * 3, 0, 0), 0.4)
+end
+
+function SEA.Whale(e, m, tt, h, mode, _s)
+	local p = pace(mode) * math.max(e.wf or 1, 0.6)
+	local cyc = tt * 1.3 * p
+	set(m, "body", CFrame.new(0, hover(tt * 0.6, h, 0.12, mode) + math.sin(cyc) * 0.025 * h, 0) * rot(math.sin(cyc - 0.5) * 3, math.sin(tt * 0.3) * 4 + lookYaw(e) * 0.2, math.sin(tt * 0.45) * 3), 0.2)
+	-- the tail beats up and down, each joint a beat after the last
+	set(m, "tail1", rot(math.sin(cyc - 1) * 8, 0, 0), 0.35)
+	set(m, "tail2", rot(math.sin(cyc - 1.8) * 12, 0, 0), 0.35)
+	set(m, "fluke", rot(math.sin(cyc - 2.6) * 18, 0, 0), 0.35)
+	set(m, "finR", rot(math.sin(cyc * 0.8) * 8, 0, -10 + math.sin(cyc - 0.4) * 14), 0.35)
+	set(m, "finL", rot(math.sin(cyc * 0.8) * 8, 0, 10 - math.sin(cyc - 0.4) * 14), 0.35)
+	-- melancholic: it opens its jaw for a long, slow song now and then
+	local song = if mode == "roar" then 1 elseif mode == "idle" then bump(tt % 12, 8, 11.5) else 0
+	set(m, "jaw", rot(-12 * song, 0, 0), 0.25)
+end
+
+function SEA.Tentacles(e, m, tt, h, mode, _s)
+	local p = pace(mode)
+	local roar = mode == "roar"
+	set(m, "body", CFrame.new(0, math.sin(tt * 1.2 * p) * 0.03 * h + (if roar then 0.06 * h else 0), 0) * rot(math.sin(tt * 0.8) * 4 + (if roar then 8 else 0), math.sin(tt * 0.5) * 6 + lookYaw(e) * 0.5, math.sin(tt * 0.65) * 3), 0.25)
+	-- theatrical brows: always raised a little, way up when it performs
+	set(m, "brow", CFrame.new(0, (if roar then 0.02 else math.max(0, math.sin(tt * 0.9)) * 0.008) * h, 0) * rot(0, 0, math.sin(tt * 0.9) * 4), 0.4)
+	local lift = if roar then 0.6 elseif mode == "sleep" then -0.15 else 0
+	for i = 0, 7 do
+		local ax = liftAxis(i / 8 * 2 * math.pi + math.pi / 8)
+		-- every tentacle keeps its own rhythm; the wave runs from the base to the tip, which curls
+		local ph = tt * (1.2 + (i % 3) * 0.17) * p + i * 0.83
+		local tw = CFrame.fromAxisAngle(Vector3.yAxis, math.sin(tt * 0.9 + i * 2.1) * 0.12)
+		set(m, "t" .. i .. "a", tw * CFrame.fromAxisAngle(ax, math.sin(ph) * 0.16 + lift * 0.7), 0.4)
+		set(m, "t" .. i .. "b", CFrame.fromAxisAngle(ax, math.sin(ph - 0.9) * 0.3 + lift * 0.4), 0.4)
+		set(m, "t" .. i .. "c", CFrame.fromAxisAngle(ax, math.sin(ph - 1.8) * 0.45 + 0.15 - (if roar then 0.5 else 0)), 0.4)
+	end
+end
+
+function SEA.BigSerpent(e, m, tt, h, mode, _s)
+	local p = pace(mode) * 0.7
+	local roar = mode == "roar"
+	set(m, "body", rot(0, math.sin(tt * 0.35) * 6, 0), 0.2)
+	-- a slow wave climbs the neck segment by segment
+	for i = 1, 8 do
+		set(m, "seg" .. i, rot(math.sin(tt * 0.9 * p - i * 0.55) * 3.5 - (if roar then 2.5 else 0), math.sin(tt * 1.1 * p - i * 0.7) * 5, math.sin(tt * 0.7 * p - i * 0.5) * 2), 0.3)
+	end
+	set(m, "head", rot(if roar then 24 + math.sin(tt * 20) * 2 else math.sin(tt * 0.8) * 6, lookYaw(e) * 0.5 + math.sin(tt * 0.6) * 8, 0), 0.3)
+	set(m, "jaw", rot(-(if roar then 32 else math.max(0, math.sin(tt * 0.7)) * 10), 0, 0), 0.4)
+	for k = 1, 2 do
+		set(m, "hump" .. k, CFrame.new(0, math.sin(tt * p - k * 1.4) * 0.025 * h, 0) * rot(0, math.sin(tt * 0.8 - k) * 6, 0), 0.3)
+	end
+	-- the whirlpool always turns; faster when it roars
+	if m.pool then
+		e.poolA = (e.poolA or 0) + (if roar then 0.16 else 0.05)
+		m.pool.Transform = CFrame.Angles(0, e.poolA, 0)
+	end
+end
+
+-- particles for the sea acts (one emitter per creature, made the first time it is needed)
+local function emitter(e: any, key: string, part: BasePart?, color: Color3, size: number, light: number?): ParticleEmitter?
+	if not part then
+		return nil
+	end
+	return prop(e, key, function()
+		local pe = Instance.new("ParticleEmitter")
+		pe.Color = ColorSequence.new(color)
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.4), NumberSequenceKeypoint.new(1, size) })
+		pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+		pe.Lifetime = NumberRange.new(0.8, 1.6)
+		pe.Speed = NumberRange.new(size * 2, size * 5)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Drag = 3
+		pe.LightEmission = light or 0
+		pe.Rate = 0
+		pe.Parent = part
+		return pe
+	end)
+end
+
+-- fires once per action (reset when the action ends)
+local function once(e: any, key: string): boolean
+	e.once = e.once or {}
+	if e.once[key] then
+		return false
+	end
+	e.once[key] = true
+	return true
+end
+
+-- Barnacrab: a furious claw drum, then a stomp from side to side
+ACT_FN.Barnacrab = function(e, m, tt, s, h)
+	SEA.Crab(e, m, tt, h, "idle", s)
+	local drum = window(s, 0.1, 1.6, 0.2)
+	local stomp = window(s, 1.5, 2.5, 0.2)
+	set(m, "body", CFrame.new(math.sin(s * 9) * 0.06 * h * stomp, math.abs(math.sin(s * 18)) * 0.04 * h * stomp, 0) * rot(0, 0, math.sin(s * 9) * 6 * stomp), 0.6)
+	set(m, "clawR", rot(35 * drum + math.sin(s * 22) * 14 * drum, -12, 0), 0.7)
+	set(m, "clawL", rot(30 * drum - math.sin(s * 22) * 14 * drum, 12, 0), 0.7)
+	set(m, "pinchR", rot(-math.abs(math.sin(s * 22)) * 34 * drum, 0, 0), 0.8)
+	set(m, "pinchL", rot(-math.abs(math.sin(s * 22 + 1)) * 30 * drum, 0, 0), 0.8)
+end
+
+-- Puffcannon: panics, blows up like a balloon and both cannons go off
+ACT_FN.Puffcannon = function(e, m, tt, s, h)
+	SEA.Puffer(e, m, tt, h, "roar", s)
+	local puff = window(s, 0.1, 2.6, 0.25)
+	local out = puff * 0.07 * h
+	set(m, "spikesU", CFrame.new(0, out, 0), 0.7)
+	set(m, "spikesD", CFrame.new(0, -out, 0), 0.7)
+	set(m, "spikesR", CFrame.new(out, 0, 0), 0.7)
+	set(m, "spikesL", CFrame.new(-out, 0, 0), 0.7)
+	local kick = bump(s, 1.2, 1.5) + bump(s, 1.7, 2)
+	set(m, "cannonR", CFrame.new(0, 0, 0.08 * h * bump(s, 1.2, 1.5)), 0.9)
+	set(m, "cannonL", CFrame.new(0, 0, 0.08 * h * bump(s, 1.7, 2)), 0.9)
+	set(m, "body", CFrame.new(0, 0.3 * h + puff * 0.08 * h, kick * 0.03 * h) * rot(-kick * 8, 0, math.sin(s * 30) * 4 * puff), 0.6)
+	for k, side in { "R", "L" } do
+		if s > 1.2 + (k - 1) * 0.5 and once(e, "boom" .. side) then
+			local pe = emitter(e, "smoke" .. side, partOf(m, "cannon" .. side), Color3.fromRGB(235, 230, 220), 0.25 * h)
+			if pe then
+				pe:Emit(14)
+			end
+			local f = fx()
+			if f.A then
+				f.A.play("sonic_boom", { at = e.model.PrimaryPart, pitch = 1.8, volume = 0.35 })
+			end
+		end
+	end
+end
+
+-- Gullbeard: flips its stolen coin high, spins, catches it and struts
+ACT_FN.Gullbeard = function(e, m, tt, s, h)
+	flyerGait(e, m, tt, h, "idle")
+	local flick = bump(s, 0.3, 0.7)
+	local spin = window(s, 0.6, 1.9, 0.3)
+	local strut = window(s, 2, 3, 0.2)
+	set(m, "head", rot(40 * flick - 10 * strut, math.sin(s * 10) * 20 * strut, 0), 0.7)
+	set(m, "body", CFrame.new(0, spin * 0.15 * h, 0) * rot(-10 * strut, spin * (s - 0.6) / 1.3 * 360, 0), 0.6)
+	set(m, "wingR", rot(0, 0, 60 * spin + 20 * strut), 0.6)
+	set(m, "wingL", rot(0, 0, -60 * spin - 20 * strut), 0.6)
+	set(m, "wingR2", rot(0, 0, 20 * spin), 0.6)
+	set(m, "wingL2", rot(0, 0, -20 * spin), 0.6)
+end
+
+-- Sharkhook: a lunging chomp, then a showy barrel roll with a grin
+ACT_FN.Sharkhook = function(e, m, tt, s, h)
+	SEA.Swimmer(e, m, tt, h, "walk", s)
+	local lunge = bump(s, 0.2, 0.9)
+	local roll = window(s, 1.1, 2.4, 0.15)
+	set(m, "body", CFrame.new(0, 0.25 * h + roll * 0.1 * h, -lunge * 0.3 * h) * rot(-lunge * 8, 0, (s - 1.1) / 1.3 * 360 * (if s > 1.1 and s < 2.4 then 1 else 0)), 0.6)
+	set(m, "jaw", rot(-34 * lunge * math.abs(math.sin(s * 14)), 0, 0), 0.8)
+end
+
+-- Lanternjelly: three slow, dreamy pulses; its lantern glows brighter with each one
+ACT_FN.Lanternjelly = function(e, m, tt, s, h)
+	SEA.Jelly(e, m, tt, h, "walk", s)
+	local body = partOf(m, "body")
+	local light = body and prop(e, "lantern", function()
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromRGB(255, 226, 122)
+		l.Range = h * 3
+		l.Brightness = 0
+		l.Parent = body
+		return l
+	end)
+	local glow = window(s, 0.2, 3.2, 0.5) * (0.6 + 0.4 * math.sin(s * 6))
+	if light then
+		light.Brightness = glow * 3
+	end
+	set(m, "body", CFrame.new(0, 0.32 * h + window(s, 0, 3.4, 0.8) * 0.25 * h, 0) * rot(0, s * 120, math.sin(s * 2) * 8), 0.4)
+end
+
+-- Anchor Turtle: rises on its back legs and swings the anchor round in a full circle
+ACT_FN["Anchor Turtle"] = function(e, m, tt, s, h)
+	quadGait(e, m, tt, h, "idle")
+	local rear = window(s, 0.1, 3.4, 0.5)
+	set(m, "body", CFrame.new(0, rear * 0.06 * h, -rear * 0.03 * h) * rot(18 * rear, 0, 0), 0.4)
+	set(m, "legFR", rot(-40 * rear, 0, 0), 0.5)
+	set(m, "legFL", rot(-40 * rear, 0, 0), 0.5)
+	set(m, "neck", rot(10 * rear, 0, 0), 0.4)
+	local sw = window(s, 0.6, 3, 0.3)
+	set(m, "anchor", rot(0, 0, sw * math.clamp((s - 0.6) / 2.4, 0, 1) * 360), 0.8)
+	set(m, "jaw", rot(-10 * rear, 0, 0), 0.4)
+end
+
+-- Sirenfish: rises up in a coil and sings; its pearl and notes shine
+ACT_FN.Sirenfish = function(e, m, _tt, s, h)
+	local rise = window(s, 0, 3.6, 0.7)
+	local f = 3
+	set(m, "head", CFrame.new(0, (0.2 + 0.35 * rise) * h, 0) * rot(18 * rise + math.sin(s * 1.5) * 4, math.sin(s * 1.2) * 14, 0), 0.35)
+	for i = 1, 9 do
+		set(m, "seg" .. i, rot(-6 * rise + math.sin(s * f - i * 0.6) * 5, math.sin(s * f - i * 0.75) * (10 + i) + 14 * rise, 0), 0.5)
+	end
+	set(m, "jaw", rot(-22 * rise * (0.7 + 0.3 * math.sin(s * 5)), 0, 0), 0.6)
+	if s > 0.5 and once(e, "song") then
+		local pe = emitter(e, "notes", partOf(m, "head"), Color3.fromRGB(159, 255, 240), 0.08 * h, 1)
+		if pe then
+			pe:Emit(18)
+		end
+	end
+end
+
+-- Bonewhale: rises, arches back in a slow breach, its crystals blaze, and it sinks again
+ACT_FN.Bonewhale = function(e, m, tt, s, h)
+	SEA.Whale(e, m, tt, h, "idle", s)
+	local breach = window(s, 0.2, 4.2, 1.2)
+	set(m, "body", CFrame.new(0, (0.12 + 0.45 * breach) * h, 0) * rot(26 * breach * math.sin(math.clamp((s - 0.2) / 4, 0, 1) * math.pi * 1.5 + 0.6), 0, math.sin(s * 0.9) * 6 * breach), 0.25)
+	set(m, "fluke", rot(math.sin(s * 3) * 26 * breach, 0, 0), 0.4)
+	set(m, "jaw", rot(-18 * breach, 0, 0), 0.3)
+	local body = partOf(m, "body")
+	local light = body and prop(e, "crystals", function()
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromRGB(95, 232, 255)
+		l.Range = h * 1.4
+		l.Brightness = 0
+		l.Parent = body
+		return l
+	end)
+	if light then
+		light.Brightness = breach * 2.5
+	end
+end
+
+-- Inkmaw: a grand bow with every tentacle raised like a curtain, then an explosion of ink
+ACT_FN.Inkmaw = function(e, m, tt, s, h)
+	SEA.Tentacles(e, m, tt, h, "idle", s)
+	local raise = window(s, 0.2, 2.2, 0.4)
+	local bow = window(s, 2.2, 3.6, 0.3)
+	set(m, "body", CFrame.new(0, raise * 0.08 * h - bow * 0.04 * h, 0) * rot(-18 * bow + 6 * raise, math.sin(s * 2) * 8 * raise, 0), 0.35)
+	set(m, "brow", CFrame.new(0, 0.025 * h * raise, 0), 0.5)
+	for i = 0, 7 do
+		local ax = liftAxis(i / 8 * 2 * math.pi + math.pi / 8)
+		local wave = math.sin(s * 4 - i * 0.8) * 0.2 * raise
+		set(m, "t" .. i .. "a", CFrame.fromAxisAngle(ax, raise * 0.9 - bow * 0.2 + wave), 0.5)
+		set(m, "t" .. i .. "b", CFrame.fromAxisAngle(ax, raise * 0.5 + wave), 0.5)
+		set(m, "t" .. i .. "c", CFrame.fromAxisAngle(ax, -raise * 0.4 + bow * 0.6 + wave), 0.5)
+	end
+	if s > 2.3 and once(e, "ink") then
+		local pe = emitter(e, "ink", partOf(m, "body"), Color3.fromRGB(40, 18, 70), 0.35 * h)
+		if pe then
+			pe:Emit(40)
+		end
+		local f = fx()
+		if f.A then
+			f.A.play("land_water", { at = e.model.PrimaryPart, pitch = 0.7, volume = 0.7 })
+		end
+	end
+end
+
+-- Maelstrom Serpent: rears to its full height, roars, and the whirlpool races around it
+ACT_FN["Maelstrom Serpent"] = function(e, m, tt, s, h)
+	local rear = window(s, 0.2, 4.6, 0.8)
+	SEA.BigSerpent(e, m, tt, h, if s > 1.4 and s < 3.6 then "roar" else "idle", s)
+	set(m, "body", CFrame.new(0, rear * 0.05 * h, 0) * rot(-4 * rear, math.sin(s * 0.8) * 10 * rear, 0), 0.3)
+	for i = 1, 8 do
+		set(m, "seg" .. i, rot(2.5 * rear + math.sin(s * 2 - i * 0.6) * 3, math.sin(s * 1.6 - i * 0.7) * 7 * rear, 0), 0.35)
+	end
+	if m.pool then
+		e.poolA = (e.poolA or 0) + 0.25 * rear
+		m.pool.Transform = CFrame.Angles(0, e.poolA, 0)
+	end
+	if s > 1.4 and once(e, "spray") then
+		local pe = emitter(e, "spray", partOf(m, "pool"), Color3.fromRGB(225, 250, 255), 0.06 * h)
+		if pe then
+			pe:Emit(40)
+		end
+		local f = fx()
+		if f.C then
+			f.C.rumble(e.model:GetPivot().Position, 0.5, 0.8)
+		end
+	end
+end
+
+for sp, len in { Barnacrab = 2.6, Puffcannon = 2.8, Gullbeard = 3, Sharkhook = 2.6, Lanternjelly = 3.4, ["Anchor Turtle"] = 3.6, Sirenfish = 3.6, Bonewhale = 4.4, Inkmaw = 4, ["Maelstrom Serpent"] = 4.8 } do
+	ACTS[sp] = len
+end
+
 -- ---------------------------------------------------------------- eyes and footsteps
 -- Eyes are the dark voxels of the head; a blink paints them with the head's own colour for a moment.
 local EYE = Color3.fromRGB(27, 27, 34)
@@ -1043,7 +1468,8 @@ local function findEyes(e: any)
 	e.eyeScan = true
 	local eyes, counts, best, bestN = {}, {}, nil, 0
 	for _, p in Voxel.parts(e.model) do
-		if p:GetAttribute("Group") == "head" then
+		local g = p:GetAttribute("Group")
+		if g == "head" or g == "eyeR" or g == "eyeL" then
 			local c = (p:GetAttribute("C") :: Color3?) or p.Color
 			if math.abs(c.R - EYE.R) + math.abs(c.G - EYE.G) + math.abs(c.B - EYE.B) < 0.06 then
 				table.insert(eyes, p)
@@ -1140,6 +1566,8 @@ local function animate(e: Entry, t: number)
 	local quad = arch == "Quadruped" or arch == "BigQuadruped"
 	if mode == "act" and ACT_FN[e.species] and s < (ACTS[e.species] or 0) then
 		ACT_FN[e.species](e, m, tt, s, h)
+	elseif SEA[arch] then
+		SEA[arch](ea, m, tt, h, if mode == "act" then "idle" else mode, s)
 	elseif arch == "Floater" then
 		if m.body then
 			m.body.Transform = CFrame.new(0, math.sin(tt * 1.6) * 0.07 * h, 0) * rot(math.sin(tt * 0.8) * 6, 0, math.sin(tt * 1.1) * 4)
@@ -1197,6 +1625,9 @@ local function animate(e: Entry, t: number)
 	end
 	-- hide action props once the action is over
 	local ep = (e :: any).props
+	if mode ~= "act" then
+		ea.once = nil
+	end
 	if ep and mode ~= "act" then
 		local fish = ep.fish
 		if fish then

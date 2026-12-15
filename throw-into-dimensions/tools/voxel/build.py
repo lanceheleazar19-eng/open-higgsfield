@@ -10,6 +10,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 
 from creatures import ALL, CAPSULES, capsule  # noqa: E402
+from creatures_d2 import ALL_D2, AMBIENT_D2  # noqa: E402
 from props import ALL_PROPS  # noqa: E402
 from vox import coarse, export_model_luau  # noqa: E402
 
@@ -28,14 +29,15 @@ def models_module(models: dict, speckle_scale: float = 1.0) -> tuple[str, dict]:
     lines, counts = [HEADER, "return {\n"], {}
     for key, fn in models.items():
         m = fn()
-        m.speckle_scale = speckle_scale
+        m.speckle_scale *= speckle_scale
         counts[key] = len(m.mesh())
         lines.append(f'\t["{key}"] = {export_model_luau(m)},\n')
     lines.append("}\n")
     return "".join(lines), counts
 
 
-body, cc = models_module({**ALL, "Capsule": capsule, **{"Capsule" + k: f for k, f in CAPSULES.items()}})
+ALL = {**ALL, **ALL_D2}
+body, cc = models_module({**ALL, **AMBIENT_D2, "Capsule": capsule, **{"Capsule" + k: f for k, f in CAPSULES.items()}})
 write("CreatureModels.luau", body)
 # distance level of detail for creatures on plots seen from afar: voxels twice as big, one rig group
 body, fc = models_module({k: (lambda f=f: coarse(f(), 2)) for k, f in ALL.items()}, speckle_scale=0.3)

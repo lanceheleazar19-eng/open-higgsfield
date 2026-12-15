@@ -13,6 +13,9 @@ from PIL import Image  # noqa: E402
 
 import render as R  # noqa: E402
 from creatures import ALL, capsule  # noqa: E402
+from creatures_d2 import ALL_D2, AMBIENT_D2  # noqa: E402
+
+ALL = {**ALL, **ALL_D2, **AMBIENT_D2}
 
 out = sys.argv[1]
 names = sys.argv[2:] or list(ALL) + ["Capsule"]
