@@ -28,6 +28,19 @@ local profile = {
 	ether = 1284500, perSec = 3420, strength = 52800, reach = 460, pump = 7, streak = 3,
 	tracks = { Power = 12, Range = 8, Stability = 5, Luck = 4 }, target = 380, targetTol = 10,
 	creatures = {}, discovered = {}, quests = {}, settings = {}, level = 1,
+	progress = {
+		tutorial = { id = "t_reps", step = 3, total = 12, progress = 9, target = 15, done = false, reward = { ether = 150, strength = 1500 } },
+		daily = {
+			{ id = "d_launches", progress = 15, target = 15, done = true, claimed = false },
+			{ id = "d_perfects", progress = 2, target = 6, done = false, claimed = false },
+			{ id = "d_reps", progress = 60, target = 60, done = true, claimed = true },
+		},
+		dailyReward = 400,
+		dailyBonusReady = false,
+		achievements = { a_dist250 = { progress = 250, target = 250, done = true, claimed = true }, a_dist500 = { progress = 460, target = 500, done = false, claimed = false } },
+	},
+	records = { bestStreak = 6, bullseyes = 14, bestBullseyeStreak = 3, bestCombo = 22, frenzies = 2, etherEarned = 2400000 },
+	bestDistance = 452, perfects = 31, launches = 88,
 }
 
 local function newScreen()

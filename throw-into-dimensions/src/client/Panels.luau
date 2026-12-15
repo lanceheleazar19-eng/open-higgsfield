@@ -1409,23 +1409,30 @@ local function rewardText(r): string
 end
 
 -- one quest row: text, bar, reward and a CLAIM button that shines when ready
+local rowIcon = "quests" -- icon of the next quest rows (set per section)
 local function questRow(parent: GuiObject, order: number, text: string, progress: number, target: number, reward: string, state: string, onClaim: () -> ())
-	local row = UI.frame(parent, { size = UDim2.new(1, -12, 0, 96), color = if state == "ready" then Color3.fromRGB(86, 70, 30) else CARD, radius = 16, strokeSize = 3, strokeColor = if state == "ready" then UI.GOLD else nil, z = 13 })
+	local col = if state == "ready" then Color3.fromRGB(255, 170, 40) elseif state == "claimed" then Color3.fromRGB(70, 150, 90) else Color3.fromRGB(96, 76, 170)
+	local row = UI.frame(parent, { size = UDim2.new(1, -16, 0, 104), color = col, radius = 18, strokeSize = if state == "ready" then 5 else 4, strokeColor = if state == "ready" then UI.GOLD else nil, z = 13 })
+	UI.gradient(row, UI.shade(col, 0.15), UI.shade(col, -0.4))
 	row.LayoutOrder = order
-	label(row, text, UDim2.new(1, -230, 0, 34), UDim2.fromOffset(14, 8), { alignX = Enum.TextXAlignment.Left, max = 24, z = 14 })
-	local _, set = UI.progress(row, { size = UDim2.new(1, -240, 0, 24), pos = UDim2.fromOffset(14, 48), color = if state == "claimed" then GREY else UI.GREEN, z = 14 })
+	local bubble = UI.frame(row, { size = UDim2.fromOffset(78, 78), pos = UDim2.new(0, 12, 0.5, 0), anchor = Vector2.new(0, 0.5), color = UI.shade(col, -0.3), radius = 18, strokeSize = 3, z = 14 })
+	UI.checker(bubble, { cell = 13, w = 80, h = 80, z = 14, transparency = 0.86, pos = UDim2.fromOffset(4, 4), size = UDim2.new(1, -8, 1, -8) })
+	UI.icon(bubble, if state == "claimed" then "check" else rowIcon, { size = UDim2.fromOffset(60, 60), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 15 })
+	label(row, text, UDim2.new(1, -330, 0, 36), UDim2.fromOffset(104, 10), { alignX = Enum.TextXAlignment.Left, max = 26, font = UI.TITLE, z = 14 })
+	local _, set = UI.progress(row, { size = UDim2.new(1, -340, 0, 28), pos = UDim2.fromOffset(104, 56), color = if state == "claimed" then Color3.fromRGB(120, 200, 130) else UI.GREEN, z = 14 })
 	set(progress / math.max(target, 1), Loc.short(math.floor(progress)) .. " / " .. Loc.short(target))
-	label(row, reward, UDim2.fromOffset(200, 28), UDim2.new(1, -214, 0, 8), { max = 20, color = UI.GOLD, z = 14 })
+	local pill = UI.frame(row, { size = UDim2.fromOffset(200, 34), pos = UDim2.new(1, -214, 0, 8), color = Color3.fromRGB(28, 22, 52), radius = 17, strokeSize = 3, z = 14 })
+	label(pill, reward, UDim2.new(1, -16, 1, -6), UDim2.fromOffset(8, 3), { max = 22, color = UI.GOLD, font = UI.TITLE, z = 15 })
 	if state == "claimed" then
-		label(row, T("quests_claimed"), UDim2.fromOffset(200, 40), UDim2.new(1, -214, 0, 44), { max = 22, color = Color3.fromRGB(150, 255, 170), z = 14 })
+		label(row, T("quests_claimed"), UDim2.fromOffset(200, 44), UDim2.new(1, -214, 0, 50), { max = 26, font = UI.TITLE, color = Color3.fromRGB(190, 255, 200), z = 14 })
 	else
 		local b = UI.button(row, {
 			text = T("quests_claim"),
-			size = UDim2.fromOffset(190, 48),
-			pos = UDim2.new(1, -206, 0, 40),
+			size = UDim2.fromOffset(200, 50),
+			pos = UDim2.new(1, -214, 0, 46),
 			color = if state == "ready" then UI.GREEN else GREY,
 			z = 14,
-			max = 24,
+			max = 28,
 			onClick = if state == "ready" then onClaim else nil,
 		})
 		if state == "ready" then
@@ -1444,26 +1451,25 @@ end
 local function quests()
 	local _, body = openWindow("quests", "quests_title", Vector2.new(980, 640))
 	local pr = profile().progress
-	-- tabs
-	for i, tab in { "quests", "ach", "records" } do
-		UI.button(body, {
-			text = T("quests_tab_" .. tab),
-			size = UDim2.new(1 / 3, -8, 0, 52),
-			pos = UDim2.new((i - 1) / 3, 4, 0, 0),
-			color = if questTab == tab then UI.THEME.quests else GREY,
-			z = 12,
-			max = 26,
-			sound = "ui_tab",
-			onClick = function()
-				questTab = tab
-				quests()
-			end,
-		})
-	end
+	UI.tabs(body, {
+		tabs = {
+			{ id = "quests", text = T("quests_tab_quests"), icon = "quests" },
+			{ id = "ach", text = T("quests_tab_ach"), icon = "trophy" },
+			{ id = "records", text = T("quests_tab_records"), icon = "star" },
+		},
+		selected = questTab,
+		width = 292,
+		size = UDim2.new(1, 0, 0, 62),
+		color = UI.THEME.quests:Lerp(UI.GOLD, 0.3),
+		onSelect = function(id)
+			questTab = id
+			quests()
+		end,
+	})
 	if not pr then
 		return
 	end
-	local list = scroller(body, "quests_" .. questTab, UDim2.fromOffset(0, 64), UDim2.new(1, 0, 1, -64), 10)
+	local list = scroller(body, "quests_" .. questTab, UDim2.fromOffset(0, 72), UDim2.new(1, 0, 1, -72), 12)
 	local order = 0
 	local function header(text: string, color: Color3?)
 		order += 1
@@ -1499,13 +1505,27 @@ local function quests()
 			{ "launch", "rec_launches", Loc.group(p.launches or 0) },
 		}
 		header(T("rec_title"))
-		for _, r in rows do
-			order += 1
-			local row = UI.frame(list, { size = UDim2.new(1, -12, 0, 58), color = CARD, radius = 14, strokeSize = 3, z = 12 })
-			row.LayoutOrder = order
-			UI.icon(row, r[1], { size = UDim2.fromOffset(42, 42), pos = UDim2.new(0, 10, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 13 })
-			label(row, T(r[2]), UDim2.new(0.5, -60, 1, -12), UDim2.fromOffset(62, 6), { alignX = Enum.TextXAlignment.Left, max = 22, z = 13 })
-			label(row, r[3], UDim2.new(0.5, -16, 1, -12), UDim2.new(0.5, 0, 0, 6), { alignX = Enum.TextXAlignment.Right, max = 24, font = UI.TITLE, color = UI.GOLD, z = 13 })
+		order += 1
+		local tiles = Instance.new("Frame")
+		tiles.BackgroundTransparency = 1
+		tiles.Size = UDim2.new(1, -12, 0, math.ceil(#rows / 2) * 106)
+		tiles.LayoutOrder = order
+		tiles.ZIndex = 12
+		tiles.Parent = list
+		local gl = Instance.new("UIGridLayout")
+		gl.CellSize = UDim2.new(0.5, -8, 0, 94)
+		gl.CellPadding = UDim2.fromOffset(12, 12)
+		gl.SortOrder = Enum.SortOrder.LayoutOrder
+		gl.Parent = tiles
+		for k, r in rows do
+			local col = Color3.fromHSV((k * 0.083) % 1, 0.55, 0.78)
+			local tile = UI.frame(tiles, { color = col, radius = 18, strokeSize = 4, z = 12 })
+			tile.LayoutOrder = k
+			UI.gradient(tile, UI.shade(col, 0.15), UI.shade(col, -0.45))
+			local bubble = UI.frame(tile, { size = UDim2.fromOffset(70, 70), pos = UDim2.new(0, 12, 0.5, 0), anchor = Vector2.new(0, 0.5), color = UI.shade(col, -0.35), radius = 16, strokeSize = 3, z = 13 })
+			UI.icon(bubble, r[1], { size = UDim2.fromOffset(54, 54), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 14 })
+			label(tile, T(r[2]), UDim2.new(1, -104, 0, 26), UDim2.fromOffset(94, 10), { alignX = Enum.TextXAlignment.Left, max = 20, z = 13, color = Color3.fromRGB(255, 244, 220) })
+			label(tile, r[3], UDim2.new(1, -104, 0, 46), UDim2.fromOffset(94, 38), { alignX = Enum.TextXAlignment.Left, max = UI.TYPE.h2, font = UI.TITLE, z = 13 })
 		end
 		return
 	end
@@ -1514,6 +1534,7 @@ local function quests()
 		header(T("quests_tutorial") .. (if tv then "  " .. tv.step .. "/" .. tv.total else ""))
 		order += 1
 		if tv then
+			rowIcon = "star"
 			questRow(list, order, T("quest_t_" .. string.sub(tv.id, 3), { n = Loc.group(tv.target) }), tv.progress, tv.target, rewardText(tv.reward or {}), if tv.done then "ready" else "todo", function()
 				claim("tutorial")
 				quests()
@@ -1523,6 +1544,7 @@ local function quests()
 			l.LayoutOrder = order
 		end
 		header(T("quests_daily") .. "  ·  " .. T("quests_daily_reset", { t = untilUtcMidnight() }))
+		rowIcon = "daily"
 		for _, e in pr.daily or {} do
 			order += 1
 			questRow(list, order, T("quest_d_" .. string.sub(e.id, 3), { n = Loc.group(e.target) }), e.progress, e.target, T("reward_ether", { v = Loc.short(pr.dailyReward or 0) }), if e.claimed then "claimed" elseif e.done then "ready" else "todo", function()
@@ -1531,6 +1553,7 @@ local function quests()
 			end)
 		end
 		order += 1
+		rowIcon = "luck"
 		questRow(list, order, T("quests_bonus", { n = Progress.DailyBonusLuckLaunches }), if pr.dailyBonusReady or pr.dailyBonusClaimed then 1 else 0, 1, T("luck_word"), if pr.dailyBonusClaimed then "claimed" elseif pr.dailyBonusReady then "ready" else "todo", function()
 			claim("dailyBonus")
 			quests()
@@ -1562,6 +1585,7 @@ local function quests()
 			if r.a.unlock then
 				rw ..= " + " .. T("btn_style")
 			end
+			rowIcon = "trophy"
 			local row = questRow(list, order, T("ach_" .. r.a.id, { n = Loc.group(r.a.target) }), r.st.progress, r.a.target, rw, r.state, function()
 				claim("achievement", r.a.id)
 				quests()
