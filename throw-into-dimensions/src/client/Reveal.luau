@@ -20,6 +20,7 @@ local Loc = require(Shared.Localization)
 local Audio = require(script.Parent.Audio)
 local CameraRig = require(script.Parent.CameraRig)
 local Creatures = require(script.Parent.Creatures)
+local Cinematic = require(script.Parent.Cinematic)
 local Hud = require(script.Parent.Hud)
 local UI = require(script.Parent.UI)
 local State = require(script.Parent.State)
@@ -406,6 +407,44 @@ local function slam(text: string, color: Color3, y: number, size: number, fromLe
 	return l
 end
 
+-- ---------------------------------------------------------------- scale comparison
+-- A frozen copy of your own avatar, scaled to its real size next to the creature.
+local function avatarDouble(height: number): Model?
+	local char = game:GetService("Players").LocalPlayer.Character
+	if not char then
+		return nil
+	end
+	local was = char.Archivable
+	char.Archivable = true
+	local ok, copy = pcall(function()
+		return char:Clone()
+	end)
+	char.Archivable = was
+	if not ok or not copy then
+		return nil
+	end
+	for _, d in copy:GetDescendants() do
+		if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Sound") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+		end
+	end
+	local hum = copy:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	end
+	local cur = copy:GetExtentsSize().Y
+	if cur > 0.1 then
+		pcall(function()
+			copy:ScaleTo(copy:GetScale() * height / cur)
+		end)
+	end
+	return copy
+end
+
 -- ---------------------------------------------------------------- the sequence
 function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	local c = result.creature
@@ -471,6 +510,8 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	UI.tween(black, 0.18, { BackgroundTransparency = 0 })
 	wait(0.2)
 	local st = buildStage()
+	Cinematic.bars(true, 0.2)
+	Cinematic.grade(if tier >= 7 then "anomaly" elseif tier == 6 then "mythic" elseif tier == 5 then "legendary" else "warm", 0.4)
 	stageColors(st, Color3.fromRGB(40, 36, 70), Color3.fromRGB(10, 8, 22), Color3.fromRGB(120, 110, 170), 0.85)
 	local data = require(Shared.Generated.CreatureModels)[c.species]
 	local baseH = data.size[2] * data.voxel
@@ -726,30 +767,80 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 		end
 	end
 
-	-- ---------- 3) burst: the creature appears
+	-- ---------- 3) the capsule opens and the creature emerges
+	-- (a) the shell cracks and shakes, light leaks from the seam; (b) the lid is thrown open on its
+	-- hinge with an overshoot; (c) a light column rises; (d) the creature climbs out as a dark
+	-- silhouette, growing, then floods with colour. Anomalies break the rules: they appear elsewhere.
+	local fast = skipping or quick
+	local capH = (require(Shared.Generated.CreatureModels)["Capsule" .. capId].size[2]) * 0.2 * 1.6
+	local lidMotor: Motor6D? = nil
+	for _, d in stageCap:GetDescendants() do
+		if d:IsA("Motor6D") and d.Name == "top" then
+			lidMotor = d
+		end
+	end
+	local seam = part(Vector3.new(0.25, capH * 0.95, capH * 0.95), rarityColor:Lerp(Color3.new(1, 1, 1), 0.4), CFrame.new(STAGE + Vector3.new(0, capH * 0.72, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Neon, Enum.PartType.Cylinder)
+	seam.Transparency = 1
+	if not fast then
+		Audio.play("tier_up", { volume = 0.6, pitch = 0.7 })
+		local tc = 0
+		while tc < 0.32 and not skipping do
+			tc += RunService.RenderStepped:Wait() * speedUp
+			local k = tc / 0.32
+			stageCap:PivotTo(capCF * CFrame.Angles(math.rad(math.noise(tc * 40, 1) * 10 * k), math.rad(math.noise(tc * 40, 2) * 14 * k), math.rad(math.noise(tc * 40, 3) * 10 * k)))
+			seam.Transparency = 1 - k * 0.8
+		end
+	end
+	stageCap:PivotTo(capCF)
+	Audio.play("reveal_hit")
+	Audio.play("stamp_" .. c.rarity)
+	CameraRig.shake(0.6 + tier * 0.15, 0.35)
+	flash(rarityColor:Lerp(Color3.new(1, 1, 1), 0.5), 0.3)
+	ring(STAGE + Vector3.new(0, 0.5, 0), rarityColor, 4, 60, 0.7)
+	UI.tween(seam, 0.4, { Transparency = 1, Size = Vector3.new(0.25, capH * 2.4, capH * 2.4) })
+	-- the light column out of the open capsule
+	local column = part(Vector3.new(60, capH * 0.7, capH * 0.7), rarityColor:Lerp(Color3.new(1, 1, 1), 0.55), CFrame.new(STAGE + Vector3.new(0, capH * 0.7 + 30, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Neon, Enum.PartType.Cylinder)
+	column.Transparency = 0.35
+	UI.tween(column, 1.1, { Transparency = 1, Size = Vector3.new(60, capH * 0.2, capH * 0.2) })
+	burst(STAGE + Vector3.new(0, capH * 0.8, 0), rarityColor, 30 + tier * 12, 18 + tier * 3, 0.7)
+	-- the lid flies open on its hinge (back edge) and falls behind
+	local hinge = Vector3.new(0, -capH * 0.08, capH * 0.42)
+	local function lidAt(angle: number, lift: number)
+		if lidMotor then
+			lidMotor.Transform = CFrame.new(hinge + Vector3.new(0, lift, 0)) * CFrame.Angles(math.rad(angle), 0, 0) * CFrame.new(-hinge)
+		end
+	end
+	task.spawn(function()
+		local tl = 0
+		while tl < 0.9 and stageCap.Parent do
+			tl += RunService.RenderStepped:Wait() * speedUp
+			local u = math.min(tl / 0.32, 1)
+			local open = 128 * easeOutBack(u)
+			local fall = math.max(0, tl - 0.4)
+			lidAt(open + fall * 90, capH * 0.35 * math.sin(math.min(u, 1) * math.pi) - fall * fall * capH * 2.5)
+		end
+	end)
+
 	local model = Creatures.build(c.species, s0)
 	local appearAt = STAGE
-	if isAnomaly and not skipping and not quick then
+	if isAnomaly and not fast then
 		appearAt = STAGE + Vector3.new(-presentH * 2.2, 0, 2) -- where the camera is not looking
 	end
-	model:PivotTo(CFrame.new(appearAt) * CFrame.Angles(0, math.rad(180 - 32), 0)) -- 3/4 view
+	local face = CFrame.Angles(0, math.rad(180 - 32), 0) -- 3/4 view
+	model:PivotTo(CFrame.new(appearAt) * face)
 	model.Parent = stageFolder
 	Creatures.register(model, "idle")
 	Creatures.aura(model, c.rarity)
-	model:ScaleTo(s0 * 0.05)
-	stageCap:Destroy()
-	Audio.play("reveal_hit")
-	Audio.play("stamp_" .. c.rarity)
-	flash(rarityColor:Lerp(Color3.new(1, 1, 1), 0.6), 0.35)
-	burst(STAGE + Vector3.new(0, presentH * 0.4, 0), rarityColor, 40 + tier * 15, 20 + tier * 3, 0.8)
-	ring(STAGE + Vector3.new(0, 0.5, 0), rarityColor, 4, 60, 0.7)
-	CameraRig.shake(0.6 + tier * 0.15, 0.35)
+	local emerge = not isAnomaly and not fast
+	if emerge then
+		Creatures.silhouette(model, true)
+	end
+	model:ScaleTo(s0 * 0.12)
 	if tier == 2 then -- Uncommon: green swirl
 		for k = 1, 3 do
 			burst(STAGE + Vector3.new(math.cos(k * 2.1) * 3, 1 + k, math.sin(k * 2.1) * 3), Color3.fromRGB(110, 255, 120), 14, 6, 0.5, -2)
 		end
 	elseif tier == 3 then -- Rare: blue flash and crystals
-		flash(Color3.fromRGB(80, 170, 255), 0.4)
 		burst(STAGE + Vector3.new(0, presentH * 0.5, 0), Color3.fromRGB(160, 220, 255), 30, 26, 0.9, 20)
 	end
 	if tier <= 2 then
@@ -757,11 +848,29 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	elseif tier <= 4 then
 		stageColors(st, rarityColor:Lerp(Color3.new(0, 0, 0), 0.3), Color3.fromRGB(10, 8, 24), rarityColor, 0.4, 0.2)
 	end
+	-- the creature climbs out of the capsule growing, seen from a low angle, then gets its colours
+	local riseT = if emerge then 0.75 else 0.42
 	local t1 = 0
-	while t1 < 0.42 do
+	while t1 < riseT do
 		t1 += RunService.RenderStepped:Wait() * speedUp
-		local u = math.min(t1 / 0.42, 1)
-		model:ScaleTo(math.max(s0 * 0.05, s0 * easeOutBack(u)))
+		local u = math.min(t1 / riseT, 1)
+		local grow = if emerge then 1 - (1 - u) ^ 3 else easeOutBack(u)
+		model:ScaleTo(math.max(s0 * 0.12, s0 * grow))
+		if emerge then
+			local y = capH * 0.55 * (1 - u) ^ 2
+			model:PivotTo(CFrame.new(appearAt + Vector3.new(0, y, 0)) * face)
+			local hh = presentH * grow
+			CameraRig.raw(CFrame.lookAt(STAGE + Vector3.new(presentH * 0.5, 0.8, camDist * (0.7 + 0.3 * u)), STAGE + Vector3.new(0, math.max(hh, capH) * 0.55, 0)))
+		end
+		-- the capsule base sinks into the floor as the creature leaves it
+		stageCap:PivotTo(capCF * CFrame.new(0, -capH * u * 0.9, 0))
+	end
+	stageCap:Destroy()
+	if emerge then
+		Creatures.silhouette(model, false)
+		flash(rarityColor, 0.3)
+		burst(STAGE + Vector3.new(0, presentH * 0.5, 0), rarityColor:Lerp(Color3.new(1, 1, 1), 0.4), 24 + tier * 6, 14, 0.6)
+		CameraRig.raw(camBase)
 	end
 	model:ScaleTo(s0)
 	renderName(1)
@@ -887,9 +996,69 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 		wait(0.6)
 	end
 
+	-- ---------- 5b) scale: your avatar beside the big ones, filmed from its feet looking up
+	local hNow = presentH * scaleNow / s0
+	local metres = c.metres or 0
+	local avatar: Model? = nil
+	if metres >= 3 and not quick then
+		avatar = avatarDouble(math.max(hNow * 1.8 / metres, 0.35))
+	end
+	if avatar then
+		local aPos = STAGE + Vector3.new(hNow * 0.55 + 1.2, 0, hNow * 0.3 + 1.6)
+		local _, aSize = avatar:GetBoundingBox()
+		avatar:PivotTo(CFrame.lookAt(aPos + Vector3.new(0, aSize.Y / 2, 0), aPos + Vector3.new(0, aSize.Y / 2, 0) + Vector3.new(0.4, 0, 1)))
+		avatar.Parent = stageFolder
+		local tag = Instance.new("BillboardGui")
+		tag.Size = UDim2.fromOffset(120, 40)
+		tag.StudsOffsetWorldSpace = Vector3.new(0, aSize.Y / 2 + 0.8, 0)
+		tag.AlwaysOnTop = true
+		tag.Adornee = avatar.PrimaryPart or avatar:FindFirstChildWhichIsA("BasePart")
+		tag.Parent = avatar
+		local tl = Instance.new("TextLabel")
+		tl.BackgroundTransparency = 1
+		tl.Size = UDim2.fromScale(1, 1)
+		tl.Font = UI.TITLE
+		tl.TextScaled = true
+		tl.TextColor3 = Color3.new(1, 1, 1)
+		tl.TextStrokeTransparency = 0
+		tl.Text = T("you")
+		tl.Parent = tag
+		if not skipping then
+			if metres >= 6 then
+				Creatures.setMode(model, "roar")
+				Audio.play("creature_roar", { pitch = 0.55, volume = 0.8 })
+				burst(STAGE + Vector3.new(0, 0.5, 0), Color3.fromRGB(220, 210, 190), 30, 14, 1.2, -4)
+			end
+			local ts = 0
+			local look = STAGE + Vector3.new(0, hNow * 0.72, 0)
+			while ts < 1.6 and not skipping do
+				ts += RunService.RenderStepped:Wait() * speedUp
+				local u = math.min(ts / 1.6, 1)
+				local from = aPos + Vector3.new(2.2, 0.5, 4.5)
+				local to = aPos + Vector3.new(4.5, 1.2, 9)
+				CameraRig.raw(CFrame.lookAt(from:Lerp(to, u * u * (3 - 2 * u)), look))
+			end
+			Creatures.setMode(model, "idle")
+		end
+	end
+
 	-- ---------- 6) result
 	skipping = false
 	skipBtn:Destroy()
+	Cinematic.bars(false, 0.3)
+	-- the camera sweeps around the creature behind the card (a full slow orbit for Legendary+)
+	local orbiting = true
+	task.spawn(function()
+		local t0 = os.clock()
+		local center = STAGE + Vector3.new(if avatar then hNow * 0.25 else 0, 0, 0)
+		local dist = hNow * 2.0 + 5 + (if avatar then 2 else 0)
+		while orbiting and model.Parent do
+			local tt = os.clock() - t0
+			local a = if tier >= 5 then math.rad(-32) + tt * 0.3 else math.rad(-20) + math.sin(tt * 0.35) * 0.5
+			CameraRig.raw(CFrame.lookAt(center + Vector3.new(math.sin(a) * dist, hNow * 0.58, math.cos(a) * dist), center + Vector3.new(0, hNow * 0.32, 0)))
+			RunService.RenderStepped:Wait()
+		end
+	end)
 	-- the creature shows its personality behind the result card (its signature action)
 	if Creatures.actLength(c.species) > 0 then
 		Creatures.setMode(model, "act")
@@ -966,6 +1135,7 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	tapConn:Disconnect()
 
 	-- ---------- 7) a beam sends it home
+	orbiting = false
 	Audio.play("beam_send")
 	local hFinal = presentH * scaleNow / s0
 	local beam = part(Vector3.new(hFinal * 0.9 + 2, 400, hFinal * 0.9 + 2), rarityColor:Lerp(Color3.new(1, 1, 1), 0.5), CFrame.new(STAGE + Vector3.new(0, 200, 0)))
@@ -996,6 +1166,8 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 		cc:Destroy()
 	end
 	CameraRig.setFov(70)
+	Cinematic.bars(false)
+	Cinematic.grade("neutral", 0.3)
 	Hud.setHidden(false)
 	UI.tween(fade, 0.3, { BackgroundTransparency = 1 })
 	task.delay(0.35, function()

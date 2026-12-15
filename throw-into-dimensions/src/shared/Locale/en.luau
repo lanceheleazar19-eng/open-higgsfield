@@ -476,4 +476,5 @@ return {
 	["portal_key_short"] = "Key · {cost}",
 	["portal_locked"] = "Locked",
 	["btn_continue"] = "Continue",
+	["you"] = "You",
 }
