@@ -53,6 +53,7 @@ end
 
 function Panels.close()
 	closeCurrent(true)
+	Hud.setWindowMode(false)
 	State.audioPreview = false -- DEV audio auditions end: the area music takes over again
 end
 
@@ -77,6 +78,24 @@ local function openWindow(name: string, titleKey: string, size: Vector2, params:
 	local st = WINDOW_STYLE[name] or { "default", nil }
 	local w, body, title = UI.window(canvas, T(titleKey, params), size, Panels.close, st[1], st[2])
 	current, currentName = w, name
+	-- the lobby HUD steps aside; your Ether stays in sight in the window header
+	Hud.setWindowMode(true)
+	if w.AbsoluteSize.X / math.max(UI.scale, 0.01) >= 640 then
+		local _, value = UI.statChip(w, {
+			icon = "ether",
+			color = Color3.fromRGB(150, 90, 255),
+			size = UDim2.fromOffset(200, 48),
+			height = 48,
+			sub = false,
+			pos = UDim2.new(1, -78, 0, 21),
+			anchor = Vector2.new(1, 0),
+			max = 32,
+			z = 13,
+			name = "EtherChip",
+		})
+		value.Text = Loc.short(math.floor(profile().ether or 0))
+		title.Size = UDim2.new(title.Size.X.Scale, title.Size.X.Offset - 220, title.Size.Y.Scale, title.Size.Y.Offset)
+	end
 	return w, body, title
 end
 
@@ -160,7 +179,7 @@ local function scroller(parent: GuiObject, name: string, pos: UDim2, size: UDim2
 end
 
 -- ---------------------------------------------------------------- Capsule Lab (GDD 8.3)
-local TRACK_ICON = { Power = "🍀", Range = "🛰️", Stability = "🎯" }
+local TRACK_ICON = { Power = "luck", Range = "distance", Stability = "target" }
 
 local function trackEffect(id: string, level: number): string
 	if id == "Power" then
@@ -216,9 +235,9 @@ local function lab()
 				shop("equipCapsule", c.id)
 			end
 		elseif locked then
-			text, color = "🔒 " .. T("dim_" .. Config.Dimensions[c.dim].id), GREY
+			text, color = T("dim_" .. Config.Dimensions[c.dim].id), GREY
 		else
-			text = "💎 " .. Loc.short(c.cost)
+			text = "✦ " .. Loc.short(c.cost)
 			color = if (p.ether or 0) >= c.cost then GREEN else GREY
 			action = function()
 				shop("capsule", c.id)
@@ -256,7 +275,7 @@ local function lab()
 			radius = 18,
 			z = 12,
 		})
-		label(card, TRACK_ICON[tr.id], UDim2.fromOffset(60, 60), UDim2.fromOffset(8, 10), { max = 46, stroke = false })
+		UI.icon(card, TRACK_ICON[tr.id], { size = UDim2.fromOffset(58, 58), pos = UDim2.fromOffset(8, 10), z = 14 })
 		label(card, T("track_" .. tr.id), UDim2.new(1, -150, 0, 32), UDim2.fromOffset(72, 8), { font = UI.TITLE, alignX = Enum.TextXAlignment.Left, max = 28 })
 		label(card, T("level_cap", { n = level, cap = cap }), UDim2.fromOffset(130, 28), UDim2.new(1, -140, 0, 10), { color = UI.GOLD, max = 22 })
 		local maxed = level >= cap
@@ -281,7 +300,7 @@ local function lab()
 			local cost = Formulas.trackCost(tr.id, level)
 			for k, n in { 1, 10, 100 } do
 				UI.button(card, {
-					text = if n == 100 then T("buy_max") elseif n == 10 then "×10" else "💎 " .. Loc.short(cost),
+					text = if n == 100 then T("buy_max") elseif n == 10 then "×10" else "✦ " .. Loc.short(cost),
 					size = UDim2.new(1 / 3, -12, 0, 46),
 					pos = UDim2.new((k - 1) / 3, 10, 1, -10),
 					anchor = Vector2.new(0, 1),
@@ -342,7 +361,7 @@ local function sanctuary()
 	else
 		top(3, T("maxed"), GREY, nil)
 	end
-	top(4, "🏡 " .. T("go_plot_short"), Color3.fromRGB(60, 150, 200), function()
+	top(4, T("go_plot_short"), Color3.fromRGB(60, 150, 200), function()
 		Panels.close()
 		Hud.callbacks.travel("plot")
 	end)
@@ -406,7 +425,7 @@ local function gym()
 			z = 12,
 		})
 		row.LayoutOrder = i
-		label(row, if locked then "🔒" else "🏋️", UDim2.fromOffset(56, 56), UDim2.fromOffset(10, 14), { max = 40, stroke = false })
+		UI.icon(row, if locked then "lock" else "gym", { size = UDim2.fromOffset(56, 56), pos = UDim2.fromOffset(10, 14), z = 14 })
 		label(row, T("eq_" .. e.id), UDim2.fromOffset(330, 32), UDim2.fromOffset(74, 8), { font = UI.TITLE, alignX = Enum.TextXAlignment.Left, max = 26 })
 		local per = Formulas.repBase(e.id, plates or 0)
 		label(row, T("gym_per_rep", { v = Loc.short(per) }) .. "  ·  " .. T("dim_" .. Config.Dimensions[e.dim].id), UDim2.fromOffset(420, 22), UDim2.fromOffset(74, 46), { alignX = Enum.TextXAlignment.Left, max = 18, color = Color3.fromRGB(255, 200, 140) })
@@ -441,7 +460,7 @@ local function gym()
 			})
 		else
 			UI.button(row, {
-				text = "💎 " .. Loc.short(e.cost),
+				text = "✦ " .. Loc.short(e.cost),
 				size = UDim2.fromOffset(250, 52),
 				pos = UDim2.new(1, -12, 0.5, 0),
 				anchor = Vector2.new(1, 0.5),
@@ -474,7 +493,7 @@ local function portal()
 			z = 12,
 		})
 		row.LayoutOrder = i
-		label(row, (if isOpen then "🌀 " else "🔒 ") .. T("dim_" .. dim.id), UDim2.fromOffset(420, 34), UDim2.fromOffset(14, 6), { font = UI.TITLE, alignX = Enum.TextXAlignment.Left, max = 28 })
+		label(row, T("dim_" .. dim.id), UDim2.fromOffset(420, 34), UDim2.fromOffset(14, 6), { font = UI.TITLE, alignX = Enum.TextXAlignment.Left, max = 28 })
 		local sub
 		if i == 1 then
 			sub = T("portal_here", { best = Loc.group(math.floor(p.bestDistance or 0)), len = Config.Dimension.length })
@@ -583,7 +602,7 @@ local function odds()
 	label(body, T("odds_rule"), UDim2.new(1, 0, 0, 30), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 24, color = UI.GOLD })
 	label(body, T("odds_luck", { v = Loc.decimal(base, 2) }), UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, 32), { alignX = Enum.TextXAlignment.Left, max = 18 })
 	local pity = (p.progress and p.progress.pity) or {}
-	label(body, "🎁 " .. T("pity_line", { e = Config.Pity.Epic - (pity.Epic or 0), l = Config.Pity.Legendary - (pity.Legendary or 0) }), UDim2.new(1, 0, 0, 28), UDim2.new(0, 0, 1, -28), { alignX = Enum.TextXAlignment.Left, max = 20, color = Color3.fromRGB(150, 255, 170) })
+	label(body, T("pity_line", { e = Config.Pity.Epic - (pity.Epic or 0), l = Config.Pity.Legendary - (pity.Legendary or 0) }), UDim2.new(1, 0, 0, 28), UDim2.new(0, 0, 1, -28), { alignX = Enum.TextXAlignment.Left, max = 20, color = Color3.fromRGB(150, 255, 170) })
 	local cols = { "" }
 	for _, z in Config.Dimension.zones do
 		table.insert(cols, T("zone_" .. z.id))
@@ -606,7 +625,7 @@ end
 
 -- ---------------------------------------------------------------- Settings
 local function settings()
-	local _, body = openWindow("settings", "settings_title", Vector2.new(720, 600))
+	local _, body = openWindow("settings", "settings_title", Vector2.new(760, 700))
 	local s = profile().settings or { lang = "auto", skipRepeats = true, autoPlace = true }
 	label(body, T("settings_language"), UDim2.new(1, 0, 0, 36), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 28 })
 	for i, lang in { "auto", "en", "es" } do
@@ -640,13 +659,40 @@ local function settings()
 			end,
 		})
 	end
-	toggle(140, "settings_skip", "skipRepeats")
-	toggle(210, "settings_autoplace", "autoPlace")
+	local function toggleOff(y: number, key: string, field: string)
+		-- same as toggle() for settings that default to OFF
+		label(body, T(key), UDim2.new(0.7, 0, 0, 40), UDim2.fromOffset(0, y), { alignX = Enum.TextXAlignment.Left, max = 24 })
+		local on = s[field] == true
+		UI.button(body, {
+			text = if on then T("on") else T("off"),
+			size = UDim2.fromOffset(150, 54),
+			pos = UDim2.new(1, -160, 0, y - 6),
+			color = if on then GREEN else Color3.fromRGB(200, 80, 90),
+			z = 12,
+			onClick = function()
+				s[field] = not on
+				Net.get("SetSetting"):InvokeServer(field, s[field])
+				if field == "muteAll" then
+					Audio.setVolumes(if s.muteAll then 0 else s.musicVol or 0.8, if s.muteAll then 0 else s.sfxVol or 1, if s.muteAll then 0 else s.ambVol or 0.7)
+				elseif field == "reduceFlashes" then
+					UI.reduceFlashes = s.reduceFlashes == true
+				end
+				settings()
+			end,
+		})
+	end
+	toggle(120, "settings_skip", "skipRepeats")
+	toggle(176, "settings_autoplace", "autoPlace")
+	toggle(232, "settings_shake", "shake")
+	toggleOff(288, "settings_flashes", "reduceFlashes")
+	toggleOff(344, "settings_mute", "muteAll")
+	-- shake applies at once
+	CameraRig.shakeOn = s.shake ~= false
 	-- three independent volumes: music, effects, ambience
 	local vols = { { "settings_music", "musicVol", 0.8, "music" }, { "settings_sfx", "sfxVol", 1, "sfx" }, { "settings_ambience", "ambVol", 0.7, "ambience" } }
 	local live = { s.musicVol or 0.8, s.sfxVol or 1, s.ambVol or 0.7 }
 	for i, v in vols do
-		local y = 270 + (i - 1) * 62
+		local y = 400 + (i - 1) * 50
 		UI.icon(body, v[4], { size = UDim2.fromOffset(40, 40), pos = UDim2.fromOffset(0, y), z = 13 })
 		label(body, T(v[1]), UDim2.fromOffset(200, 40), UDim2.fromOffset(48, y), { alignX = Enum.TextXAlignment.Left, max = 24 })
 		local pct = label(body, tostring(math.floor(live[i] * 100)) .. "%", UDim2.fromOffset(80, 40), UDim2.new(1, -80, 0, y), { max = 22 })
@@ -670,7 +716,7 @@ local function settings()
 		})
 	end
 	if not Audio.hasMusic() then
-		label(body, T("settings_audio_note"), UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 1, -50), { max = 16, color = Color3.fromRGB(200, 200, 140) })
+		label(body, T("settings_audio_note"), UDim2.new(0.62, 0, 0, 30), UDim2.new(0.38, 0, 0, 4), { max = 15, color = Color3.fromRGB(230, 230, 150), alignX = Enum.TextXAlignment.Right })
 	end
 	label(body, "v" .. Config.Version, UDim2.new(1, 0, 0, 24), UDim2.new(0, 0, 1, -24), { max = 18, color = Color3.fromRGB(170, 170, 190) })
 end
@@ -684,7 +730,7 @@ function Panels.offline(pending)
 	local mins = math.floor((pending.seconds or 0) / 60)
 	local h, m = math.floor(mins / 60), mins % 60
 	label(body, T("offline_away", { h = h, m = m }), UDim2.new(1, 0, 0, 34), UDim2.fromOffset(0, 10), { max = 26 })
-	label(body, "💎 " .. Loc.short(pending.amount), UDim2.new(1, 0, 0, 80), UDim2.fromOffset(0, 54), { font = UI.TITLE, color = Color3.fromRGB(200, 170, 255), max = 72 })
+	label(body, "✦ " .. Loc.short(pending.amount), UDim2.new(1, 0, 0, 80), UDim2.fromOffset(0, 54), { font = UI.TITLE, color = Color3.fromRGB(200, 170, 255), max = 72 })
 	label(body, T("offline_rule", { pct = math.floor(Config.Sanctuary.offlineRate * 100), hours = Config.Sanctuary.offlineCapSeconds / 3600 }), UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, 140), { max = 18, color = Color3.fromRGB(200, 200, 220) })
 	UI.button(body, {
 		text = T("offline_claim"),
@@ -700,7 +746,7 @@ function Panels.offline(pending)
 			Panels.close()
 			if got and got > 0 then
 				Audio.play("coin")
-				Hud.banner("+" .. Loc.short(got) .. " 💎", Color3.fromRGB(200, 170, 255), 1.6)
+				Hud.banner("+" .. Loc.short(got) .. " ✦", Color3.fromRGB(200, 170, 255), 1.6)
 			end
 		end,
 	})
@@ -1214,7 +1260,7 @@ local function claim(kind: string, id: string?)
 		Hud.banner(table.concat(parts, "  "), UI.GOLD, 1.6)
 		if r.ether then
 			local c = canvas.AbsoluteSize / math.max(UI.scale, 0.01)
-			UI.fly(canvas, "+" .. Loc.short(r.ether) .. " 💎", Vector2.new(c.X / 2, c.Y / 2), Hud.etherTarget(), Color3.fromRGB(200, 170, 255), 48)
+			UI.fly(canvas, "+" .. Loc.short(r.ether) .. " ✦", Vector2.new(c.X / 2, c.Y / 2), Hud.etherTarget(), Color3.fromRGB(200, 170, 255), 48)
 		end
 	else
 		Audio.play("ui_error")
@@ -1359,7 +1405,7 @@ local function quests()
 			end)
 		end
 		order += 1
-		questRow(list, order, T("quests_bonus", { n = Progress.DailyBonusLuckLaunches }), if pr.dailyBonusReady or pr.dailyBonusClaimed then 1 else 0, 1, "🍀", if pr.dailyBonusClaimed then "claimed" elseif pr.dailyBonusReady then "ready" else "todo", function()
+		questRow(list, order, T("quests_bonus", { n = Progress.DailyBonusLuckLaunches }), if pr.dailyBonusReady or pr.dailyBonusClaimed then 1 else 0, 1, T("luck_word"), if pr.dailyBonusClaimed then "claimed" elseif pr.dailyBonusReady then "ready" else "todo", function()
 			claim("dailyBonus")
 			quests()
 		end)
@@ -1388,9 +1434,9 @@ local function quests()
 			order += 1
 			local rw = T("reward_ether", { v = Loc.short(r.a.ether) })
 			if r.a.unlock then
-				rw ..= "  🎨"
+				rw ..= " + " .. T("btn_style")
 			end
-			local row = questRow(list, order, "🏆 " .. T("ach_" .. r.a.id, { n = Loc.group(r.a.target) }), r.st.progress, r.a.target, rw, r.state, function()
+			local row = questRow(list, order, T("ach_" .. r.a.id, { n = Loc.group(r.a.target) }), r.st.progress, r.a.target, rw, r.state, function()
 				claim("achievement", r.a.id)
 				quests()
 			end)
@@ -1473,7 +1519,7 @@ local function style()
 					end,
 				})
 			else
-				label(card, "🔒 " .. (unlockSource(kind, id) or T("style_locked")), UDim2.new(1, -16, 0, 48), UDim2.new(0, 8, 1, -54), { max = 16, color = Color3.fromRGB(190, 190, 210), z = 14 })
+				label(card, (unlockSource(kind, id) or T("style_locked")), UDim2.new(1, -16, 0, 48), UDim2.new(0, 8, 1, -54), { max = 16, color = Color3.fromRGB(190, 190, 210), z = 14 })
 			end
 		end
 	end

@@ -121,6 +121,11 @@ end
 local volumesApplied = { -1, -1, -1 }
 local function applyVolumes(st)
 	local m, sf, a = st.musicVol or 0.8, st.sfxVol or 1, st.ambVol or 0.7
+	if st.muteAll then
+		m, sf, a = 0, 0, 0
+	end
+	CameraRig.shakeOn = st.shake ~= false
+	UI.reduceFlashes = st.reduceFlashes == true
 	if m ~= volumesApplied[1] or sf ~= volumesApplied[2] or a ~= volumesApplied[3] then
 		volumesApplied = { m, sf, a }
 		Audio.setVolumes(m, sf, a)

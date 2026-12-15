@@ -27,7 +27,7 @@ local texts: { { label: TextLabel, key: string, params: any } } = {}
 local lobbyOnly: { GuiObject } = {} -- hidden in charge, flight and training
 local statsOnly: { GuiObject } = {} -- hidden in charge and flight
 
-local mode = { charge = false, flight = false, training = false, hidden = false }
+local mode = { charge = false, flight = false, training = false, hidden = false, window = false }
 
 local function bind(label: TextLabel, key: string, params: any?)
 	label.Text = T(key, params)
@@ -498,14 +498,14 @@ local function apply()
 		return
 	end
 	refs.toasts.Visible = true
-	local busy = mode.charge or mode.flight
+	local busy = mode.charge or mode.flight or mode.window
 	for _, g in lobbyOnly do
 		g.Visible = not (busy or mode.training)
 	end
 	for _, g in statsOnly do
 		g.Visible = not busy
 	end
-	refs.launch.Visible = not (mode.flight or mode.training)
+	refs.launch.Visible = not (mode.flight or mode.training or mode.window)
 	refs.questTracker.Visible = refs.questHas == true and not (busy or mode.training)
 	refs.charge.Visible = mode.charge and not mode.flight
 	refs.flight.Visible = mode.flight
@@ -769,6 +769,12 @@ end
 
 function Hud.canvas(): Frame
 	return canvas
+end
+
+-- a window is open: menus, stats and LAUNCH step aside (the window shows your Ether)
+function Hud.setWindowMode(on: boolean)
+	mode.window = on
+	apply()
 end
 
 -- hide the whole HUD (cinematic scenes such as the creature reveal); other screens drawn on the

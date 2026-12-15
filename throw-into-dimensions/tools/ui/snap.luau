@@ -155,3 +155,22 @@ print("overlap issues: " .. total)
 _ = game
 _ = Instance
 _ = Config
+
+-- ---------------------------------------------------------------- windows
+local panelsArg = os.getenv and nil
+local Panels = Env.require("src/client/Panels")
+Panels.init(Hud.canvas())
+Env.setInput(false)
+Env.setViewport(1280, 720)
+for _, name in { "lab", "gym", "sanctuary", "quests", "bestiary", "style", "portal", "settings", "odds" } do
+	local ok, err = pcall(Panels.open, name)
+	if ok then
+		dump("panel_" .. name)
+	else
+		print("panel " .. name .. " failed: " .. tostring(err))
+	end
+	Env.immediateDelay = true
+	Panels.close()
+	Env.immediateDelay = false
+end
+_ = panelsArg

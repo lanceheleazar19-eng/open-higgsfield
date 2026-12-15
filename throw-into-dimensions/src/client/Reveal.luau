@@ -296,7 +296,7 @@ local function overlayFrame(color: Color3, alpha: number, z: number): Frame
 end
 
 local function flash(color: Color3?, seconds: number?)
-	local f = overlayFrame(color or Color3.new(1, 1, 1), 0, 80)
+	local f = overlayFrame(color or Color3.new(1, 1, 1), if UI.reduceFlashes then 0.75 else 0, 80)
 	UI.tween(f, seconds or 0.35, { BackgroundTransparency = 1 })
 	task.delay((seconds or 0.35) + 0.05, function()
 		f:Destroy()

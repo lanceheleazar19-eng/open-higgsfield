@@ -142,7 +142,7 @@ local function onSetSetting(player: Player, k: any, v: any)
 	end
 	if k == "lang" and (v == "auto" or v == "en" or v == "es") then
 		d.settings.lang = v
-	elseif (k == "skipRepeats" or k == "autoPlace") and type(v) == "boolean" then
+	elseif (k == "skipRepeats" or k == "autoPlace" or k == "shake" or k == "reduceFlashes" or k == "muteAll") and type(v) == "boolean" then
 		d.settings[k] = v
 	elseif (k == "musicVol" or k == "sfxVol" or k == "ambVol") and type(v) == "number" and v == v then
 		d.settings[k] = math.floor(math.clamp(v, 0, 1) * 20 + 0.5) / 20

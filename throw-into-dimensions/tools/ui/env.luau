@@ -72,7 +72,10 @@ Env.task = {
 	defer = function(fn, ...)
 		return Env.task.spawn(fn, ...)
 	end,
-	delay = function(_t, _fn, ...)
+	delay = function(_t, fn, ...)
+		if Env.immediateDelay then
+			return Env.task.spawn(fn, ...)
+		end
 		return nil
 	end,
 	cancel = function() end,
@@ -170,6 +173,8 @@ local EVENTS = {
 	Event = true, Ended = true, Loaded = true, Played = true, DidLoop = true, TouchTap = true, SelectionGained = true,
 	SelectionLost = true, LastInputTypeChanged = true, TouchStarted = true, TouchEnded = true, JumpRequest = true,
 	WindowFocused = true, WindowFocusReleased = true, MenuOpened = true, Died = true, Touched = true, AttributeChanged = true,
+	PreSimulation = true, PostSimulation = true, PreRender = true, PreAnimation = true, Triggered = true, TriggerEnded = true,
+	PromptTriggered = true, PromptShown = true, PromptHidden = true, MouseWheelForward = true, MouseWheelBackward = true,
 }
 
 local Instance = {}

@@ -449,4 +449,7 @@ return {
 	["perfect_zone"] = "PERFECTO",
 	["charge_hint_pc"] = "¡Suelta ESPACIO en la zona dorada!",
 	["charge_hint_touch"] = "¡Suelta en la zona dorada!",
+	["settings_shake"] = "Vibración de cámara",
+	["settings_flashes"] = "Reducir destellos",
+	["settings_mute"] = "Silenciar todo",
 }

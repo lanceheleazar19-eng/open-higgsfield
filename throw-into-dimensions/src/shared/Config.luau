@@ -3,7 +3,7 @@
 
 local Config = {}
 
-Config.Version = "0.3.0-prototype"
+Config.Version = "0.4.0-prototype"
 
 -- ---------------------------------------------------------------- Rarities (GDD 6.2)
 -- oneIn = base "1 in N" (luck divides N). Common/Uncommon split the remainder 2:1.

@@ -449,4 +449,7 @@ return {
 	["perfect_zone"] = "PERFECT",
 	["charge_hint_pc"] = "Release SPACE in the gold zone!",
 	["charge_hint_touch"] = "Let go in the gold zone!",
+	["settings_shake"] = "Screen shake",
+	["settings_flashes"] = "Reduce flashes",
+	["settings_mute"] = "Mute all",
 }

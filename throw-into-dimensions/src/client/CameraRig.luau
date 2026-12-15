@@ -37,7 +37,11 @@ function CameraRig.setFov(fov: number)
 	fovTarget = fov
 end
 
+CameraRig.shakeOn = true -- Settings > Screen shake
 function CameraRig.shake(amp: number, seconds: number)
+	if not CameraRig.shakeOn then
+		return
+	end
 	shakeAmp = math.max(shakeAmp, amp)
 	shakeUntil = os.clock() + seconds
 end

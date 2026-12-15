@@ -445,6 +445,7 @@ end
 
 UI.scale = 1
 UI.windowQuiet = false
+UI.reduceFlashes = false -- Settings > Reduce flashes (full-screen flashes are much softer)
 -- A full-screen container scaled from 1280x720 (phones get a slightly larger UI for thumbs).
 function UI.canvas(gui: ScreenGui): Frame
 	local f = Instance.new("Frame")

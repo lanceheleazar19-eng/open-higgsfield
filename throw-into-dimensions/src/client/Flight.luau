@@ -213,7 +213,7 @@ end
 local function flash(color: Color3, strength: number, seconds: number?)
 	local cc = Instance.new("ColorCorrectionEffect")
 	cc.TintColor = color
-	cc.Brightness = strength
+	cc.Brightness = if UI.reduceFlashes then strength * 0.25 else strength
 	cc.Parent = Lighting
 	UI.tween(cc, seconds or 0.45, { Brightness = 0, TintColor = Color3.new(1, 1, 1) })
 	task.delay((seconds or 0.45) + 0.05, function()
