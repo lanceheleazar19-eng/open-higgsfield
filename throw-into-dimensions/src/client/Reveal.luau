@@ -159,6 +159,83 @@ type Stage = {
 	raySpeed: number,
 }
 
+-- v0.4.1 themed scene: cubic vegetation of the island (cloned from the world's own props) frames
+-- the stage on both sides, over a stud ground, so the reveal never sits on a flat backdrop.
+local SCENERY = {
+	{ "Araucaria22", -30, -40, 1.1, 20 },
+	{ "Palm11", 27, -34, 1.2, 200 },
+	{ "Jungle14a", -21, -27, 1.0, 120 },
+	{ "Broadleaf1", 20, -22, 1.0, 60 },
+	{ "Cycad1", -15, -14, 0.9, 300 },
+	{ "Mossy3", 14, -12, 1.0, 10 },
+	{ "Bush1", -12, -5, 0.9, 80 },
+	{ "Fern1", 11, -3, 1.0, 160 },
+}
+local sceneryCache: { [string]: Model }? = nil
+
+local function findScenery(): { [string]: Model }
+	if sceneryCache then
+		return sceneryCache
+	end
+	local cache = {}
+	local want = {}
+	for _, e in SCENERY do
+		want[e[1]] = true
+	end
+	local world = workspace:FindFirstChild("World")
+	local function scan(f: Instance)
+		for _, ch in f:GetChildren() do
+			if ch:IsA("Model") then
+				if want[ch.Name] and not cache[ch.Name] then
+					cache[ch.Name] = ch
+				end
+			elseif ch:IsA("Folder") then
+				scan(ch)
+			end
+		end
+	end
+	if world then
+		scan(world)
+	end
+	sceneryCache = cache
+	return cache
+end
+
+local function dressStage(folder: Folder)
+	local ground = Instance.new("Part")
+	ground.Anchored = true
+	ground.CanCollide = false
+	ground.CanQuery = false
+	ground.CastShadow = false
+	ground.Material = Enum.Material.Plastic
+	ground.Color = Color3.fromRGB(86, 168, 72)
+	ground.Size = Vector3.new(160, 1, 110)
+	ground.CFrame = CFrame.new(STAGE + Vector3.new(0, -1.25, -30))
+	ground.TopSurface = Enum.SurfaceType.Studs
+	ground.Parent = folder
+	for _, e in SCENERY do
+		local src = findScenery()[e[1]]
+		if src then
+			local m = src:Clone()
+			for _, d in m:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+					d.CanCollide = false
+					d.CanQuery = false
+					d.CastShadow = false
+				end
+			end
+			pcall(function()
+				m:ScaleTo(e[4])
+			end)
+			m:PivotTo(m:GetPivot() * CFrame.Angles(0, math.rad(e[5]), 0))
+			local cf, size = m:GetBoundingBox()
+			m:PivotTo(m:GetPivot() + (STAGE + Vector3.new(e[2], -0.75 + size.Y / 2, e[3]) - cf.Position))
+			m.Parent = folder
+		end
+	end
+end
+
 local function buildStage(): Stage
 	local folder = Instance.new("Folder")
 	folder.Name = "RevealStage"
@@ -219,18 +296,19 @@ local function buildStage(): Stage
 	local gs = Instance.new("UIStroke")
 	gs.Name = "Ring"
 	gs.Thickness = 56
-	gs.Transparency = 0.45
+	gs.Transparency = 0.6
 	gs.Color = Color3.new(1, 1, 1)
 	gs.Parent = glow
 	glow.Parent = bg
 	-- floor disc with a glowing rim
 	local floor = part(Vector3.new(1.2, 44, 44), Color3.fromRGB(30, 26, 50), CFrame.new(STAGE + Vector3.new(0, -0.6, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
 	local rim = part(Vector3.new(1, 46, 46), Color3.fromRGB(120, 100, 255), CFrame.new(STAGE + Vector3.new(0, -0.9, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Neon, Enum.PartType.Cylinder)
+	dressStage(folder)
 	local lp = part(Vector3.new(0.5, 0.5, 0.5), Color3.new(1, 1, 1), CFrame.new(STAGE + Vector3.new(0, 18, 22)))
 	lp.Transparency = 1
 	local light = Instance.new("PointLight")
 	light.Range = 60
-	light.Brightness = 2.5
+	light.Brightness = 1.7
 	light.Shadows = false
 	light.Parent = lp
 	local st: Stage = {
@@ -296,7 +374,8 @@ local function overlayFrame(color: Color3, alpha: number, z: number): Frame
 end
 
 local function flash(color: Color3?, seconds: number?)
-	local f = overlayFrame(color or Color3.new(1, 1, 1), if UI.reduceFlashes then 0.75 else 0, 80)
+	-- never a full white frame: the flash starts part-transparent (less overexposure)
+	local f = overlayFrame(color or Color3.new(1, 1, 1), if UI.reduceFlashes then 0.8 else 0.35, 80)
 	UI.tween(f, seconds or 0.35, { BackgroundTransparency = 1 })
 	task.delay((seconds or 0.35) + 0.05, function()
 		f:Destroy()
@@ -363,8 +442,16 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 			end
 		end)
 	end
+	local atCard = false
 	local tapConn = UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then
+			return
+		end
+		if atCard then
+			-- on the result card only Continue (or Space / Enter / gamepad A) moves on
+			if input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.ButtonA then
+				skipping = true
+			end
 			return
 		end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch or input.KeyCode == Enum.KeyCode.Space then
@@ -645,7 +732,7 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	if isAnomaly and not skipping and not quick then
 		appearAt = STAGE + Vector3.new(-presentH * 2.2, 0, 2) -- where the camera is not looking
 	end
-	model:PivotTo(CFrame.new(appearAt) * CFrame.Angles(0, math.rad(180), 0))
+	model:PivotTo(CFrame.new(appearAt) * CFrame.Angles(0, math.rad(180 - 32), 0)) -- 3/4 view
 	model.Parent = stageFolder
 	Creatures.register(model, "idle")
 	Creatures.aura(model, c.rarity)
@@ -860,8 +947,8 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	odds.TextColor3 = rarityColor:Lerp(Color3.new(1, 1, 1), 0.3)
 	UI.punch(odds, 0.3)
 	local cont = UI.button(panel, {
-		text = T("tap_continue"),
-		size = UDim2.fromOffset(300, 64),
+		text = T("btn_continue"),
+		size = UDim2.fromOffset(340, 84),
 		pos = UDim2.new(0.5, 0, 1, -40),
 		anchor = Vector2.new(0.5, 1),
 		color = UI.GREEN,
@@ -871,9 +958,10 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 		end,
 	})
 	UI.shine(cont, 1.6)
-	local hold = if quick then 0.6 elseif tier >= 5 then 3.2 else 2.2
+	-- the card stays until the player presses Continue (repeats close on their own; AFK safety at 20 s)
 	speedUp = 1
-	wait(hold)
+	atCard = true
+	wait(if quick then 0.6 else 20)
 	skipping = false
 	tapConn:Disconnect()
 

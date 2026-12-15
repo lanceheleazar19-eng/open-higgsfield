@@ -475,4 +475,5 @@ return {
 	["portal_tag_here"] = "You are here",
 	["portal_key_short"] = "Key · {cost}",
 	["portal_locked"] = "Locked",
+	["btn_continue"] = "Continue",
 }
