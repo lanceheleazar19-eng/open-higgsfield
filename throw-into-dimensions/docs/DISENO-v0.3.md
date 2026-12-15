@@ -199,9 +199,9 @@ Los objetivos de la v0.3 se resumen en la tabla siguiente. Los tiempos se valida
 |---|---|
 | **Misiones de tutorial** (cadena de 16) | Lanzar, entrenar, comprar la kettlebell, mejorar Power, colocar 3 criaturas, llegar a 300, 400, 600, 800 y 1.000 m, etc. Cada una da Éter, Fuerza o lanzamientos con suerte garantizados |
 | **Misiones diarias** (3 al día, reinicio a las 00:00 UTC) | Elegidas de un catálogo de 12 (lanzamientos, Perfects, combo, distancia, rareza, repeticiones, Éter). La recompensa crece con tu progreso |
-| **Logros** (30) | Distancia, descubrimientos, rarezas, tamaños, mutaciones, fuerza, combo y santuario. **Recompensas garantizadas**: Éter, títulos, rastros y colores de cápsula |
+| **Logros** (38) | Distancia, descubrimientos, rarezas, tamaños, mutaciones, fuerza, combo y santuario; y desde la revisión de progresión, entradas del bestiario (colección) y lanzamientos PERFECTOS (habilidad). **Recompensas garantizadas**: Éter, títulos, rastros y colores de cápsula |
 | **Contador de garantía** (pity, transparente) | Epic garantizado como máximo cada 60 lanzamientos sin Epic o superior; Legendary cada 400. Visible en la ventana de probabilidades. **No incluye el Mítico** (se mantiene el objetivo de 2-3 h con la suerte) |
-| **Personalización** | Rastros de cápsula (6 + el básico), colores de cápsula (7 + el básico) y títulos (7 + «Rookie»), todos **ganados** con logros, nunca comprados. Se ven en el lanzamiento y sobre la cabeza |
+| **Personalización** | Rastros de cápsula (6 + el básico), colores de cápsula (7 + el básico) y títulos (10 + «Rookie»), todos **ganados** con logros, nunca comprados. Se ven en el lanzamiento y sobre la cabeza |
 | **Competición amistosa** | Clasificación del servidor de «mejor lanzamiento de la sesión». Récord personal con aviso «NEW RECORD!». Aviso al servidor cuando alguien supera a otro o consigue un Legendary o mejor |
 
 **Sin Robux ni segunda moneda en la v0.3.** La pregunta sigue abierta: decide tú cuándo y si se añaden.

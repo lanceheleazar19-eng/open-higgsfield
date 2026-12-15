@@ -9,6 +9,8 @@ v0.3 systems are on by default: pity (Epic every 60, Legendary every 400 launche
 launches from the main quest chain (5 at the Bone Kettlebell, 5 at the first Epic, 10 at 800 m) and
 from the daily bonus (10, once per day of play), training combo tiers and the Power Challenge.
 Pass "v02" as the third argument to switch them off and compare.
+Pass "collection" for the collection report: how much pity matters, bestiary entries over time and
+the gaps between new entries ("dumbpity" turns off the undiscovered-species rule to compare).
 """
 
 import math
@@ -30,6 +32,9 @@ RARITY_INCOME = [1, 3, 10, 40, 200, 1500]
 SIZES = [(50000, 40), (2500, 12), (250, 5), (30, 2.5), (6, 1.5)]  # (oneIn, mult), rarest first
 MUTATIONS = [(20000, 25), (2000, 10), (400, 5), (120, 3), (40, 2)]
 LUCK_CAP = 50
+SPECIES = [2, 2, 2, 2, 1, 1]  # Primordial Isle species per rarity, Common..Mythic (Config.Creatures)
+SIZE_NAMES = ["Titanic", "Colossal", "Giant", "Huge", "Big"]
+MUT_NAMES = ["Rift", "Prism", "Inverted", "Echo", "Aureate"]
 
 # ------------------------------------------------------------------ Training Zone (GDD 8B)
 STR_START = 10_000  # Strength; maximum distance at 100 % power = 2.5 x sqrt(Strength) metres (10K -> 250 m)
@@ -64,6 +69,7 @@ REP_SECONDS = 1.0
 
 # ------------------------------------------------------------------ v0.3 progression
 V03 = True
+SMART_PITY = True  # as in the game (Odds.rollCreature): a guaranteed creature is an undiscovered species of its rarity when one is left
 PITY_EPIC, PITY_LEGENDARY = 60, 400
 COMBO_AVG = 1.35  # average combo-tier multiplier (x1 / x1.5 / x2 / x3) for a player keeping the rhythm
 CHALLENGE_BONUS = 1.12  # Power Challenge every 25 reps: ~20 taps x 0.6 good reps (no Pump bonus)
@@ -138,6 +144,12 @@ class Player:
     pity_e: int = 0
     pity_l: int = 0
     granted: set = field(default_factory=set)
+    launches: int = 0
+    found: dict = field(default_factory=dict)  # (rarity, "natural" | "pity") -> count
+    bestiary: set = field(default_factory=set)  # ("s", sp) / ("z", sp, size) / ("m", sp, mutation)
+    last_new: int = 0  # launch number of the last new bestiary entry
+    dry: list = field(default_factory=list)  # gaps (launches) between new bestiary entries
+    timeline: list = field(default_factory=list)  # (t, bestiary size)
 
     def grant(self, key, launches):
         if V03 and key not in self.granted:
@@ -177,11 +189,12 @@ class Player:
                 break
         if r is None:
             r = 1 if self.rng.random() < 1 / 3 else 0
+        source = "natural"
         if V03:
             if r < 4 and self.pity_l + 1 >= PITY_LEGENDARY:
-                r = 4
+                r, source = 4, "pity"
             elif r < 3 and self.pity_e + 1 >= PITY_EPIC:
-                r = 3
+                r, source = 3, "pity"
             self.pity_e = 0 if r >= 3 else self.pity_e + 1
             self.pity_l = 0 if r >= 4 else self.pity_l + 1
             if r >= 3:
@@ -207,6 +220,7 @@ class Player:
             if self.rng.random() < 1 / one_in:
                 mut = m
                 break
+        self.collect(r, source, size, mut)
         income = RARITY_INCOME[r] * size * mut * DIM_MULT[k]
         self.display.append(income)
         self.display.sort(reverse=True)
@@ -215,6 +229,27 @@ class Player:
         self.strength += LAUNCH_REPS * self.gain()
         self.pump = min(PUMP_MAX, self.pump + 1)
         self.wait(LAUNCH_SECONDS if V03 else 10)
+
+    def collect(self, r, source, size, mut):
+        """Bestiary bookkeeping: species (picked like Odds.rollSpecies), sizes and mutations."""
+        self.launches += 1
+        self.found[(r, source)] = self.found.get((r, source), 0) + 1
+        sp = (r, self.rng.randrange(SPECIES[r]))
+        if source == "pity" and SMART_PITY:
+            missing = [i for i in range(SPECIES[r]) if ("s", (r, i)) not in self.bestiary]
+            if missing:
+                sp = (r, missing[0])
+        new = [("s", sp)]
+        if size != 1:
+            new.append(("z", sp, SIZE_NAMES[[m for _, m in SIZES].index(size)]))
+        if mut != 1:
+            new.append(("m", sp, MUT_NAMES[[m for _, m in MUTATIONS].index(mut)]))
+        fresh = [e for e in new if e not in self.bestiary]
+        if fresh:
+            self.bestiary.update(fresh)
+            self.dry.append(self.launches - self.last_new)
+            self.last_new = self.launches
+            self.timeline.append((self.t, len(self.bestiary)))
 
     def wait(self, seconds):
         self.ether += sum(self.display) * seconds
@@ -339,6 +374,41 @@ def report(players=20, hours=60):
     return out
 
 
+def collection_report(players=40, hours=10):
+    """How much pity matters, and how often a player finds something new for the bestiary."""
+    marks = [1, 3, 10]
+    names = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic"]
+    for trains in (True, False):
+        found = {}
+        entries = {h: [] for h in marks}
+        dry_med, dry_p90, dry_max = [], [], []
+        for i in range(players):
+            skill = 0.15 + 0.55 * i / max(1, players - 1)
+            p = Player(skill=skill, trains=trains, rng=random.Random(1000 + i))
+            while p.t < hours * 3600:
+                p.launch()
+                if trains and p.pump >= PUMP_MAX:
+                    p.train()
+                p.shop()
+                for h in marks:
+                    if p.t <= h * 3600:
+                        pass
+            for h in marks:
+                entries[h].append(max([n for t, n in p.timeline if t <= h * 3600] or [0]))
+            for k, v in p.found.items():
+                found[k] = found.get(k, 0) + v
+            gaps = sorted(p.dry[1:]) or [0]
+            dry_med.append(statistics.median(gaps))
+            dry_p90.append(gaps[int(0.9 * (len(gaps) - 1))])
+            dry_max.append(gaps[-1])
+        print(f"--- {'trains' if trains else 'no training'}, {players} players x {hours:g} h")
+        for r in (3, 4):
+            nat, pit = found.get((r, "natural"), 0), found.get((r, "pity"), 0)
+            print(f"  {names[r]:9s} per player: {(nat + pit) / players:6.1f}   from pity: {100 * pit / max(1, nat + pit):4.1f} %")
+        print("  bestiary entries (of 110 without The Watcher; 121 in the game): " + ", ".join(f"{h} h = {statistics.median(entries[h]):.0f}" for h in marks))
+        print(f"  launches between new entries: median {statistics.median(dry_med):.0f}, 90th pct {statistics.median(dry_p90):.0f}, longest {statistics.median(dry_max):.0f} (median player)")
+
+
 if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 20
     h = float(sys.argv[2]) if len(sys.argv) > 2 else 60
@@ -346,4 +416,9 @@ if __name__ == "__main__":
         V03 = False
     if "worlds" in sys.argv[3:]:
         SINGLE_WORLD = False
-    report(n, h)
+    if "dumbpity" in sys.argv[3:]:
+        SMART_PITY = False
+    if "collection" in sys.argv[3:]:
+        collection_report(n, h)
+    else:
+        report(n, h)

@@ -23,14 +23,15 @@ La v0.3 es una **revisión profunda de la experiencia de juego** en **Primordial
 - **Progresión sin depender del azar:**
   - 16 misiones de tutorial;
   - 3 misiones diarias de un catálogo de 12, más un bono diario;
-  - 30 logros con recompensa garantizada;
-  - contador de garantía (Epic a los 60 lanzamientos, Legendary a los 400);
+  - 38 logros con recompensa garantizada, incluidos objetivos de **colección** (entradas del bestiario) y de **habilidad** (lanzamientos PERFECTOS);
+  - contador de garantía (Epic a los 60 lanzamientos, Legendary a los 400). La criatura garantizada es una especie que **aún no tienes**, si queda alguna;
   - personalización (rastros, colores de cápsula y títulos sobre la cabeza);
   - récord del servidor.
-- **Audio original:**
-  - 5 músicas en bucle (lobby, gym, lab, santuario, vuelo);
-  - 3 secuencias exclusivas (Legendary, Mythic, Anomaly);
-  - 4 ambientes y 54 efectos;
+- **Audio original con instrumentos reales (samples):**
+  - 5 músicas en bucle con arreglos propios: lobby (ukelele, marimba, flauta de pan, steel drums), gym (guitarras, metales, taikos), lab (sintetizadores, vibráfono), santuario (kalimba, arpa, ocarina) y vuelo (orquesta);
+  - un **tema principal** original que aparece en todas las pistas;
+  - 3 secuencias exclusivas sincronizadas con las cinemáticas (Legendary con fanfarria, Mythic con coro y orquesta, Anomaly con caja de música desafinada);
+  - 4 ambientes (pájaros, olas y agua) y 54 efectos, 18 de ellos con instrumentos reales;
   - *ducking*;
   - volumen independiente de Música, Efectos y Ambiente.
 - **UI:**
@@ -52,11 +53,11 @@ Todo es **original**, hecho con herramientas gratuitas y sin recursos de pago. S
 > - todo compila;
 > - pasa el linter sin avisos;
 > - las referencias entre módulos son correctas;
-> - pasan **2047 pruebas** de lógica;
+> - pasan **2230 pruebas** de lógica;
 > - el `.rbxl` se ha generado y revisado con Lune.
 >
 > Pero **todavía no se ha ejecutado dentro de Roblox Studio**. Además:
-> - la música y los efectos solo se han medido (volumen y picos), **nadie los ha escuchado todavía**;
+> - la música y los efectos se han medido (volumen, picos, empalmes de los bucles, sincronía con las cinemáticas y choques armónicos), pero **ninguna persona los ha escuchado todavía**. Puedes escucharlos ya en `assets/audio/preview/`;
 > - las imágenes de `previews/` son renders de Blender, **no capturas de Roblox**.
 >
 > Si sale un error rojo en *Output*, copia el texto tal cual (script y línea) y lo corrijo.
@@ -76,40 +77,15 @@ Todo es **original**, hecho con herramientas gratuitas y sin recursos de pago. S
 - los títulos sobre la cabeza;
 - el aviso de récord del servidor.
 
-### 1.1 Subir la música y los efectos (gratis, unos 5 minutos)
+### 1.1 Subir el audio y los iconos (gratis, unos 10 minutos)
 
-Sin este paso el juego funciona, pero **sin música**, y los efectos usan los pocos sonidos internos de Roblox.
+Sigue la guía paso a paso de **[`IMPORTAR.md`](IMPORTAR.md)**. Son 3 archivos:
 
-1. En Studio, abre *View → Asset Manager → Bulk Import*. También vale *Creator Hub → Creations → Audio → Upload*.
-2. Sube los dos archivos:
-   - **`assets/audio/TID_Music.ogg`**: 6 min 2 s, toda la música y los ambientes;
-   - **`assets/audio/TID_Sfx.ogg`**: 70 s, todos los efectos.
+- `assets/audio/TID_Music.ogg`: toda la música, las secuencias y los ambientes (6 min 11 s);
+- `assets/audio/TID_Sfx.ogg`: los 54 efectos (65 s);
+- `assets/icons/TID_Icons.png`: los 34 iconos en una sola imagen.
 
-   Son 2 subidas en total. Roblox revisa los audios y pueden tardar unos minutos en estar disponibles.
-3. Clic derecho en cada audio → *Copy Asset ID*.
-4. Pega los IDs en **`src/shared/AudioIds.luau`**:
-   ```lua
-   return {
-   	Music = "rbxassetid://TU_ID_DE_MUSICA",
-   	Sfx = "rbxassetid://TU_ID_DE_EFECTOS",
-   }
-   ```
-   Hay dos formas de hacerlo:
-   - **Con Rojo:** edita el archivo y regenera el `.rbxl` (sección 5).
-   - **Sin Rojo:** en Studio, edita el ModuleScript `ReplicatedStorage → Shared → AudioIds` directamente.
-5. Si publicas el juego en un **grupo**, sube los audios a ese mismo grupo, porque Roblox no deja usar audios de otro propietario.
-
-Para escuchar las pistas sueltas antes de subirlas, están en `assets/audio/preview/` (lobby, gym, lab, santuario, vuelo, secuencias y ambientes).
-
-### 1.2 Subir los iconos (gratis, 1 minuto)
-
-Sin este paso la UI usa emojis en lugar de los iconos originales.
-
-1. Ve a *Asset Manager → Images → Import* y elige **`assets/icons/TID_Icons.png`** (768×768).
-2. Clic derecho → *Copy Asset ID*.
-3. Pégalo en `src/shared/IconAtlas.luau`, en el campo `image = "rbxassetid://…"`. En Studio, el módulo es `ReplicatedStorage → Shared → IconAtlas`.
-
-`assets/icons/preview.png` muestra los 34 iconos.
+Sin este paso el juego funciona, pero sin música y con emojis en lugar de iconos. Puedes escuchar las pistas antes de subirlas en `assets/audio/preview/`.
 
 ## 2. Lista de pruebas
 
@@ -194,13 +170,14 @@ Usa el panel DEV → *Force rarity* para ver cada una.
   - misión principal con barra y botón **GO**;
   - 3 misiones diarias con su cuenta atrás;
   - bono diario.
-- [ ] Pestaña *ACHIEVEMENTS*: 30 logros, ordenados *listo → pendiente → reclamado*, con lo que desbloquea cada uno.
+- [ ] Pestaña *ACHIEVEMENTS*: 38 logros, ordenados *listo → pendiente → reclamado*, con lo que desbloquea cada uno.
 - [ ] Al reclamar: aviso, monedas volando y sonido.
 - [ ] 🎨 **Style:**
   - rastros, colores de cápsula y títulos;
   - los bloqueados muestran qué logro los da;
   - **EQUIP** cambia tu cápsula en la plataforma y el título sobre tu cabeza (*« Título »*).
-- [ ] Panel DEV → *Finish quests* completa las misiones actuales, para probar las recompensas.
+- [ ] Panel DEV → pestaña *QUESTS* → *Finish quests* completa las misiones actuales, para probar las recompensas.
+- [ ] 📖 **Bestiario:** arriba pone *Entries X/121* (especies, tamaños y mutaciones encontrados).
 
 ### F. Audio (v0.3, después de subir los audios)
 
@@ -210,7 +187,8 @@ Usa el panel DEV → *Force rarity* para ver cada una.
   - Capsule Lab: `lab`;
   - parcelas: `sanctuary` con grillos y agua;
   - junto al portal: zumbido.
-- [ ] Los bucles no tienen cortes audibles. **Escucha al menos 2 vueltas de cada uno.**
+- [ ] Los bucles no tienen cortes audibles. **Escucha al menos 2 vueltas de cada uno** (DEV → pestaña *AUDIO*).
+- [ ] La música te gusta y encaja con el estilo del juego. Si alguna pista no te convence, dime cuál y qué cambiarías (más alegre, más épica, otro instrumento…).
 - [ ] ⚙️ **Ajustes:** tres barras (Música, Efectos, Ambiente) que cambian el volumen al momento y se guardan.
 - [ ] Junto a tus criaturas suena un «tic» suave al generar Éter y, a veces, su voz.
 - [ ] Abrir y cerrar ventanas, pestañas y compras tienen sonido.
@@ -248,19 +226,17 @@ Usa el panel DEV → *Force rarity* para ver cada una.
 
 ## 4. Panel DEV (solo en Studio)
 
-Botón **🧪 DEV**, abajo a la izquierda. En los servidores publicados no existe: el servidor rechaza esas órdenes fuera de Studio.
+Botón **🧪 DEV**, abajo a la izquierda. En los servidores publicados no existe: el servidor rechaza esas órdenes fuera de Studio. Lo que cambies con él **no se guarda nunca**.
 
-| Botón | Qué hace |
+| Pestaña | Qué permite probar |
 |---|---|
-| +1M Ether / +100M Ether | Éter para probar las tiendas |
-| Full Pump | Pump al máximo |
-| Offline 1 h | Simula volver tras 1 hora fuera |
-| Reset data | Perfil nuevo (para probar el tutorial) |
-| **Finish quests (v0.3)** | Completa la misión de tutorial y las diarias actuales |
-| **+10 lucky launches (v0.3)** | 10 lanzamientos con doble suerte |
-| Reach Crater / Reach Barrier | Fuerza suficiente para llegar al cráter o a la Barrera |
-| Random | Quita lo forzado |
-| Rareza / especie / tamaño / mutación | Fuerza el resultado del siguiente lanzamiento. Incluye **Anomaly** y la especie **The Watcher** |
+| **REVEALS** | Elige rareza, especie, tamaño y mutación, y marca *NEW* o *Guaranteed*. **▶ PLAY REVEAL** reproduce la cinemática ahí mismo, sin lanzar y sin añadir nada al perfil. También hay botones para ver **todas las rarezas**, **todos los tamaños** o **todas las mutaciones** seguidas. |
+| **LAUNCH** | Fuerza la rareza, especie, tamaño o mutación del **siguiente lanzamiento real** (cuenta para misiones, garantía y bestiario). Incluye **Anomaly** y **The Watcher**. *Random* quita lo forzado. |
+| **AUDIO** | Estado de la subida (✔ / ✖). Las 6 pistas en bucle, las 3 secuencias de rareza, los 4 ambientes y los **54 efectos**, cada uno con su botón. *STOP* para la música. |
+| **CAPSULES** | Tener todas las cápsulas, equipar cualquiera (con su vista previa), mejoras al máximo o reiniciarlas, y abrir el Lab. |
+| **TRAINING** | Pump al máximo; *Next rep: FRENZY* y *Next rep: CHALLENGE* (mientras entrenas en una estación); cualquier equipo con 0, 3, 5 o 10 discos; quitar todo el equipo; abrir el Gym. |
+| **QUESTS** | Completar las misiones actuales, reiniciarlas, simular **un día nuevo** (nuevas diarias), poner **todos los logros listos para reclamar**, reiniciar logros y estilo, desbloquear todo el estilo y +10 lanzamientos con doble suerte. |
+| **PROFILE** | +1M / +100M de Éter, simular 1 hora fuera, perfil nuevo, y fuerza suficiente para el cráter o la Barrera. |
 
 ## 5. Cómo se genera el archivo
 
@@ -299,7 +275,7 @@ previews/                        renders de Blender (NO son capturas de Roblox)
 
 ```
 lune run tests/compile.luau     # compila los 39 archivos .luau
-lune run tests/run.luau         # 2047 pruebas: probabilidades, garantía, misiones, logros, economía, 361 textos en/es
+lune run tests/run.luau         # 2230 pruebas: probabilidades, garantía, misiones, logros, economía, 419 textos en/es
 selene src                      # linter: 0 errores, 0 avisos
 python3 tests/crossref.py       # cada Modulo.funcion, texto y nombre de sonido usado existe
 ```
@@ -310,15 +286,20 @@ Resultado de `python3 tools/economy/sim.py 60 12`: 60 jugadores simulados, hasta
 
 | Hito (mediana) | Entrena | No entrena |
 |---|---|---|
-| Primer Epic | 12 min | 11 min |
-| Primer Legendary | 25 min | 39 min |
-| Llave de la D2 | 31 min | 48 min |
-| **Primer Mítico** | **1,9 h** | **2,4 h** |
+| Primer Epic | 8 min | 8 min |
+| Primer Legendary | 29 min | 34 min |
+| Llave de la D2 | 31 min | 47 min |
+| **Primer Mítico** | **2,0 h** | **2,2 h** |
+
+Las cifras cambian un poco respecto a la versión anterior del README solo porque el simulador ahora también elige la especie, y eso cambia la secuencia de números aleatorios. Las reglas del juego no han cambiado.
 
 - El primer Mítico queda **dentro del objetivo de 2-3 h**, por eso la probabilidad del Mítico se mantiene en 1 entre 25 000.
 - El contador de garantía no incluye el Mítico.
 - La Anomaly es fija: 1 entre 1 000 000, y la suerte no la afecta.
 - Detalle completo en `tools/economy/sim_result.txt`.
+- **Garantías y progresión:** revisión completa en [`docs/REVISION-progresion-v0.3.md`](docs/REVISION-progresion-v0.3.md). En resumen:
+  - la garantía casi nunca se activa (como mucho el 17 % de las Épicas en los primeros 15 minutos, y ninguna Legendaria), así que **no hace el juego repetitivo**;
+  - lo que sí lo hace es que la suerte llega a su **máximo hacia la primera hora**. Desde entonces las probabilidades no cambian y las Comunes desaparecen. **Queda pendiente de tu decisión** antes de la v0.4.
 
 ## 9. Decisiones aplicadas tal como se propusieron
 
@@ -330,14 +311,15 @@ Si alguna no te convence, se cambia en `src/shared/Config.luau` o `src/shared/Pr
 - **D15 (v0.3):** primer Mítico con una mediana de entre 2 y 3 h.
 - **Garantía transparente (v0.3):** se ve en la ventana de probabilidades.
 - **La personalización solo se gana con logros:** no se compra.
-- **Sin Robux ni segunda moneda en la v0.3.** Las referencias de ChatGPT muestran una moneda dorada y botones «+». **Queda pendiente de tu decisión** si se añaden y cuándo.
+- **Sin Robux ni segunda moneda** (confirmado por ti): la monetización se hará cuando el juego esté suficientemente pulido.
 
 ## 10. Limitaciones conocidas
 
 - **Sin probar en Studio:** es lo más importante.
-- **El audio no se ha escuchado:**
-  - solo se ha comprobado el volumen (ebur128) y que los bucles empalman;
-  - puede que alguna pista o efecto no guste y haya que retocarlo.
+- **El audio no lo ha escuchado ninguna persona:**
+  - se ha comprobado el volumen, los picos, los empalmes de los bucles, la sincronía con las cinemáticas y que no haya notas que choquen con los acordes;
+  - puede que alguna pista o efecto no guste y haya que retocarlo. Es fácil: cada pista es una partitura en `tools/audio/soundtrack.py`.
+- **Suerte al máximo hacia la primera hora** (ver sección 8): después, las probabilidades ya no cambian.
 - **Rendimiento:**
   - unas 45 800 piezas en el mundo, más las criaturas de las parcelas;
   - la revelación crea su escenario y lo destruye al terminar.

@@ -103,7 +103,7 @@ local function onRelease(player: Player, id: string, clientTime: number)
 	if tutorial then
 		force = { species = Config.Launch.tutorialCreature, size = "Normal", mutation = "None" }
 	end
-	local creature = Odds.rollCreature(roll, luck, perfect, force, if tutorial then nil else d.pity)
+	local creature = Odds.rollCreature(roll, luck, perfect, force, if tutorial then nil else d.pity, d.bestiary)
 	d.pity = Odds.nextPity(d.pity, creature.rarity)
 	d.stats.found[creature.rarity] = (d.stats.found[creature.rarity] or 0) + 1
 	if force and not tutorial then

@@ -178,6 +178,34 @@ do
 	check("forced roll ignores pity", fc.rarity == "Common" and not fc.pity)
 	local pc = Odds.rollCreature(function() return 0.999 end, 1, false, nil, { Epic = 59, Legendary = 0 })
 	check("rollCreature applies pity", pc.rarity == "Epic" and pc.pity == true)
+	-- smart pity: a guarantee gives an undiscovered species of that rarity while one is left
+	local epics = Config.CreaturesByRarity.Epic
+	for trial = 1, 20 do
+		-- the species roll itself would land on any Epic; the guarantee must still be the missing one
+		local seed = trial * 7919
+		local first = true
+		local sc = Odds.rollCreature(function()
+			if first then
+				first = false
+				return 0.999 -- no natural Rare or better: the pity upgrade decides the rarity
+			end
+			seed = (seed * 16807) % 2147483647
+			return seed / 2147483647
+		end, 1, false, nil, { Epic = 59, Legendary = 0 }, { [epics[1].id] = { count = 3 } })
+		check("smart pity gives the missing Epic " .. trial, sc.rarity == "Epic" and (sc.species == epics[#epics].id or #epics == 1), sc.species)
+	end
+	local allKnown = {}
+	for _, c in epics do
+		allKnown[c.id] = { count = 1 }
+	end
+	local ak = Odds.rollCreature(function() return 0.999 end, 1, false, nil, { Epic = 59, Legendary = 0 }, allKnown)
+	check("smart pity with every species known still gives an Epic", ak.rarity == "Epic" and ak.pity == true)
+	local np = Odds.rollCreature(function() return 0.999 end, 1, false, nil, { Epic = 0, Legendary = 0 }, { [epics[1].id] = { count = 1 } })
+	check("no pity: species roll unchanged", np.pity == false)
+	-- bestiary entries metric: 1 per species + 1 per size and mutation recorded
+	local dE = { bestiary = { Chomplet = { count = 4, sizes = { Normal = true, Big = true, Huge = true }, mutations = { Aureate = true } }, Mossback = { count = 1, sizes = { Normal = true }, mutations = {} } } }
+	check("entries metric", Progress.metric(dE, "entries") == 5, Progress.metric(dE, "entries"))
+	check("entries max", Progress.entriesMax == #Config.Creatures * 11, Progress.entriesMax)
 	-- Anomaly: fixed 1 in 1,000,000, luck does not change it
 	local a1 = Odds.rarityTable(1).Anomaly
 	local a50 = Odds.rarityTable(50).Anomaly
@@ -214,7 +242,7 @@ do
 			both(k .. "_" .. id)
 		end
 	end
-	check("30 achievements", #Progress.Achievements == 30, #Progress.Achievements)
+	check("38 achievements", #Progress.Achievements == 38, #Progress.Achievements)
 	-- every cosmetic except the defaults can be earned
 	for _, id in Progress.TrailOrder do
 		check("trail earnable " .. id, id == "Default" or unlockSeen["trail" .. id] == true)

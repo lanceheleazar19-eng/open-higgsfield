@@ -507,7 +507,8 @@ local function bestiary()
 	for _ in bes do
 		found += 1
 	end
-	label(body, T("bestiary_progress", { n = found, total = #Config.Creatures }) .. "  ·  " .. T("bestiary_hint"), UDim2.new(1, 0, 0, 30), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 24 })
+	local entries = Progress.metric({ bestiary = bes }, "entries")
+	label(body, T("bestiary_progress", { n = found, total = #Config.Creatures }) .. "  ·  " .. T("bestiary_entries", { n = entries, total = Progress.entriesMax }) .. "  ·  " .. T("bestiary_hint"), UDim2.new(1, 0, 0, 30), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 24 })
 	local grid = Instance.new("ScrollingFrame")
 	grid.BackgroundTransparency = 1
 	grid.BorderSizePixel = 0

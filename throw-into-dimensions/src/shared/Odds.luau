@@ -113,13 +113,27 @@ function Odds.rollMutation(rng: () -> number)
 end
 
 -- Full roll for one launch. Returns a plain table the server stores and the client replays.
-function Odds.rollCreature(rng: () -> number, luck: number, perfect: boolean, force: { [string]: string }?, pity: { [string]: number }?)
+-- known = the player's bestiary ([species] = entry): a guaranteed (pity) creature is a species of
+-- that rarity the player has not discovered yet when one is left, so a guarantee is never a repeat
+-- while there is something new to give.
+function Odds.rollCreature(rng: () -> number, luck: number, perfect: boolean, force: { [string]: string }?, pity: { [string]: number }?, known: { [string]: any }?)
 	local rarity = (force and force.rarity) or Odds.rollRarity(rng, luck)
 	local pityHit = false
 	if not (force and (force.rarity or force.species)) then
 		rarity, pityHit = Odds.applyPity(rarity, pity)
 	end
 	local species = Odds.rollSpecies(rng, rarity)
+	if pityHit and known then
+		local missing = {}
+		for _, c in Config.CreaturesByRarity[rarity] do
+			if known[c.id] == nil then
+				table.insert(missing, c)
+			end
+		end
+		if #missing > 0 then
+			species = missing[math.clamp(math.floor(rng() * #missing) + 1, 1, #missing)]
+		end
+	end
 	if force and force.species then
 		species = Config.CreatureById[force.species]
 		rarity = species.rarity

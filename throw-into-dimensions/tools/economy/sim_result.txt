@@ -1,27 +1,25 @@
 # python3 tools/economy/sim.py 60 12   (v0.3: pity, luck boosts, combo/challenge, 13 s cycle, Primordial Isle only)
 milestone              trains  no training   reached (train/no)
-first_epic             12 min       11 min   60/60 / 60/60
-first_legendary        25 min       39 min   60/60 / 60/60
-unlock_D2              31 min       48 min   60/60 / 60/60
-unlock_D3               4.2 h        4.5 h   60/60 / 60/60
-first_mythic            1.9 h        2.4 h   59/60 / 59/60
+first_epic              8 min        8 min   60/60 / 60/60
+first_legendary        29 min       34 min   60/60 / 60/60
+unlock_D2              31 min       47 min   60/60 / 60/60
+unlock_D3               4.3 h        4.4 h   60/60 / 60/60
+first_mythic            2.0 h        2.2 h   59/60 / 60/60
 unlock_D4                --           --     0/60 / 0/60
 unlock_D5                --           --     0/60 / 0/60
 unlock_D6                --           --     0/60 / 0/60
 time spent training (trainers): 10 %
-first Mythic within 4 h (trains): 51/60
-first Mythic within 4 h (no training): 50/60
+first Mythic within 4 h (trains): 48/60
+first Mythic within 4 h (no training): 48/60
 
-# python3 tools/economy/sim.py 60 12 v02   (same world, without the v0.3 systems)
-milestone              trains  no training   reached (train/no)
-first_epic             10 min        9 min   60/60 / 60/60
-first_legendary        26 min       33 min   60/60 / 60/60
-unlock_D2              30 min       38 min   60/60 / 60/60
-unlock_D3               4.1 h        4.0 h   60/60 / 60/60
-first_mythic            1.7 h        1.6 h   60/60 / 60/60
-unlock_D4                --           --     0/60 / 0/60
-unlock_D5                --           --     0/60 / 0/60
-unlock_D6                --           --     0/60 / 0/60
-time spent training (trainers): 12 %
-first Mythic within 4 h (trains): 56/60
-first Mythic within 4 h (no training): 57/60
+# python3 tools/economy/sim.py 40 10 collection   (pity share, bestiary entries, gaps between new entries)
+--- trains, 40 players x 10 h
+  Epic      per player:  753.4   from pity:  0.0 %
+  Legendary per player:   80.3   from pity:  0.0 %
+  bestiary entries (of 110 without The Watcher; 121 in the game): 1 h = 30, 3 h = 41, 10 h = 48
+  launches between new entries: median 10, 90th pct 112, longest 515 (median player)
+--- no training, 40 players x 10 h
+  Epic      per player:  808.9   from pity:  0.0 %
+  Legendary per player:   86.0   from pity:  0.0 %
+  bestiary entries (of 110 without The Watcher; 121 in the game): 1 h = 32, 3 h = 43, 10 h = 51
+  launches between new entries: median 12, 90th pct 112, longest 593 (median player)

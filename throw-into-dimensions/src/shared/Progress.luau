@@ -59,6 +59,26 @@ local function discovered(d): number
 	return n
 end
 
+-- bestiary entries: each species found + each size and mutation recorded for it (11 per species)
+local function entries(d): number
+	local n = 0
+	for species, b in d.bestiary or {} do
+		if Config.CreatureById[species] then
+			n += 1
+			for size in b.sizes or {} do
+				if size ~= Config.NormalSize.id then -- LaunchService also records "Normal"
+					n += 1
+				end
+			end
+			for _ in b.mutations or {} do
+				n += 1
+			end
+		end
+	end
+	return n
+end
+Progress.entriesMax = #Config.Creatures * (1 + #Config.Sizes + #Config.Mutations)
+
 local function anySize(d, size: string): number
 	for _, b in d.bestiary or {} do
 		if b.sizes and b.sizes[size] then
@@ -115,6 +135,7 @@ Progress.metrics = {
 		return d.strength or 0
 	end,
 	discovered = discovered,
+	entries = entries,
 	etherEarned = function(d)
 		return (d.stats and d.stats.etherEarned) or 0
 	end,
@@ -240,7 +261,9 @@ function Progress.pickDaily(day: number, userId: number, level: number, reach: n
 	return out
 end
 
--- ---------------------------------------------------------------- achievements (30)
+-- ---------------------------------------------------------------- achievements (38)
+-- Collection (bestiary entries) and skill (PERFECT launches) give long-term goals that do not
+-- depend on luck alone; targets checked with tools/economy/sim.py (collection report).
 -- unlock = cosmetic { kind = "trail" | "color" | "title", id }
 Progress.Achievements = {
 	{ id = "a_dist250", metric = "bestDistance", target = 250, ether = 150 },
@@ -252,8 +275,16 @@ Progress.Achievements = {
 	{ id = "a_launch1000", metric = "launches", target = 1000, ether = 40000 },
 	{ id = "a_streak5", metric = "bestStreak", target = 5, ether = 1000, unlock = { kind = "title", id = "Sharpshooter" } },
 	{ id = "a_streak10", metric = "bestStreak", target = 10, ether = 5000, unlock = { kind = "color", id = "Lava" } },
+	{ id = "a_perfect50", metric = "perfects", target = 50, ether = 1500 },
+	{ id = "a_perfect250", metric = "perfects", target = 250, ether = 12000, unlock = { kind = "title", id = "Ace" } },
+	{ id = "a_perfect1000", metric = "perfects", target = 1000, ether = 60000 },
 	{ id = "a_disc5", metric = "discovered", target = 5, ether = 800 },
 	{ id = "a_disc10", metric = "discovered", target = 10, ether = 20000, unlock = { kind = "title", id = "Naturalist" } },
+	{ id = "a_entries15", metric = "entries", target = 15, ether = 600 },
+	{ id = "a_entries25", metric = "entries", target = 25, ether = 2500 },
+	{ id = "a_entries35", metric = "entries", target = 35, ether = 10000, unlock = { kind = "title", id = "Collector" } },
+	{ id = "a_entries45", metric = "entries", target = 45, ether = 30000 },
+	{ id = "a_entries55", metric = "entries", target = 55, ether = 100000, unlock = { kind = "title", id = "Archivist" } },
 	{ id = "a_rare", metric = "foundRare", target = 1, ether = 100 },
 	{ id = "a_epic", metric = "foundEpic", target = 1, ether = 1000, unlock = { kind = "color", id = "Jungle" } },
 	{ id = "a_legendary", metric = "foundLegendary", target = 1, ether = 5000, unlock = { kind = "trail", id = "Golden" } },
@@ -305,7 +336,7 @@ Progress.Colors = {
 }
 Progress.ColorOrder = { "Default", "Jungle", "Lava", "Gold", "Ghost", "Negative", "Rainbow", "Void" }
 
-Progress.Titles = { "Rookie", "Sharpshooter", "Naturalist", "GiantTamer", "Titan", "Frenzied", "Keeper", "BarrierBreaker" }
+Progress.Titles = { "Rookie", "Sharpshooter", "Ace", "Collector", "Naturalist", "GiantTamer", "Titan", "Frenzied", "Keeper", "Archivist", "BarrierBreaker" }
 
 function Progress.defaultCosmetics()
 	return {
