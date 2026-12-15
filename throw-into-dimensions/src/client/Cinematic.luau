@@ -98,8 +98,8 @@ Cinematic.GRADES = {
 	impact = { Brightness = 0, Contrast = 0.22, Saturation = 0.3, TintColor = Color3.fromRGB(255, 236, 220) },
 	warm = { Brightness = 0, Contrast = 0.1, Saturation = 0.2, TintColor = Color3.fromRGB(255, 236, 214) },
 	legendary = { Brightness = 0, Contrast = 0.15, Saturation = 0.3, TintColor = Color3.fromRGB(255, 238, 200) },
-	mythic = { Brightness = -0.03, Contrast = 0.22, Saturation = 0.25, TintColor = Color3.fromRGB(255, 220, 240) },
-	anomaly = { Brightness = -0.05, Contrast = 0.3, Saturation = -0.3, TintColor = Color3.fromRGB(210, 255, 245) },
+	mythic = { Brightness = 0, Contrast = 0.22, Saturation = 0.25, TintColor = Color3.fromRGB(255, 220, 240) },
+	anomaly = { Brightness = 0, Contrast = 0.22, Saturation = -0.2, TintColor = Color3.fromRGB(210, 255, 245) },
 }
 
 local function gradeEffect(): ColorCorrectionEffect
@@ -262,8 +262,20 @@ local function smooth(u: number): number
 	return u * u * (3 - 2 * u)
 end
 function Cinematic.director(shots: { Shot }, loop: boolean?, blend: number?)
-	local d = { shots = shots, i = 1, t = 0, loop = loop == true, prev = nil :: string?, prevT = 0, blend = blend or 0.4 }
+	local calm = shots[1] and shots[1].kind or "chase"
+	for _, s in shots do
+		if s.kind == "chase" then
+			calm = "chase"
+		end
+	end
+	local d = { shots = shots, i = 1, t = 0, loop = loop == true, prev = nil :: string?, prevT = 0, blend = blend or 0.6 }
 	function d.update(_self, dt: number, p: Vector3, fwd: Vector3, size: number): string
+		if not UI.cinematic then
+			-- cinematic effects off: one steady camera, no cuts or swings
+			d.t += dt
+			CameraRig.raw(Cinematic.frame(calm, p, fwd, size, d.t))
+			return calm
+		end
 		local s = d.shots[d.i]
 		if not s then
 			return ""

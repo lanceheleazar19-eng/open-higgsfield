@@ -242,7 +242,7 @@ end
 -- ---------------------------------------------------------------- the impact
 -- pos = ground point; color = the zone colour; power 0..1; water = landed in the sea.
 -- Returns after the dramatic part (about 0.9 s); the crater stays until Impact.clear().
-function Impact.play(pos: Vector3, color: Color3, power: number, water: boolean?, dimId: string?)
+function Impact.play(pos: Vector3, color: Color3, power: number, water: boolean?, dimId: string?, quick: boolean?)
 	local theme = Cinematic.theme(dimId)
 	power = math.clamp(power, 0, 1)
 	if #craterParts > 0 then
@@ -252,9 +252,11 @@ function Impact.play(pos: Vector3, color: Color3, power: number, water: boolean?
 	local side = Vector3.new(1, 0, 0.35).Unit
 	local camPos = pos + side * (16 + power * 6) + Vector3.new(0, 3.2, 8)
 	CameraRig.raw(CFrame.lookAt(camPos, pos + Vector3.new(0, 2.5, 0)))
-	Cinematic.slowmo(0.28, 0.4, 0.35)
+	-- common finds keep it short; the full slow beat is for the throws that matter
+	local hold = if quick then 0.5 else 0.9
+	Cinematic.slowmo(0.28, if quick then 0.18 else 0.4, 0.3)
 	Cinematic.grade("impact", 0.08)
-	CameraRig.shake(1.6 + power * 1.4, 0.5)
+	CameraRig.shake(1 + power, 0.45)
 	CameraRig.kick(84)
 	if water then
 		Audio.play("land_water")
@@ -285,11 +287,12 @@ function Impact.play(pos: Vector3, color: Color3, power: number, water: boolean?
 	shakeScenery(pos, 34 + power * 16, 1)
 	-- hold the slow beat, then push in a little as time comes back
 	local t = 0
-	while t < 0.9 do
+	local push = if UI.cinematic then 1 else 0
+	while t < hold do
 		local dt = RunService.RenderStepped:Wait()
 		t += dt * Cinematic.scale
-		local u = math.min(t / 0.9, 1)
-		CameraRig.raw(CFrame.lookAt(camPos:Lerp(pos + side * 10 + Vector3.new(0, 4, 5), u * u), pos + Vector3.new(0, 2, 0)))
+		local u = math.min(t / hold, 1) * push
+		CameraRig.raw(CFrame.lookAt(camPos:Lerp(pos + side * 10 + Vector3.new(0, 4, 5), u * u * (3 - 2 * u)), pos + Vector3.new(0, 2, 0)))
 	end
 	Cinematic.grade("neutral", 0.5)
 end

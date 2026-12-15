@@ -130,6 +130,7 @@ local function applyVolumes(st)
 	CameraRig.shakeOn = st.shake ~= false
 	UI.reduceFlashes = st.reduceFlashes == true
 	UI.cinematic = st.cinematic ~= false
+	CameraRig.comfort = not UI.cinematic or UI.reduceFlashes
 	Graphics.apply(st)
 	if m ~= volumesApplied[1] or sf ~= volumesApplied[2] or a ~= volumesApplied[3] then
 		volumesApplied = { m, sf, a }
@@ -597,11 +598,19 @@ local function release()
 	local h = handCF()
 	local from = if h then CFrame.new(h.Position) * ((origin or padCF()) - (origin or padCF()).Position) else (origin or padCF())
 	scaleCapsule(cap, 1)
-	local landPos = Flight.play(cap, from, result)
-	Reveal.play(cap, landPos, result)
+	-- the sequence is protected: whatever happens in it, the player always gets their character back
+	local ok, err = pcall(function()
+		local landPos = Flight.play(cap, from, result)
+		Reveal.play(cap, landPos, result)
+	end)
+	if not ok then
+		warn("[Throw into Dimensions!] throw sequence stopped: " .. tostring(err))
+		Reveal.abort()
+	end
 	if cap.Parent then
 		cap:Destroy()
 	end
+	Hud.setHidden(false)
 	Impact.clear(0.8)
 	Cinematic.resetTime()
 	Cinematic.bars(false)

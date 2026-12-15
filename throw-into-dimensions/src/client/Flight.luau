@@ -504,7 +504,7 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	local entry = portal + Vector3.new(0, 0, 6)
 	local dur = 0.95
 	local t = 0
-	local dirA = Cinematic.director({ { kind = "side", seconds = 0.4, cut = true }, { kind = "chase", seconds = 99 } }, false, 0.45)
+	local dirA = Cinematic.director({ { kind = "side", seconds = 0.4, cut = true }, { kind = "chase", seconds = 99 } }, false, 0.7)
 	while t < dur do
 		local dt = RunService.RenderStepped:Wait()
 		t += dt
@@ -577,7 +577,7 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 		{ kind = "top", seconds = 0.9 },
 		{ kind = "chase", seconds = 1.2 },
 		{ kind = "side", seconds = 1.0 },
-	}, true, 0.45)
+	}, true, 0.8)
 	dirB:set(dirB.shots, true)
 	while t < flightTime do
 		local dt = RunService.RenderStepped:Wait()
@@ -731,7 +731,8 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	CameraRig.setFov(70)
 	local zc = zones[math.clamp(result.zone, 1, #zones)]
 	-- the impact: crater, fragments, dust, shockwave, slow motion and the scenery reacting
-	Impact.play(landPos, UI.rgb(zc.color), result.power, water)
+	local tierNow = Config.RarityIndex[result.creature and result.creature.rarity or "Common"] or 1
+	Impact.play(landPos, UI.rgb(zc.color), result.power, water, nil, tierNow <= 2)
 	Hud.setDistance(math.floor(result.distance))
 	Hud.setLuckMult(result.luck, true)
 	if result.record then

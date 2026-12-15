@@ -28,8 +28,11 @@ function CameraRig.reset()
 	curPos, curFocus = nil, nil
 end
 
+CameraRig.comfort = false -- Settings: cinematic effects off -> calmer camera
 function CameraRig.kick(fov: number)
-	cam.FieldOfView = fov
+	-- FOV punches are kept short and soft so fast cuts never feel like a lurch
+	local k = if CameraRig.comfort then 0.25 else 0.65
+	cam.FieldOfView = 72 + (fov - 72) * k
 	fovTarget = 72
 end
 

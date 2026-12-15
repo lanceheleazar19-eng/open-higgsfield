@@ -74,6 +74,7 @@ function Reveal.init(parent: Frame)
 	canvas = parent
 end
 
+
 -- ---------------------------------------------------------------- timing helpers
 local function wait(seconds: number)
 	local t = 0
@@ -312,6 +313,17 @@ local function buildStage(): Stage
 	light.Brightness = 1.7
 	light.Shadows = false
 	light.Parent = lp
+	-- a white key light in front of the creature that no rarity colour or grade touches:
+	-- whatever the stage does, the creature is always readable
+	local kp = part(Vector3.new(0.5, 0.5, 0.5), Color3.new(1, 1, 1), CFrame.new(STAGE + Vector3.new(8, 12, 30)))
+	kp.Transparency = 1
+	local key = Instance.new("PointLight")
+	key.Name = "KeyLight"
+	key.Range = 70
+	key.Brightness = 1.1
+	key.Color = Color3.fromRGB(255, 250, 240)
+	key.Shadows = false
+	key.Parent = kp
 	local st: Stage = {
 		folder = folder,
 		back = back,
@@ -360,6 +372,31 @@ local function destroyStage(st: Stage)
 	end
 	st.folder:Destroy()
 	stageFolder = nil
+end
+
+-- Clean everything a reveal may have left if its sequence stopped half-way.
+function Reveal.abort()
+	skipping = false
+	speedUp = 1
+	if stageFolder then
+		stageFolder:Destroy()
+		stageFolder = nil
+	end
+	if canvas then
+		for _, g in canvas:GetChildren() do
+			if g:IsA("GuiObject") and g.ZIndex >= 60 then
+				g:Destroy()
+			end
+		end
+	end
+	local cc = Lighting:FindFirstChild("RevealGrade")
+	if cc then
+		cc:Destroy()
+	end
+	Cinematic.bars(false)
+	Cinematic.grade("neutral", 0.2)
+	Audio.unduck(0.5)
+	Hud.setHidden(false)
 end
 
 -- ---------------------------------------------------------------- 2D overlay helpers
@@ -781,7 +818,7 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	end
 	local seam = part(Vector3.new(0.25, capH * 0.95, capH * 0.95), rarityColor:Lerp(Color3.new(1, 1, 1), 0.4), CFrame.new(STAGE + Vector3.new(0, capH * 0.72, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Neon, Enum.PartType.Cylinder)
 	seam.Transparency = 1
-	if not fast then
+	if not fast and tier >= 3 then
 		Audio.play("tier_up", { volume = 0.6, pitch = 0.7 })
 		local tc = 0
 		while tc < 0.32 and not skipping do
@@ -849,7 +886,7 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 		stageColors(st, rarityColor:Lerp(Color3.new(0, 0, 0), 0.3), Color3.fromRGB(10, 8, 24), rarityColor, 0.4, 0.2)
 	end
 	-- the creature climbs out of the capsule growing, seen from a low angle, then gets its colours
-	local riseT = if emerge then 0.75 else 0.42
+	local riseT = if emerge then (if tier <= 2 then 0.5 else 0.75) else 0.42
 	local t1 = 0
 	while t1 < riseT do
 		t1 += RunService.RenderStepped:Wait() * speedUp
@@ -916,7 +953,7 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	end
 	if tier >= 3 then
 		Creatures.setMode(model, "roar")
-		Audio.play("creature_roar", { pitch = math.clamp(1.6 - baseH * 0.08, 0.6, 1.5), volume = 0.7 })
+		Audio.play("creature_roar", { pitch = math.clamp(1.6 - baseH * 0.08, 0.6, 1.5) * Creatures.voice(c.species), volume = 0.7 })
 	end
 	if tier >= 5 and not skipping and not quick then
 		-- Legendary+: golden sparks raining and a long beam
@@ -1026,7 +1063,7 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 		if not skipping then
 			if metres >= 6 then
 				Creatures.setMode(model, "roar")
-				Audio.play("creature_roar", { pitch = 0.55, volume = 0.8 })
+				Audio.play("creature_roar", { pitch = 0.55 * Creatures.voice(c.species), volume = 0.8 })
 				burst(STAGE + Vector3.new(0, 0.5, 0), Color3.fromRGB(220, 210, 190), 30, 14, 1.2, -4)
 			end
 			local ts = 0
@@ -1077,6 +1114,12 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	panel.Parent = canvas
 	-- result card: NAME (rarity colour) / RARITY · SIZE / +Ether/s (green) / height
 	local y0 = 0.68
+	-- the text always sits on a dark fade so bright stages never wash it out
+	local shade = UI.frame(panel, { size = UDim2.fromScale(1, 1 - (y0 - 0.16)), pos = UDim2.fromScale(0, y0 - 0.16), color = Color3.fromRGB(8, 6, 18), round = false, stroke = false, z = 62 })
+	local sg = Instance.new("UIGradient")
+	sg.Rotation = 90
+	sg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.45), NumberSequenceKeypoint.new(1, 0.25) })
+	sg.Parent = shade
 	if c.mutation ~= "None" then
 		UI.text(panel, { text = T("mut_" .. c.mutation), font = UI.TITLE, size = UDim2.fromOffset(600, 44), pos = UDim2.new(0.5, 0, y0 - 0.1, 0), anchor = Vector2.new(0.5, 0.5), color = MUT_COLORS[c.mutation] or UI.GOLD, max = 44, strokeSize = 5, z = 63 })
 	end
@@ -1130,7 +1173,7 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	-- the card stays until the player presses Continue (repeats close on their own; AFK safety at 20 s)
 	speedUp = 1
 	atCard = true
-	wait(if quick then 0.6 else 20)
+	wait(if quick then 0.6 elseif tier <= 2 then 7 else 20)
 	skipping = false
 	tapConn:Disconnect()
 
