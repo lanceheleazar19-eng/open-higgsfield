@@ -92,6 +92,7 @@ function Sync.snapshot(player: Player)
 		targetTol = Formulas.targetTolerance(d.strength),
 		reps = d.reps,
 		bestiary = d.bestiary,
+		trail = d.trail,
 		settings = d.settings,
 		pad = player:GetAttribute("Pad"),
 		plot = player:GetAttribute("Plot"),

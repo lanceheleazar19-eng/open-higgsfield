@@ -53,6 +53,17 @@ Env.Signal = Signal
 
 -- ---------------------------------------------------------------- task (loops park, delays never fire)
 local parked = {}
+-- resume every coroutine parked in task.wait once (tests drive time by hand)
+function Env.resumeParked()
+	local list = table.clone(parked)
+	table.clear(parked)
+	for _, co in list do
+		local ok, err = coroutine.resume(co)
+		if not ok then
+			warn("parked task: " .. tostring(err))
+		end
+	end
+end
 Env.task = {
 	wait = function(_t)
 		if coroutine.isyieldable() and coroutine.running() then
@@ -172,7 +183,7 @@ local EVENTS = {
 	CharacterAdded = true, CharacterRemoving = true, PlayerAdded = true, PlayerRemoving = true, OnClientEvent = true,
 	Event = true, Ended = true, Loaded = true, Played = true, DidLoop = true, TouchTap = true, SelectionGained = true,
 	SelectionLost = true, LastInputTypeChanged = true, TouchStarted = true, TouchEnded = true, JumpRequest = true,
-	WindowFocused = true, WindowFocusReleased = true, MenuOpened = true, Died = true, Touched = true, AttributeChanged = true,
+	WindowFocused = true, WindowFocusReleased = true, TouchSwipe = true, MenuOpened = true, Died = true, Touched = true, AttributeChanged = true,
 	PreSimulation = true, PostSimulation = true, PreRender = true, PreAnimation = true, Triggered = true, TriggerEnded = true,
 	PromptTriggered = true, PromptShown = true, PromptHidden = true, MouseWheelForward = true, MouseWheelBackward = true,
 }
@@ -490,7 +501,7 @@ end
 for _, n in { "Play", "Stop", "Pause", "Resume", "Emit", "Clear", "PivotTo", "SetPrimaryPartCFrame", "BreakJoints",
 	"SetCore", "SetCoreGuiEnabled", "PreloadAsync", "AddItem", "BindToRenderStep", "UnbindFromRenderStep",
 	"ScaleTo", "SetNetworkOwner", "MoveTo", "LoadAnimation", "ApplyImpulse", "AddTag", "RemoveTag", "FireServer", "Fire",
-	"CaptureFocus", "ReleaseFocus", "Select", "TweenSize", "TweenPosition", "TweenSizeAndPosition" } do
+	"CaptureFocus", "ReleaseFocus", "Select", "BindActionAtPriority", "BindAction", "UnbindAction", "TweenSize", "TweenPosition", "TweenSizeAndPosition" } do
 	methods[n] = function()
 		return nil
 	end
@@ -699,6 +710,22 @@ local function envFor(path)
 		NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
 		NumberRange = roblox.NumberRange, CFrame = roblox.CFrame, Rect = roblox.Rect, Font = roblox.Font,
 		BrickColor = roblox.BrickColor, Ray = roblox.Ray, Region3 = roblox.Region3, PhysicalProperties = roblox.PhysicalProperties,
+		Random = { new = function(seed)
+			local x = math.floor(tonumber(seed) or os.clock() * 1e6) % 2147483647 + 1
+			local function nxt()
+				x = (x * 16807) % 2147483647
+				return x / 2147483647
+			end
+			return {
+				NextNumber = function(_, a, b)
+					a, b = a or 0, b or 1
+					return a + (b - a) * nxt()
+				end,
+				NextInteger = function(_, a, b)
+					return a + math.floor(nxt() * (b - a + 1))
+				end,
+			}
+		end },
 		TweenInfo = { new = function(...)
 			return { args = { ... } }
 		end },

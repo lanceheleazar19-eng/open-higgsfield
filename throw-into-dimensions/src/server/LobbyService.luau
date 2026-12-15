@@ -12,6 +12,7 @@ local SanctuaryService = require(script.Parent.SanctuaryService)
 local LaunchService = require(script.Parent.LaunchService)
 local TrainingService = require(script.Parent.TrainingService)
 local ProgressService = require(script.Parent.ProgressService)
+local TrailService = require(script.Parent.TrailService)
 
 local LobbyService = {}
 
@@ -121,6 +122,7 @@ local function onPlayerAdded(player: Player)
 	ProgressService.ensure(d, player)
 	ProgressService.attributes(player, d)
 	SanctuaryService.onJoin(player, d)
+	TrailService.onJoin(player, d)
 	player.CharacterAdded:Connect(function(char)
 		task.wait(0.2)
 		LobbyService.placeAtPad(player)

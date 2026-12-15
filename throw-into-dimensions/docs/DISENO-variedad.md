@@ -66,3 +66,28 @@ Cada sendero esconde **tres fichas**, una por habilidad. Para conseguirlas todas
 - ¿Va fluido en un móvil modesto?
 
 Si la respuesta es mayoritariamente sí, pasamos a la fase 2. Si no, se ajusta el Sendero antes de añadir nada más.
+
+## Estado del prototipo (Sendero de criaturas)
+
+- **Dónde:** una puerta de piedra con el cartel «Sendero de criaturas» en la plaza, entre la zona de lanzamiento y el laboratorio. Con E (o tocando el aviso) se abre la ventana para elegir criatura.
+- **Controles:** A y D o las flechas para cambiar de carril, Espacio para saltar y Mayús o E para la habilidad. En móvil: deslizar o usar los botones en pantalla.
+- **Recorrido:** 1000 studs, unos 30 s. Tiene troncos, rocas, cajas, tres huecos y tres fichas:
+  - el muro agrietado (Embestida);
+  - la cornisa alta (Planeo);
+  - la puerta veloz (Carrera).
+- **Reglas:** chocar te frena y te aparta de carril. Caer en un hueco suma 1,2 s y sigues corriendo: no se pierde nada. Si sales a mitad de carrera, ni ganas ni pierdes.
+- **Recompensas fijas:** se muestran antes de correr y se pagan siempre que el servidor valida la carrera:
+  - llegar a la meta;
+  - cada gema recogida;
+  - cada ficha nueva;
+  - cada estrella nueva;
+  - mejorar tu récord.
+- **Récord:** tu mejor tiempo y los tres mejores tiempos del servidor al terminar.
+- **Modo DEV:** en la pestaña de desafíos, «Reiniciar el sendero» borra tu récord, tus estrellas y tus fichas.
+- **Comprobado automáticamente:**
+  - un bot termina el recorrido con las tres habilidades y sin ellas;
+  - cada ficha solo se consigue con su habilidad;
+  - todas las rocas dejan un carril libre;
+  - el servidor rechaza tiempos imposibles;
+  - el cliente completa carreras en un entorno simulado (`tests/trail_runtime.luau`).
+- **Sin probar en Roblox Studio todavía.**

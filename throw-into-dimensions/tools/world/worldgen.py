@@ -1162,6 +1162,19 @@ def dress_lobby():
                         key="sign_sanctuary", group=S_, double=True)
             SC.prop("BannerGreen", ax, Y, z - 16, yaw=90 if side > 0 else -90, group=S_)
             SC.prop("BannerGreen", ax, Y, z + 16, yaw=90 if side > 0 else -90, group=S_)
+    # ---- Creature Trail gate (Creature Adventures prototype): walk up and pick a creature to run with
+    R_ = G + "/CreatureTrail"
+    gx, gz = 30, 128
+    for z0 in (gz - 6, gz + 4):
+        SC.box(gx - 1, gx + 1, Y, Y + 12, z0, z0 + 2, "stone2", R_)
+        SC.box(gx - 1.4, gx + 1.4, Y, Y + 1.2, z0 - 0.4, z0 + 2.4, "stone3", R_)
+    SC.box(gx - 1.2, gx + 1.2, Y + 12, Y + 14, gz - 7, gz + 7, "wood", R_)
+    SC.box(gx - 1.3, gx + 1.3, Y + 11.4, Y + 11.8, gz - 4, gz + 4, "cyan", R_, collide=False)
+    SC.box(gx - 4, gx + 4, Y, Y + 0.3, gz - 4, gz + 4, "path", R_)
+    SC.sign("Creature Trail", gx - 1.3, Y + 16.5, gz, -90, 16, 3, color="#9BF6FF", bg="#14304A", key="sign_trail", group=R_, double=True)
+    SC.prop("Hibiscus", gx, Y, gz - 10, group=R_)
+    SC.prop("Hibiscus", gx, Y, gz + 10, group=R_)
+    SC.marker("TrailGate", gx, Y + 0.5, gz, -90)
     # v0.4: planting at the foot of each facility (reference: lush bushes and flowers by the buildings)
     for (name, x, z) in (("Hibiscus", 40, 194), ("Hibiscus", 84, 194), ("Bush2", 92, 200), ("Bush1", -88, 154),
                          ("Hibiscus", -88, 248)):

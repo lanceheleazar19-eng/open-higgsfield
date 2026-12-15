@@ -47,6 +47,7 @@ function DataService.default()
 		reps = 0,
 		bestiary = {}, -- [species] = { count, bestMetres, sizes = {[id]=true}, mutations = {[id]=true} }
 		settings = { lang = "auto", skipRepeats = true, autoPlace = true, musicVol = 0.8, sfxVol = 1, ambVol = 0.7, shake = true, reduceFlashes = false, muteAll = false, quality = "high", particles = true, cinematic = true },
+		trail = { best = 0, stars = 0, tokens = {}, runs = 0 }, -- Creature Trail: best time, stars, tokens found
 		lastSeen = 0,
 	}
 end

@@ -28,6 +28,7 @@ local Cinematic = require(Client.Cinematic)
 local Impact = require(Client.Impact)
 local Audio = require(Client.Audio)
 local Graphics = require(Client.Graphics)
+local TrailRun = require(Client.TrailRun)
 
 local T = Loc.T
 local player = Players.LocalPlayer
@@ -87,6 +88,7 @@ Hud.build(canvas)
 Panels.init(canvas)
 Reveal.init(canvas)
 Training.init(canvas)
+TrailRun.init(canvas)
 Poses.start()
 Sanctuary.start()
 
@@ -322,6 +324,7 @@ facilityPrompt("LabCounter", Vector3.new(0, 1, -3), "lab", "sign_lab", Enum.KeyC
 facilityPrompt("LabCounter", Vector3.new(0, 1, -3), "style", "btn_style", Enum.KeyCode.F, 12)
 facilityPrompt("TrainingBoard", Vector3.new(0, -8, -6), "gym", "btn_gym", Enum.KeyCode.E, 12)
 facilityPrompt("Portal", Vector3.new(0, -19, 22), "portal", "btn_portal", Enum.KeyCode.E, 10)
+facilityPrompt("TrailGate", Vector3.new(0, 3, 0), "adventure", "sign_trail", Enum.KeyCode.E, 12)
 Loc.onChanged(function()
 	for _, e in facilityPrompts do
 		e.prompt.ObjectText = T(e.object)

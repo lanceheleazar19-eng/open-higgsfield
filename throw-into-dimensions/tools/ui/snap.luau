@@ -48,6 +48,7 @@ local profile = {
 	},
 	records = { bestStreak = 6, bullseyes = 14, bestBullseyeStreak = 3, bestCombo = 22, frenzies = 2, etherEarned = 2400000 },
 	bestDistance = 452, perfects = 31, launches = 88,
+	trail = { best = 31.24, stars = 2, tokens = { dash = true }, runs = 4 },
 }
 
 local function newScreen()
@@ -109,7 +110,7 @@ local function overlaps(d, label)
 		for _, canvas in g.kids do
 			local function add(n, prefix)
 				if n.visible and n.name ~= "Toasts" then
-					if n.name == "TrainingUI" then
+					if n.name == "TrainingUI" or n.name == "TrailUI" then
 						-- a full-screen layer: check each of its groups on its own
 						for _, k in n.kids do
 							add(k, n.name .. "/")
@@ -156,6 +157,8 @@ end
 local Hud = scenes.hud("en")
 local Training = Env.require("src/client/Training")
 Training.init(Hud.canvas())
+local TrailRun = Env.require("src/client/TrailRun")
+TrailRun.init(Hud.canvas())
 local total = 0
 for _, s in which do
 	local _, mode = string.match(s, "^([%w_]+):?([%w_]*)$")
@@ -168,6 +171,10 @@ for _, s in which do
 		Hud.setTrainingMode(false)
 		Hud.setReadyMode(false)
 		Training.preview(mode == "training")
+		UI.isTouch = sz[3] == "phone" or sz[3] == "tablet"
+		TrailRun.preview(mode == "trail" or mode == "trailend", mode == "trailend")
+		UI.isTouch = false
+		Hud.setHidden(mode == "trail" or mode == "trailend")
 		if mode == "ready" then
 			Hud.setReadyMode(true)
 		elseif mode == "charge" then
@@ -190,6 +197,7 @@ for _, s in which do
 	end
 end
 Training.preview(false)
+TrailRun.preview(false)
 print("overlap issues: " .. total)
 _ = game
 _ = Instance
@@ -201,7 +209,7 @@ local Panels = Env.require("src/client/Panels")
 Panels.init(Hud.canvas())
 Env.setInput(false)
 Env.setViewport(1280, 720)
-for _, name in { "lab", "gym", "sanctuary", "quests", "bestiary", "style", "portal", "settings", "odds" } do
+for _, name in { "lab", "gym", "sanctuary", "quests", "bestiary", "style", "portal", "settings", "odds", "adventure" } do
 	local ok, err = pcall(Panels.open, name)
 	if ok then
 		dump("panel_" .. name)

@@ -20,6 +20,8 @@ local UI = require(script.Parent.UI)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
 local Reveal = require(script.Parent.Reveal)
+local TrailRun = require(script.Parent.TrailRun)
+local Trail = require(Shared.Trail)
 
 local T = Loc.T
 local Panels = {}
@@ -68,6 +70,7 @@ local WINDOW_STYLE = {
 	quests = { "quests", "quests" },
 	style = { "style", "style" },
 	offline = { "sanctuary", "ether" },
+	adventure = { "sanctuary", "trail" },
 	dev = { "default", "star" },
 }
 
@@ -1372,7 +1375,7 @@ local function dev()
 		local items = {
 			{ T("dev_quests"), "quests" }, { T("dev_quests_reset"), "quests_reset" }, { T("dev_new_day"), "new_day" },
 			{ T("dev_ach_ready"), "achievements_ready" }, { T("dev_ach_reset"), "achievements_reset" }, { T("dev_style_all"), "cosmetics_all" },
-			{ T("dev_luck"), "luck" },
+			{ T("dev_luck"), "luck" }, { T("dev_trail_reset"), "adventure_reset" },
 		}
 		for i, it in items do
 			UI.button(area, {
@@ -1808,6 +1811,88 @@ function Panels.applyLanguage(choice: string)
 	Loc.set(lang)
 end
 
+-- ---------------------------------------------------------------- Creature Trail (Creature Adventures prototype)
+-- Pick one of your species and run the trail. The ability depends on the species, not the rarity.
+local function trail()
+	local _, body = openWindow("adventure", "trail_title", Vector2.new(980, 620))
+	local p = profile()
+	local tr = p.trail or {}
+	local owned = tr.tokens or {}
+	local found = 0
+	for _ in owned do
+		found += 1
+	end
+	label(body, T("trail_intro"), UDim2.new(1, 0, 0, 28), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 22 })
+	local best = if (tr.best or 0) > 0 then T("trail_best", { v = Loc.decimal(tr.best, 2) }) else T("trail_best_none")
+	label(body, best .. "   ·   " .. T("trail_stars", { n = tr.stars or 0 }) .. "   ·   " .. T("trail_tokens", { n = found }), UDim2.new(1, 0, 0, 28), UDim2.fromOffset(0, 32), { alignX = Enum.TextXAlignment.Left, max = 22, color = UI.GOLD })
+	local r = Trail.rates(p.perSec or 0)
+	label(body, T("trail_rates", { f = Loc.short(r.finish), g = Loc.short(r.gem), k = Loc.short(r.token), s = Loc.short(r.star) }), UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 62), { alignX = Enum.TextXAlignment.Left, max = 18, color = Color3.fromRGB(200, 170, 255) })
+	-- the three tokens: each one needs a different ability
+	for i, a in Trail.ORDER do
+		local col = TrailRun.COLORS[a]
+		local have = owned[a] == true
+		local chip = UI.frame(body, {
+			size = UDim2.new(1 / 3, -10, 0, 66),
+			pos = UDim2.new((i - 1) / 3, 0, 0, 94),
+			color = if have then col:Lerp(Color3.new(0, 0, 0), 0.25) else Color3.fromRGB(56, 50, 88),
+			strokeColor = if have then UI.GOLD else nil,
+			z = 12,
+			name = "Token" .. a,
+		})
+		UI.icon(chip, TrailRun.ICONS[a], { size = UDim2.fromOffset(44, 44), pos = UDim2.new(0, 10, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 14 })
+		label(chip, T("trail_ability_" .. a) .. " · " .. T(if have then "trail_token_found" else "trail_token_missing"), UDim2.new(1, -70, 0, 28), UDim2.fromOffset(62, 6), { alignX = Enum.TextXAlignment.Left, max = 21, color = if have then UI.GOLD else col, z = 14 })
+		label(chip, T("trail_token_hint_" .. a), UDim2.new(1, -70, 0, 24), UDim2.fromOffset(62, 36), { alignX = Enum.TextXAlignment.Left, max = 16, z = 14 })
+	end
+	-- one card per species you own (the run is the same for every rarity)
+	local seen, list = {}, {}
+	for _, c in p.creatures or {} do
+		if not seen[c.species] and Config.CreatureById[c.species] then
+			seen[c.species] = true
+			table.insert(list, c)
+		end
+	end
+	local order = { dash = 1, smash = 2, glide = 3 }
+	table.sort(list, function(a, b)
+		local x, y = order[Trail.abilityOf(a.species)], order[Trail.abilityOf(b.species)]
+		if x ~= y then
+			return x < y
+		end
+		return (Config.RarityIndex[a.rarity] or 0) < (Config.RarityIndex[b.rarity] or 0)
+	end)
+	if #list == 0 then
+		label(body, T("trail_empty"), UDim2.new(1, 0, 0, 60), UDim2.fromOffset(0, 220), { max = 26 })
+		return
+	end
+	local grid = cardGrid(body, "adventure", 168, #list, Vector2.new(214, 330))
+	grid.CanvasSize = UDim2.fromOffset(0, math.ceil(#list / 4) * 348 + 24)
+	for i, c in list do
+		local a = Trail.abilityOf(c.species)
+		local col = TrailRun.COLORS[a]
+		local card, art = UI.productCard(grid, {
+			color = col:Lerp(Color3.fromRGB(50, 44, 86), 0.45),
+			title = c.species,
+			sub = T("rarity_" .. c.rarity),
+			subColor = rarityColor(c.rarity),
+			artHeight = 112,
+			z = 12,
+			name = "Run" .. i,
+		})
+		card.LayoutOrder = i
+		viewport(art, c.species, false, UDim2.new(1, -6, 1, -6), UDim2.fromOffset(3, 3), 14)
+		label(card, T("trail_ability_" .. a), UDim2.new(1, -12, 0, 26), UDim2.fromOffset(6, 190), { max = 24, font = UI.TITLE, color = col, z = 14 })
+		label(card, T("trail_desc_" .. a), UDim2.new(1, -16, 0, 40), UDim2.fromOffset(8, 216), { max = 16, wrap = true, z = 14 })
+		cardButton(card, {
+			text = T("trail_run"),
+			color = GREEN,
+			max = 26,
+			onClick = function()
+				Panels.close()
+				task.spawn(TrailRun.start, c.species)
+			end,
+		})
+	end
+end
+
 local OPENERS = {
 	lab = lab,
 	sanctuary = sanctuary,
@@ -1818,9 +1903,10 @@ local OPENERS = {
 	settings = settings,
 	quests = quests,
 	style = style,
+	adventure = trail,
 	dev = dev,
 }
-local LIVE = { lab = true, sanctuary = true, gym = true, portal = true, quests = true, dev = true }
+local LIVE = { lab = true, sanctuary = true, gym = true, portal = true, quests = true, dev = true, adventure = true }
 
 function Panels.open(name: string)
 	local fn = OPENERS[name]

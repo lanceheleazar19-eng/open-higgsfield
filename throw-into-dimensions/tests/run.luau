@@ -451,5 +451,195 @@ do
 	check("rep curves stay smooth when reps overlap", maxJump < 0.15, maxJump)
 end
 
+
+-- ------------------------------------------------------------ Creature Trail
+do
+	local Trail = Loader.require("src/shared/Trail")
+	local DEBUG_TRAIL = process.env.DEBUG_TRAIL ~= nil
+	local C = Trail.course
+	-- every creature has an ability, and the commons cover all three
+	local commons = {}
+	for _, def in Config.Creatures do
+		local a = Trail.abilityOf(def.id)
+		check("trail ability known " .. def.id, Trail.ABILITIES[a] ~= nil, a)
+		if def.rarity == "Common" then
+			commons[a] = true
+		end
+	end
+	for _, a in Trail.ORDER do
+		check("a common creature has " .. a, commons[a] == true)
+	end
+	-- fair course: rocks and walls always leave an open lane, gaps can be jumped
+	for _, o in C.obstacles do
+		if o.kind == "rock" or o.kind == "wall" then
+			local open = 0
+			for _, l in { -1, 0, 1 } do
+				local free = true
+				for _, p in C.obstacles do
+					if (p.kind == "rock" or p.kind == "wall") and p.lane == l and math.abs(p.s - o.s) < 4 then
+						free = false
+					end
+				end
+				if free then
+					open += 1
+				end
+			end
+			check("open lane beside obstacle " .. o.id, open >= 1)
+		end
+	end
+	local jumpLen = Trail.BASE * 2 * Trail.JUMP_V / Trail.GRAVITY
+	for _, g in C.gaps do
+		check("gap " .. g.id .. " can be jumped", g.d < jumpLen - 6, g.d)
+	end
+	for _, g in C.gems do
+		if g.y < 1.5 then
+			check("ground gem " .. g.id .. " not over a gap", Trail.overGap(g.s) == nil, g.s)
+		end
+		for _, o in C.obstacles do
+			if o.solid and o.lane == g.lane and math.abs(o.s - g.s) < o.d / 2 + 1 then
+				check("gem " .. g.id .. " clear of obstacle " .. o.id, false, g.s)
+			end
+		end
+	end
+	check("three tokens", #C.tokens == 3)
+
+	-- a simple bot plays the course
+	local function hazard(lane: number, s: number, a: number, b: number, kinds: { [string]: boolean })
+		for _, o in C.obstacles do
+			if kinds[o.kind] and o.lane == lane and o.s - s >= a and o.s - s <= b then
+				return o
+			end
+		end
+		return nil
+	end
+	local HARD = { rock = true, wall = true }
+	local LOW = { log = true, crate = true }
+	local function play(ability: string, useAbility: boolean)
+		local st = Trail.new(ability)
+		local dt = 1 / 60
+		for _ = 1, 60 * 120 do
+			local s = st.s
+			local want = st.lane
+			if useAbility then
+				for _, k in C.tokens do
+					if k.kind == ability and k.s - s > 0 and k.s - s < 45 then
+						want = k.lane
+					end
+				end
+			end
+			local smashing = useAbility and ability == "smash"
+			if hazard(want, s, -1, 18, HARD) and not (smashing and (Trail.active(st, "smash") or st.cooldown <= 0)) then
+				local best
+				for _, l in { 0, -1, 1 } do
+					if not hazard(l, s, -1, 18, HARD) and (best == nil or math.abs(l - st.lane) < math.abs(best - st.lane)) then
+						best = l
+					end
+				end
+				want = best or want
+			end
+			if want ~= st.lane and math.abs(st.x - st.lane * Trail.LANE) < 0.5 then
+				Trail.move(st, math.sign(want - st.lane))
+			end
+			local reserve = false
+			for _, k in C.tokens do
+				if k.kind == ability and not st.tokens[k.kind] and k.s - s > 14 and k.s - s < 130 then
+					reserve = true
+				end
+			end
+			if useAbility and st.cooldown <= 0 and st.abilityT <= 0 then
+				local fire = false
+				if reserve and ability ~= "dash" then
+					fire = false
+				elseif ability == "smash" then
+					fire = hazard(st.lane, s, 2, 9, { rock = true, wall = true, crate = true }) ~= nil
+				elseif ability == "glide" then
+					for _, g in C.gaps do
+						if g.s - s > 0 and g.s - s < 8 then
+							fire = true
+						end
+					end
+					for _, k in C.tokens do
+						if k.kind == "glide" and k.s - s > 0 and k.s - s < 16 then
+							fire = true
+						end
+					end
+				else
+					for _, k in C.tokens do
+						if k.kind == "dash" and k.s - s > 0 and k.s - s < 14 then
+							fire = true
+						end
+					end
+					local near = false
+					for _, k in C.tokens do
+						if k.kind == "dash" and k.s - s > 0 and k.s - s < 160 then
+							near = true
+						end
+					end
+					fire = fire or not near
+				end
+				if fire then
+					Trail.useAbility(st)
+				end
+			end
+			if st.grounded and not Trail.active(st, "glide") then
+				local lane = math.floor(st.x / Trail.LANE + 0.5)
+				local busy = (Trail.active(st, "smash") or Trail.active(st, "dash")) and st.abilityT > 0.3
+				local j = (hazard(lane, s, 2, 6, { log = true }) or hazard(lane, s, 5, 8.5, { crate = true })) ~= nil and not busy
+				for _, g in C.gaps do
+					if g.s - s > 0.5 and g.s - s < 4 then
+						j = true
+					end
+				end
+				if j then
+					Trail.jump(st)
+				end
+			end
+			for _, e in Trail.step(st, dt) do
+				if e[1] == "bump" and DEBUG_TRAIL then
+					local o = C.obstacles[e[2]]
+					print("bump", ability, useAbility, o.kind, o.s, o.lane, "at", math.floor(st.s), "x", st.x, "y", st.y)
+				end
+			end
+			if st.finished then
+				break
+			end
+		end
+		return st
+	end
+	for _, a in Trail.ORDER do
+		for _, use in { true, false } do
+			local st = play(a, use)
+			local tag = a .. (if use then " +ability" else " plain")
+			check("bot finishes " .. tag, st.finished, st.s)
+			check("bot no falls " .. tag, st.falls == 0, st.falls)
+			check("bot no bumps " .. tag, st.bumps == 0, st.bumps)
+			check("bot 3 stars " .. tag, Trail.starsFor(st.t) == 3, st.t)
+			local tokens = {}
+			for k in st.tokens do
+				table.insert(tokens, k)
+			end
+			check("bot token only with ability " .. tag, (#tokens == 1 and tokens[1] == a) == use, #tokens)
+			local gems = Trail.gemCount(st)
+			if DEBUG_TRAIL then
+				print("run", tag, st.t, gems, Trail.maxGems(a))
+			end
+			check("bot gems within max " .. tag, gems <= Trail.maxGems(a) and gems > 20, gems)
+			check("server accepts bot " .. tag, Trail.validate({ time = st.t, gems = gems, tokens = tokens }, a, st.t + Trail.COUNTDOWN + 0.2))
+		end
+	end
+	check("server rejects too fast", not Trail.validate({ time = 10, gems = 0 }, "dash", 60))
+	check("server rejects early finish", not Trail.validate({ time = 32, gems = 0 }, "dash", 20))
+	check("server rejects other token", not Trail.validate({ time = 32, gems = 0, tokens = { "glide" } }, "dash", 60))
+	check("server rejects too many gems", not Trail.validate({ time = 32, gems = Trail.maxGems("dash") + 1 }, "dash", 60))
+	check("server rejects NaN", not Trail.validate({ time = 0 / 0, gems = 0 }, "dash", 60))
+	check("glide reaches more gems than dash", Trail.maxGems("glide") > Trail.maxGems("dash"))
+	check("smash reaches more gems than dash", Trail.maxGems("smash") > Trail.maxGems("dash"))
+	local r0 = Trail.rewards(0, 10, 0, 0, false)
+	check("trail reward floor", r0.finish >= 40 and r0.total == r0.finish + r0.gems, r0.total)
+	local r1 = Trail.rewards(1000, 50, 1, 2, true)
+	check("trail reward scales", r1.total == 30000 + 50 * 350 + 180000 + 120000 + 20000, r1.total)
+	check("stars", Trail.starsFor(40) == 1 and Trail.starsFor(33) == 2 and Trail.starsFor(30) == 3)
+end
+
 print(string.format("%d passed, %d failed", passed, failed))
 process.exit(if failed > 0 then 1 else 0)

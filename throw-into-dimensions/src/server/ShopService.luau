@@ -253,6 +253,9 @@ local function onDev(player: Player, action: any, arg: any)
 	-- quests and achievements
 	elseif action == "quests_reset" then
 		d.quests = nil
+	elseif action == "adventure_reset" then
+		d.trail = { best = 0, stars = 0, tokens = {}, runs = 0 }
+		player:SetAttribute("TrailBest", nil)
 	elseif action == "new_day" then
 		if d.quests then
 			d.quests.daily = nil -- new set of challenges
