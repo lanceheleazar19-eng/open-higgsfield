@@ -246,7 +246,21 @@ function LaunchService.cancel(player: Player)
 	end
 end
 
+-- v0.4.1: standing in the Throw Zone shows the "ready" pose (capsule held at the chest) to everyone
+local function onThrowReady(player: Player, on: any)
+	if type(on) ~= "boolean" then
+		return
+	end
+	local pose = player:GetAttribute("Pose")
+	if on and pose == nil and not player:GetAttribute("Training") and not charges[player] then
+		player:SetAttribute("Pose", "ready")
+	elseif not on and pose == "ready" then
+		player:SetAttribute("Pose", nil)
+	end
+end
+
 function LaunchService.start()
+	Net.get("ThrowReady").OnServerEvent:Connect(onThrowReady)
 	Net.get("StartCharge").OnServerInvoke = onStartCharge
 	Net.get("Release").OnServerInvoke = onRelease
 end

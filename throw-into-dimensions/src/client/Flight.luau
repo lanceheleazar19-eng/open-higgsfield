@@ -120,10 +120,15 @@ local nextRing = 0
 local wasSweet = false
 local chargeAura: Part? = nil
 
-function Flight.charge(cap: Model, padCF: CFrame, power: number, inSweet: boolean?)
+-- holdCF (v0.4.1): the capsule is in the thrower's hand; padCF is then the spot at their feet.
+function Flight.charge(cap: Model, padCF: CFrame, power: number, inSweet: boolean?, holdCF: CFrame?)
 	local t = os.clock()
 	local jitter = power * power * 0.16
-	cap:PivotTo(padCF * CFrame.new(math.sin(t * 70) * jitter, 0.1 + power * 0.9, math.cos(t * 63) * jitter) * CFrame.Angles(0, t * (1 + power * 10), 0))
+	if holdCF then
+		cap:PivotTo(holdCF * CFrame.new(math.sin(t * 70) * jitter * 0.4, 0, math.cos(t * 63) * jitter * 0.4) * CFrame.Angles(0, t * (1 + power * 10), 0))
+	else
+		cap:PivotTo(padCF * CFrame.new(math.sin(t * 70) * jitter, 0.1 + power * 0.9, math.cos(t * 63) * jitter) * CFrame.Angles(0, t * (1 + power * 10), 0))
+	end
 	local root = cap.PrimaryPart :: BasePart
 	local light = root:FindFirstChildOfClass("PointLight")
 	if light then
@@ -469,7 +474,7 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	Audio.play("portal_enter")
 	CameraRig.kick(104)
 	CameraRig.shake(1.4, 0.4)
-	slam(string.upper(T("dim_" .. Config.Dimension.id)), Color3.fromRGB(255, 230, 140), 0.24, 90, 1.1)
+	slam(T("dim_" .. Config.Dimension.id), Color3.fromRGB(255, 230, 140), 0.24, 90, 1.1)
 	ring(CFrame.new(portal) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(210, 160, 255), 10, 60, 0.6)
 	if WorldFx.portalDiscs then
 		for _, disc in WorldFx.portalDiscs do

@@ -148,6 +148,12 @@ PAL = {
     "invis": ("#FFFFFF", "SmoothPlastic", 1),
     "dais": ("#A0AABB", "Plastic", 0),
     "dais2": ("#7E8AA0", "Plastic", 0),
+    # v0.4.1 Throw Zone
+    "throwA": ("#FF8C1A", "Plastic", 0),
+    "throwB": ("#FFD23A", "Plastic", 0),
+    "throwEdge": ("#FFF27A", "Neon", 0),
+    "throwArrow": ("#FFFFFF", "Neon", 0),
+    "throwPost": ("#E0561C", "Plastic", 0),
 }
 
 
@@ -434,6 +440,7 @@ def course_h(x, m):
 LOBBY_C = (0.0, 150.0)
 LOBBY_RX, LOBBY_RZ = 186.0, 152.0
 PORTAL = (0.0, 30.0)
+THROW_ZONE = (-44, 44, 62, 90)  # x0, x1, z0, z1 of the shared launch area
 PLOT_X = 118
 PLOT_Z = [70, 122, 174, 226]
 PLOT_SIZE = 44
@@ -965,7 +972,7 @@ def dress_lobby():
     SC.marker("Portal", PORTAL[0], Y + 3 + 21, PORTAL[1], 0, radius=17)
     # v0.3: the game title over the portal, held by two tall pillars (lobby reference)
     SC.prop("TitleFrame", PORTAL[0], Y + 3, PORTAL[1] + 4, yaw=0, group=D)
-    SC.sign("THROW INTO DIMENSIONS!", PORTAL[0], Y + 3 + 53, PORTAL[1] + 3.2, 180, 66, 11, color="#FFC93C", bg="#2A1A4A",
+    SC.sign("Throw into Dimensions!", PORTAL[0], Y + 3 + 53, PORTAL[1] + 3.2, 180, 66, 11, color="#FFC93C", bg="#2A1A4A",
             key="game_title", group=D, double=True)
     for side in (-1, 1):
         SC.prop("BannerPurple", side * 44, Y + 3, PORTAL[1] + 14, yaw=180, group=D)
@@ -973,15 +980,43 @@ def dress_lobby():
         SC.prop("Crystals14", side * 30, Y + 3, PORTAL[1] - 2, group=D)
         SC.prop("RuinPillar16", side * 24, Y + 3, PORTAL[1] + 12, yaw=0, group=D)
         SC.prop("Lantern", side * 18, Y + 3, PORTAL[1] + 22, yaw=0, group=D)
-    # ---- 8 launch pads in an arc around the portal
+    # ---- v0.4.1: one shared Throw Zone in front of the portal (replaces the 8 separate pads).
+    # Orange/yellow stud checker with a glowing rim, pixel arrows pointing at the portal and a big
+    # sign. Walking onto it turns launch mode on; each player still has a lane (Pad/PadStand k) used
+    # for spawning just behind the zone and as a fallback launch point.
+    Z = G + "/ThrowZone"
+    ZX0, ZX1, ZZ0, ZZ1 = THROW_ZONE
+    top = Y + 1.0
+    T4 = 4
+    for i in range(int((ZX1 - ZX0) // T4)):
+        for j in range(int((ZZ1 - ZZ0) // T4)):
+            k = "throwA" if (i + j) % 2 == 0 else "throwB"
+            x0, z0 = ZX0 + i * T4, ZZ0 + j * T4
+            SC.box(x0, x0 + T4, Y + 0.3, top, z0, z0 + T4, k, Z)
+    # glowing rim (low, walkable)
+    for (a, b, c, d) in ((ZX0 - 1, ZX1 + 1, ZZ0 - 1, ZZ0), (ZX0 - 1, ZX1 + 1, ZZ1, ZZ1 + 1), (ZX0 - 1, ZX0, ZZ0, ZZ1), (ZX1, ZX1 + 1, ZZ0, ZZ1)):
+        SC.box(a, b, Y + 0.3, top + 0.25, c, d, "throwEdge", Z)
+    # pixel chevrons pointing at the portal (-Z); the client pulses them row by row
+    cell = 1.6
+    for row in range(3):
+        for lane_x in (-26, 0, 26):
+            cz = ZZ1 - 6 - row * 7
+            for r, cols in enumerate(((0,), (-1, 1), (-2, 2), (-3, 3))):
+                for c in cols:
+                    x0 = lane_x + c * cell - cell / 2
+                    z0 = cz - 4 * cell / 2 + r * cell
+                    SC.box(x0, x0 + cell, top, top + 0.12, z0, z0 + cell, "throwArrow", f"{Z}/Arrow{row + 1}", collide=False)
+    # the sign over the back edge, held by two chunky posts (faces players coming from the spawn)
+    for side in (-1, 1):
+        SC.box(side * 24 - 1.5, side * 24 + 1.5, Y, Y + 21, ZZ1 + 2, ZZ1 + 5, "throwPost", Z)
+        SC.box(side * 24 - 2, side * 24 + 2, Y + 21, Y + 22, ZZ1 + 1.5, ZZ1 + 5.5, "throwEdge", Z)
+    SC.box(-26, 26, Y + 15.4, Y + 16.4, ZZ1 + 2.5, ZZ1 + 4.5, "throwPost", Z)
+    SC.sign("Throw here!", 0, Y + 21, ZZ1 + 3.5, 0, 44, 9, color="#FFE04A", bg="#3A1A08", key="sign_throw", group=Z, double=True)
+    SC.marker("ThrowZone", (ZX0 + ZX1) / 2, Y + 3, (ZZ0 + ZZ1) / 2, 0, w=ZX1 - ZX0, d=ZZ1 - ZZ0)
     for k in range(8):
-        th = math.radians(-63 + k * 18)
-        px, pz = PORTAL[0] + 64 * math.sin(th), PORTAL[1] + 64 * math.cos(th)
-        yaw = yaw_to(px, pz, PORTAL[0], PORTAL[1]) + 180  # console toward the player
-        SC.prop("LaunchPadLite", px, Y + 0.4, pz, yaw=yaw, group=G + "/Pads")
-        SC.marker(f"Pad{k + 1}", px, Y + 3.4, pz, yaw_to(px, pz, PORTAL[0], PORTAL[1]), index=k + 1)
-        sx, sz = px + 13 * math.sin(th), pz + 13 * math.cos(th)
-        SC.marker(f"PadStand{k + 1}", sx, Y + 3.5, sz, yaw_to(sx, sz, PORTAL[0], PORTAL[1]), index=k + 1)
+        lx = ZX0 + (ZX1 - ZX0) * (k + 0.5) / 8
+        SC.marker(f"Pad{k + 1}", lx, top + 3, ZZ0 + 8, 0, index=k + 1)
+        SC.marker(f"PadStand{k + 1}", lx, Y + 3.5, ZZ1 + 9, 0, index=k + 1)
     # ---- 8 plots (Creature Sanctuary)
     n = 0
     for side in (-1, 1):
@@ -1046,7 +1081,7 @@ def dress_lobby():
     SC.box(-80, -44, Y + 0.5, Y + 0.6, tz0 - 0.6, tz0, "gymline", T, collide=False)  # glowing threshold
     # v0.3: red and orange gate with a giant dumbbell; the sign hangs between the pillars
     SC.prop("TrainingGate", -62, Y + 0.5, tz0 - 2, yaw=0, group=T)
-    SC.sign("TRAINING ZONE", -62, Y + 22.5, tz0 - 3.4, 0, 33, 6, color="#FF9F1C", bg="#3A1410", key="sign_training", group=T, double=True)
+    SC.sign("Training Zone", -62, Y + 22.5, tz0 - 3.4, 0, 33, 6, color="#FF9F1C", bg="#3A1410", key="sign_training", group=T, double=True)
     for z in (176, 200, 224):
         SC.prop("BannerRed", tx0 - 3, Y, z, yaw=90, group=T)
         SC.prop("BannerRed", tx1 + 3, Y, z, yaw=-90, group=T)
@@ -1072,7 +1107,7 @@ def dress_lobby():
     L = G + "/CapsuleLab"
     SC.prop("CapsuleLab", 62, Y, 214, yaw=180, group=L)
     SC.marker("LabCounter", 62, Y + 3, 199, 180)
-    SC.sign("CAPSULE LAB", 62, Y + 24, 196, 0, 30, 5.5, color="#C77DFF", key="sign_lab", group=L, double=True)
+    SC.sign("Capsule Lab", 62, Y + 24, 196, 0, 30, 5.5, color="#C77DFF", key="sign_lab", group=L, double=True)
     # v0.3: blue/violet identity - glowing glass tubes around the building and banners
     for (x, z, k) in ((39, 206, 1), (85, 206, 2), (39, 222, 2), (85, 222, 1)):
         SC.prop(f"LabTube{k}", x, Y, z, group=L)
@@ -1089,7 +1124,7 @@ def dress_lobby():
             ax = side * 80
             SC.prop("SanctuaryArch", ax, Y + 0.4, z, yaw=90 if side > 0 else -90, group=S_)
             if z == 122:
-                SC.sign("CREATURE SANCTUARY", ax, Y + 31, z, -90 if side > 0 else 90, 26, 4.6, color="#6BFF7A", bg="#12301A",
+                SC.sign("Creature Sanctuary", ax, Y + 31, z, -90 if side > 0 else 90, 26, 4.6, color="#6BFF7A", bg="#12301A",
                         key="sign_sanctuary", group=S_, double=True)
             SC.prop("BannerGreen", ax, Y, z - 16, yaw=90 if side > 0 else -90, group=S_)
             SC.prop("BannerGreen", ax, Y, z + 16, yaw=90 if side > 0 else -90, group=S_)

@@ -121,7 +121,7 @@ end
 local Color3 = require("@lune/roblox").Color3
 local which = { table.unpack(process.args, 2) }
 if #which == 0 then
-	which = { "hud", "hud:charge", "hud:flight", "hud:training" }
+	which = { "hud", "hud:ready", "hud:charge", "hud:flight", "hud:training" }
 end
 local Hud = scenes.hud("en")
 local total = 0
@@ -134,11 +134,16 @@ for _, s in which do
 		Hud.setBarVisible(false)
 		Hud.setFlightMode(false)
 		Hud.setTrainingMode(false)
-		if mode == "charge" then
+		Hud.setReadyMode(false)
+		if mode == "ready" then
+			Hud.setReadyMode(true)
+		elseif mode == "charge" then
+			Hud.setReadyMode(true)
 			Hud.setBarVisible(true)
 			Hud.setSweet(0.78, 0.1)
 			Hud.setNeedle(0.64, false)
 		elseif mode == "flight" then
+			Hud.setReadyMode(true)
 			Hud.setFlightMode(true)
 			Hud.setLuckMult(16.9)
 			Hud.setZone("Crystal Shallows", Color3.fromRGB(80, 200, 255))

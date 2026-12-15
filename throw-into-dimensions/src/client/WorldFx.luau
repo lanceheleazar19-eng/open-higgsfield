@@ -184,7 +184,7 @@ local function boardTitles()
 			l.BackgroundTransparency = 0.1
 			l.Size = UDim2.new(1, -40, 0, 100)
 			l.Position = UDim2.fromOffset(20, 16)
-			l.FontFace = Font.fromEnum(Enum.Font.LuckiestGuy)
+			l.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
 			l.TextScaled = true
 			l.TextColor3 = Color3.fromRGB(255, 214, 90)
 			l.TextStrokeTransparency = 0
@@ -276,7 +276,7 @@ function WorldFx.dress(cap: Model, trailId: string?, colorId: string?)
 	end
 end
 
-local padCapsules: { [number]: { model: Model, id: string } } = {}
+local padCapsules: { [number]: { model: Model, id: string, player: Player? } } = {}
 
 function WorldFx.buildCapsule(id: string, scale: number?): Model
 	local key = "Capsule" .. (id or "AmberPod")
@@ -286,34 +286,97 @@ function WorldFx.buildCapsule(id: string, scale: number?): Model
 	return cap
 end
 
+-- v0.4.1: other players carry their capsule in the right hand while they stand in the Throw Zone
+-- (Pose "ready") or charge; it is gone the rest of the time.
+local HELD = 0.5
+local function heldCF(char: Model, cap: Model): CFrame?
+	local hand = (char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")) :: BasePart?
+	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hand or not root then
+		return nil
+	end
+	local p = if hand.Name == "Right Arm" then (hand.CFrame * CFrame.new(0, -1, 0)).Position else hand.Position
+	local h = (cap:GetAttribute("Height") :: number?) or 3
+	return CFrame.new(p) * (root.CFrame - root.Position) * CFrame.new(0, -h * HELD * 0.45, -0.3)
+end
+
 local function refreshPads()
 	local seen = {}
 	for _, p in Players:GetPlayers() do
-		local pad = p:GetAttribute("Pad")
-		if p ~= Players.LocalPlayer and pad and pad > 0 then
-			seen[pad] = true
+		local pose = p:GetAttribute("Pose")
+		local holding = pose == "ready" or pose == "charge"
+		if p ~= Players.LocalPlayer and holding and p.Character then
+			seen[p.UserId] = true
 			local capId = p:GetAttribute("Capsule") or "AmberPod"
 			local paint = p:GetAttribute("CapColor")
 			local id = capId .. "|" .. tostring(paint)
-			local cur = padCapsules[pad]
-			if not cur or cur.id ~= id then
+			local cur = padCapsules[p.UserId]
+			if not cur or cur.id ~= id or not cur.model.Parent then
 				if cur then
 					cur.model:Destroy()
 				end
-				local cap = WorldFx.buildCapsule(capId)
+				local cap = WorldFx.buildCapsule(capId, 1.6 * HELD)
 				WorldFx.dress(cap, p:GetAttribute("Trail"), paint)
-				cap:PivotTo(WorldFx.padCFrame(pad))
 				cap.Parent = WorldFx.fxFolder
-				padCapsules[pad] = { model = cap, id = id }
+				padCapsules[p.UserId] = { model = cap, id = id, player = p }
 			end
 		end
 	end
-	for pad, cur in padCapsules do
-		if not seen[pad] then
+	for key, cur in padCapsules do
+		if not seen[key] then
 			cur.model:Destroy()
-			padCapsules[pad] = nil
+			padCapsules[key] = nil
 		end
 	end
+end
+
+table.insert(animated, function()
+	for _, cur in padCapsules do
+		local char = cur.player and cur.player.Character
+		local cf = char and heldCF(char, cur.model)
+		if cf then
+			cur.model:PivotTo(cf)
+		end
+	end
+end)
+
+-- v0.4.1: the pixel arrows on the Throw Zone light up row by row toward the portal
+local function throwZoneArrows(world: Instance)
+	local lobby = world:FindFirstChild("Lobby")
+	local zone = lobby and lobby:FindFirstChild("ThrowZone")
+	if not zone then
+		return
+	end
+	local rows: { { BasePart } } = {}
+	for i = 1, 3 do
+		local f = zone:FindFirstChild("Arrow" .. i)
+		local parts = {}
+		if f then
+			for _, d in f:GetChildren() do
+				if d:IsA("BasePart") then
+					table.insert(parts, d)
+				end
+			end
+		end
+		rows[i] = parts
+	end
+	local last = -1
+	table.insert(animated, function(_, t)
+		-- 10 updates a second is plenty for a chase light
+		local step = math.floor(t * 10)
+		if step == last then
+			return
+		end
+		last = step
+		for i, parts in rows do
+			-- row 3 is nearest the portal: the light travels 1 -> 2 -> 3
+			local phase = (t * 1.6 - (i - 1) / 3) % 1
+			local a = 0.05 + 0.75 * math.clamp(phase * 1.4, 0, 1)
+			for _, p in parts do
+				p.Transparency = a
+			end
+		end
+	end)
 end
 
 local labModels = {}
@@ -434,6 +497,7 @@ function WorldFx.start()
 		end
 	end)
 	buildLabShowcase()
+	throwZoneArrows(folder)
 	flock()
 	boardTitles()
 	localizeSigns()
@@ -446,6 +510,7 @@ function WorldFx.start()
 		p:GetAttributeChangedSignal("Plot"):Connect(plotSigns)
 		p:GetAttributeChangedSignal("Capsule"):Connect(refreshPads)
 		p:GetAttributeChangedSignal("Pad"):Connect(refreshPads)
+		p:GetAttributeChangedSignal("Pose"):Connect(refreshPads)
 		p:GetAttributeChangedSignal("CapColor"):Connect(refreshPads)
 	end
 	for _, p in Players:GetPlayers() do

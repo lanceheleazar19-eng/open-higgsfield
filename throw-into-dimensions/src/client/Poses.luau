@@ -1,6 +1,6 @@
 -- Avatar poses for EVERY character in the server, driven by replicated attributes on the Player:
 --   Training = "pullup" | "kettlebell" | "squat" | "press"  (+ TrainT0, RepAt)
---   Pose     = "charge" | "throw" | "flex"                  (+ PoseT)
+--   Pose     = "ready" | "charge" | "throw" | "flex"        (+ PoseT, local ChargeP)
 -- Each client writes Motor6D.Transform in PreSimulation, blended over what the Animator produced
 -- this frame, so the default walk/idle animations come back smoothly when a pose ends.
 -- R15 is fully posed; R6 gets the same poses on its four limbs.
@@ -116,39 +116,63 @@ function POSES.press(lift: number, _t: number): Pose
 	}
 end
 
-function POSES.charge(_lift: number, t: number): Pose
-	-- wind-up: throwing arm back, torso twisted, wide stance, shaking with power
-	local shake = math.sin(t * 40) * 1.5
+-- v0.4.1: standing in the Throw Zone, the capsule held at the chest with both hands, breathing
+function POSES.ready(_u: number, t: number): Pose
+	local breathe = math.sin(t * 2.2)
 	return {
-		rs = { -70 + shake, 0, -25 },
-		ls = { 60, 0, 25 },
-		re = { -60, 0, 0 },
-		le = { -20, 0, 0 },
-		rh = { 18, 0, 14 },
-		lh = { -28, 0, -14 },
-		rk = { -28, 0, 0 },
-		lk = { -18, 0, 0 },
-		waist = { -6, 28, 0 },
-		neck = { 0, -22, 0 },
-		lift = -0.35,
+		rs = { 62 + breathe * 3, 0, 22 },
+		ls = { 62 + breathe * 3, 0, -22 },
+		re = { -62, 0, 0 },
+		le = { -62, 0, 0 },
+		rh = { 4, 0, 6 },
+		lh = { -4, 0, -6 },
+		rk = { -6, 0, 0 },
+		lk = { -6, 0, 0 },
+		waist = { 2 + breathe, 0, 0 },
+		neck = { -4, 0, 0 },
+		lift = -0.05 + breathe * 0.03,
+	}
+end
+
+-- wind-up that deepens with the power (u = power 0..1): the throwing arm goes back, the torso
+-- coils, the back leg loads and the body sinks; at high power everything trembles with effort
+function POSES.charge(u: number, t: number): Pose
+	local p = math.clamp(u, 0, 1)
+	local shake = math.sin(t * 40) * (0.5 + p * 2.5)
+	return {
+		rs = { lerp(30, -95, p) + shake, 0, lerp(10, -30, p) },
+		ls = { lerp(55, 75, p), 0, lerp(-10, 30, p) },
+		re = { lerp(-70, -55, p), 0, 0 },
+		le = { lerp(-50, -15, p), 0, 0 },
+		rh = { lerp(0, 24, p), 0, lerp(6, 16, p) },
+		lh = { lerp(0, -34, p), 0, lerp(-6, -16, p) },
+		rk = { lerp(-8, -42, p), 0, 0 },
+		lk = { lerp(-8, -22, p), 0, 0 },
+		waist = { lerp(0, -10, p), lerp(6, 40, p) + shake * 0.4, 0 },
+		neck = { 0, lerp(-6, -34, p), 0 },
+		lift = -0.1 - p * 0.55,
 	}
 end
 
 function POSES.throw(u: number, _t: number): Pose
-	-- u: 0 -> 1 over the throw (fast forward swing, then follow-through)
-	local swing = math.min(u / 0.25, 1)
+	-- u: 0 -> 1 over the throw: an explosive forward swing driven from the legs and hips, the back
+	-- foot pushes, the torso uncoils past the target, then a follow-through and recovery
+	local swing = math.min(u / 0.24, 1)
+	local e = 1 - (1 - swing) ^ 3
+	local rec = math.clamp((u - 0.55) / 0.45, 0, 1)
+	local k = e * (1 - rec * 0.6)
 	return {
-		rs = { lerp(-70, 150, swing), 0, lerp(-25, -10, swing) },
-		ls = { lerp(60, -30, swing), 0, 25 },
-		re = { lerp(-60, -5, swing), 0, 0 },
-		le = { -20, 0, 0 },
-		rh = { lerp(18, -30, swing), 0, 10 },
-		lh = { lerp(-28, 20, swing), 0, -10 },
-		rk = { -14, 0, 0 },
-		lk = { -30, 0, 0 },
-		waist = { lerp(-6, 16, swing), lerp(28, -24, swing), 0 },
-		neck = { 0, lerp(-22, 10, swing), 0 },
-		lift = 0,
+		rs = { lerp(-95, 135, k), 0, lerp(-30, -6, k) },
+		ls = { lerp(75, -40, k), 0, lerp(30, 12, k) },
+		re = { lerp(-55, -8, k), 0, 0 },
+		le = { lerp(-15, -40, k), 0, 0 },
+		rh = { lerp(24, -36, k), 0, lerp(16, 6, k) },
+		lh = { lerp(-34, 30, k), 0, lerp(-16, -6, k) },
+		rk = { lerp(-42, -10, k), 0, 0 },
+		lk = { lerp(-22, -40, k), 0, 0 },
+		waist = { lerp(-10, 22, k), lerp(40, -32, k), 0 },
+		neck = { lerp(0, -8, k), lerp(-34, 14, k), 0 },
+		lift = lerp(-0.65, -0.2, k),
 	}
 end
 
@@ -372,7 +396,12 @@ local function poseFor(player: Player, now: number): (string?, number)
 		return "throw", (now - poseT) / 0.9
 	end
 	if pose == "charge" then
-		return "charge", 0
+		-- the local player knows its exact power; everyone else sees a full wind-up
+		local p = player:GetAttribute("ChargeP")
+		return "charge", if type(p) == "number" then p else 0.85
+	end
+	if pose == "ready" then
+		return "ready", 0
 	end
 	return nil, 0
 end

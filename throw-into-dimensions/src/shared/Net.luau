@@ -5,7 +5,7 @@ local RunService = game:GetService("RunService")
 local Net = {}
 
 Net.Functions = { "StartCharge", "Release", "Shop", "Sanctuary", "Train", "SetSetting", "Dev", "GetProfile", "ClaimOffline", "Claim", "Equip" }
-Net.Events = { "Profile", "Announce", "Toast" }
+Net.Events = { "Profile", "Announce", "Toast", "ThrowReady" }
 
 local folder: Folder
 

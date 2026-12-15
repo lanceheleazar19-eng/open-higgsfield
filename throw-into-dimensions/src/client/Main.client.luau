@@ -25,6 +25,7 @@ local Flight = require(Client.Flight)
 local Reveal = require(Client.Reveal)
 local CameraRig = require(Client.CameraRig)
 local Audio = require(Client.Audio)
+local Graphics = require(Client.Graphics)
 
 local T = Loc.T
 local player = Players.LocalPlayer
@@ -126,11 +127,15 @@ local function applyVolumes(st)
 	end
 	CameraRig.shakeOn = st.shake ~= false
 	UI.reduceFlashes = st.reduceFlashes == true
+	UI.cinematic = st.cinematic ~= false
+	Graphics.apply(st)
 	if m ~= volumesApplied[1] or sf ~= volumesApplied[2] or a ~= volumesApplied[3] then
 		volumesApplied = { m, sf, a }
 		Audio.setVolumes(m, sf, a)
 	end
 end
+
+Panels.onSettings = applyVolumes
 
 local profileApplied = false
 local offlineShown = false
@@ -281,14 +286,118 @@ Hud.callbacks.travel = function(where: string)
 	Audio.play("zone_cross", { pitch = 1.4, volume = 0.5 })
 end
 
--- ---------------------------------------------------------------- the launch loop
+-- ---------------------------------------------------------------- facilities by proximity (v0.4.1)
+-- The HUD only keeps four menus; the gym shop, the capsule lab, Style and the portal open when
+-- you walk up to them.
+local facilityPrompts: { { prompt: ProximityPrompt, object: string, action: string } } = {}
+local function facilityPrompt(markerName: string, offset: Vector3, panel: string, objectKey: string, key: Enum.KeyCode, range: number)
+	local m = WorldFx.marker(markerName)
+	if not m then
+		return
+	end
+	local a = Instance.new("Attachment")
+	a.Name = "Prompt_" .. panel
+	a.WorldPosition = m.Position + offset
+	a.Parent = m
+	local pr = Instance.new("ProximityPrompt")
+	pr.KeyboardKeyCode = key
+	pr.GamepadKeyCode = if key == Enum.KeyCode.F then Enum.KeyCode.ButtonY else Enum.KeyCode.ButtonX
+	pr.HoldDuration = 0
+	pr.MaxActivationDistance = range
+	pr.RequiresLineOfSight = false
+	pr.ObjectText = T(objectKey)
+	pr.ActionText = T("prompt_open")
+	pr.Parent = a
+	pr.Triggered:Connect(function()
+		if not State.busy and not Training.active then
+			Hud.callbacks.open(panel)
+		end
+	end)
+	table.insert(facilityPrompts, { prompt = pr, object = objectKey, action = "prompt_open" })
+end
+facilityPrompt("LabCounter", Vector3.new(0, 1, -3), "lab", "sign_lab", Enum.KeyCode.E, 12)
+facilityPrompt("LabCounter", Vector3.new(0, 1, -3), "style", "btn_style", Enum.KeyCode.F, 12)
+facilityPrompt("TrainingBoard", Vector3.new(0, -8, -6), "gym", "btn_gym", Enum.KeyCode.E, 12)
+facilityPrompt("Portal", Vector3.new(0, -19, 22), "portal", "btn_portal", Enum.KeyCode.E, 10)
+Loc.onChanged(function()
+	for _, e in facilityPrompts do
+		e.prompt.ObjectText = T(e.object)
+		e.prompt.ActionText = T(e.action)
+	end
+end)
+
+-- ---------------------------------------------------------------- the launch loop (v0.4.1)
+-- Walk onto the shared Throw Zone: launch mode turns on (capsule in hand, camera behind you,
+-- Luck and the THROW button). Hold to charge, release to throw. Walking off restores the lobby.
+-- Nothing launches by itself.
 local capsule: Model? = nil
 local capsuleId: string? = nil
 local charge: any = nil
 local holding = false
+local ready = false -- standing in the Throw Zone
+local origin: CFrame? = nil -- launch spot of the current throw (at the player's feet, facing the portal)
+local HELD_SCALE = 0.5
 
 local function padCF(): CFrame
 	return WorldFx.padCFrame(myPad())
+end
+
+local function rootPart(): BasePart?
+	return player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+local function inZone(): boolean
+	local root = rootPart()
+	if not root then
+		return false
+	end
+	local z = WorldFx.marker("ThrowZone")
+	if not z then
+		return (root.Position - WorldFx.standCFrame(myPad()).Position).Magnitude < 16
+	end
+	local rel = z.CFrame:PointToObjectSpace(root.Position)
+	local w, d = (z:GetAttribute("w") :: number?) or 88, (z:GetAttribute("d") :: number?) or 28
+	return math.abs(rel.X) <= w / 2 and math.abs(rel.Z) <= d / 2 and math.abs(rel.Y) < 10
+end
+
+-- facing the portal from where the player stands
+local function launchSpot(): CFrame
+	local root = rootPart()
+	if not root then
+		return padCF()
+	end
+	local pos = root.Position
+	local portal = WorldFx.portalPos()
+	local flat = Vector3.new(portal.X, pos.Y, portal.Z)
+	if (flat - pos).Magnitude < 1 then
+		flat = pos + Vector3.new(0, 0, -1)
+	end
+	return CFrame.lookAt(pos, flat)
+end
+
+-- where the held capsule sits: in the right hand, upright, turned with the body
+local function handCF(): CFrame?
+	local char = player.Character
+	if not char then
+		return nil
+	end
+	local hand = (char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")) :: BasePart?
+	local root = rootPart()
+	if not hand or not root then
+		return nil
+	end
+	local p = if hand.Name == "Right Arm" then (hand.CFrame * CFrame.new(0, -1, 0)).Position else hand.Position
+	local h = ((capsule and capsule:GetAttribute("Height")) :: number?) or 3
+	local yaw = root.CFrame - root.Position
+	return CFrame.new(p) * yaw * CFrame.new(0, -h * HELD_SCALE * 0.45, -0.3)
+end
+
+local function scaleCapsule(cap: Model, k: number)
+	pcall(function()
+		if math.abs(cap:GetScale() - k) > 0.001 then
+			cap:ScaleTo(k)
+		end
+	end)
 end
 
 local function ensureCapsule()
@@ -300,20 +409,23 @@ local function ensureCapsule()
 	if not capsule or not capsule.Parent then
 		capsule = Flight.makeCapsule(want)
 		capsuleId = want
-		capsule:PivotTo(padCF())
+		scaleCapsule(capsule :: Model, HELD_SCALE)
+		capsule:PivotTo(handCF() or padCF())
 		capsule.Parent = WorldFx.fxFolder
 	end
 	return capsule :: Model
 end
 
-State.onChanged(function(p, partial)
-	if not partial and p.capsule ~= capsuleId and not State.busy then
-		ensureCapsule()
-	end
-end)
-player:GetAttributeChangedSignal("Pad"):Connect(function()
+local function dropCapsule()
 	if capsule and not State.busy then
-		capsule:PivotTo(padCF())
+		capsule:Destroy()
+		capsule = nil
+	end
+end
+
+State.onChanged(function(p, partial)
+	if not partial and p.capsule ~= capsuleId and not State.busy and ready then
+		ensureCapsule()
 	end
 end)
 
@@ -325,40 +437,75 @@ local function setControls(on: boolean)
 	end
 end
 
-local function standAtPad()
-	local char = player.Character
-	if char then
-		local s = WorldFx.standCFrame(myPad())
-		char:PivotTo(s + Vector3.new(0, 3, 0))
+-- the default camera swings behind the player, looking at the portal
+local function cameraBehind()
+	local root = rootPart()
+	if not root then
+		return
 	end
+	local spot = launchSpot()
+	local cam = workspace.CurrentCamera
+	cam.CFrame = CFrame.lookAt(spot.Position - spot.LookVector * 14 + Vector3.new(0, 6, 0), spot.Position + spot.LookVector * 20 + Vector3.new(0, 3, 0))
+end
+
+local function enterZone()
+	if ready then
+		return
+	end
+	ready = true
+	ensureCapsule()
+	Hud.setReadyMode(true)
+	Net.get("ThrowReady"):FireServer(true)
+	Audio.play("ui_tab", { pitch = 1.2, volume = 0.6 })
+	cameraBehind()
+	local p = State.profile
+	if p and (p.launches or 0) < 3 then
+		Hud.toast(T("hint_hold"), 3)
+	end
+end
+
+local function exitZone()
+	if not ready then
+		return
+	end
+	ready = false
+	Hud.setReadyMode(false)
+	Net.get("ThrowReady"):FireServer(false)
+	dropCapsule()
 end
 
 local function cancel()
 	State.busy = false
 	holding = false
 	charge = nil
+	player:SetAttribute("ChargeP", nil)
 	setControls(true)
 	CameraRig.reset()
 	Hud.setBarVisible(false)
+	Flight.stopCharge()
 	if capsule then
-		Flight.rest(capsule, padCF())
+		Flight.rest(capsule, handCF() or padCF())
 	end
 end
 
 local function startCharge()
-	if State.busy or Panels.isOpen() or Training.active then
+	if State.busy or Panels.isOpen() or Training.active or not ready then
 		return
 	end
 	State.busy = true
 	holding = true
 	setControls(false)
-	standAtPad()
+	local spot = launchSpot()
+	origin = spot
+	local root = rootPart()
+	if root then
+		-- turn to face the portal
+		root.CFrame = spot
+	end
 	local cap = ensureCapsule()
-	local pcf = padCF()
-	local stand = WorldFx.standCFrame(myPad())
-	-- over-the-shoulder: behind the player, looking over the capsule toward the portal
-	local camPos = stand.Position + (stand.Position - pcf.Position).Unit * 12 + Vector3.new(0, 9, 0) + stand.RightVector * 5
-	CameraRig.fixed(CFrame.lookAt(camPos, pcf.Position + Vector3.new(0, 3, 0) + (WorldFx.portalPos() - pcf.Position) * 0.15))
+	-- over-the-shoulder: behind and to the right of the player, looking past them at the portal
+	local camPos = spot.Position - spot.LookVector * 13 + Vector3.new(0, 7, 0) + spot.RightVector * 4.5
+	CameraRig.fixed(CFrame.lookAt(camPos, spot.Position + spot.LookVector * 30 + Vector3.new(0, 6, 0)))
 	CameraRig.setFov(64)
 	Hud.setBarVisible(true)
 	local c = Net.get("StartCharge"):InvokeServer()
@@ -368,16 +515,14 @@ local function startCharge()
 	end
 	charge = c
 	Hud.setSweet(c.center, c.width)
-	if c.tutorial then
-		Hud.toast(T("hint_hold"), 3)
-	end
 	-- the player may already have released while we waited for the server
 	while charge == c do
 		local elapsed = workspace:GetServerTimeNow() - c.t0
 		local pw = Formulas.needle(elapsed)
 		local sweet = Formulas.isPerfect(pw, c.center, c.width)
 		Hud.setNeedle(pw, sweet)
-		Flight.charge(cap, pcf, pw, sweet)
+		player:SetAttribute("ChargeP", pw)
+		Flight.charge(cap, spot, pw, sweet, handCF())
 		CameraRig.setFov(64 - pw * 8)
 		if not holding then
 			break
@@ -398,29 +543,49 @@ local function release()
 	charge = nil
 	local releaseAt = workspace:GetServerTimeNow()
 	local result = Net.get("Release"):InvokeServer(c.id, releaseAt)
+	player:SetAttribute("ChargeP", nil)
 	if not result then
 		cancel()
 		return
 	end
 	local cap = ensureCapsule()
-	capsule = nil -- this capsule flies away; a new one appears on the pad afterwards
+	capsule = nil -- this capsule flies away; a new one appears in your hand afterwards
 	if result.tutorial then
 		Hud.toast(T("signal_calibrated"), 3)
 	end
-	task.wait(0.12) -- let the throw pose start before the capsule leaves
-	local landPos = Flight.play(cap, padCF(), result)
+	-- the full-body throw plays right away here (the server's pose replicates to everyone else);
+	-- the capsule rides the hand through the forward swing and leaves at the release point
+	player:SetAttribute("Pose", "throw")
+	player:SetAttribute("PoseT", workspace:GetServerTimeNow())
+	Audio.play("throw_swing", { volume = 0.6, pitch = 0.9 })
+	local t = 0
+	while t < 0.2 do
+		t += RunService.RenderStepped:Wait()
+		local h = handCF()
+		if h then
+			cap:PivotTo(h)
+		end
+	end
+	local h = handCF()
+	local from = if h then CFrame.new(h.Position) * ((origin or padCF()) - (origin or padCF()).Position) else (origin or padCF())
+	scaleCapsule(cap, 1)
+	local landPos = Flight.play(cap, from, result)
 	Reveal.play(cap, landPos, result)
 	if cap.Parent then
 		cap:Destroy()
 	end
-	-- back home
+	-- back in the zone
 	CameraRig.reset()
 	setControls(true)
 	Hud.setFlightMode(false)
 	Hud.setBarVisible(false)
 	Hud.pulseEther()
-	ensureCapsule()
 	State.busy = false
+	if ready then
+		ensureCapsule()
+		Net.get("ThrowReady"):FireServer(true)
+		cameraBehind()
+	end
 	Hud.toast(T("flight_reward", { ether = Loc.short(result.flightEther), str = Loc.short(result.strengthGain) }), 3, Color3.fromRGB(60, 50, 110))
 	if math.floor(result.reachAfter) > math.floor(result.reachBefore) then
 		Hud.toast(T("reach_up", { v = Loc.group(math.floor(result.reachAfter)) }), 3, Color3.fromRGB(60, 120, 60))
@@ -460,13 +625,8 @@ local function isLaunchInput(input: InputObject): boolean
 		or input.UserInputType == Enum.UserInputType.MouseButton1
 end
 
--- Space / click only launch near your pad, so you can still jump and walk around the lobby.
--- The on-screen LAUNCH button always works (it takes you back to your pad).
-local function nearPad(): boolean
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	return root ~= nil and ((root :: BasePart).Position - WorldFx.standCFrame(myPad()).Position).Magnitude < 16
-end
-
+-- Space / click only charge inside the Throw Zone (touch uses the THROW button), so you can still jump
+-- and walk around the lobby.
 UserInputService.InputBegan:Connect(function(input, processed)
 	if UserInputService:GetFocusedTextBox() or Training.active then
 		return
@@ -474,13 +634,32 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if processed and input.UserInputType == Enum.UserInputType.MouseButton1 then
 		return
 	end
-	if isLaunchInput(input) and (State.busy or nearPad()) then
+	if isLaunchInput(input) and (State.busy or ready) then
 		onDown()
 	end
 end)
 UserInputService.InputEnded:Connect(function(input)
 	if isLaunchInput(input) then
 		onUp()
+	end
+end)
+
+-- zone watcher: enter/exit launch mode as you walk on and off the Throw Zone
+RunService.Heartbeat:Connect(function()
+	if State.busy then
+		return
+	end
+	local want = inZone() and not Training.active and not Panels.isOpen()
+	if want and not ready then
+		enterZone()
+	elseif not want and ready then
+		exitZone()
+	end
+	if ready and capsule and capsule.Parent then
+		local h = handCF()
+		if h then
+			capsule:PivotTo(h)
+		end
 	end
 end)
 

@@ -1,13 +1,12 @@
--- HUD v4 (v0.4): only what each moment needs, with big numbers.
---   Lobby: two short columns of big icon buttons (left: lab, sanctuary, bestiary, quests;
---   right: gym, portal, style), a settings button in the top-right corner, the active quest at
---   the top centre, the stat stack bottom-left (Ether, Strength, Luck, Pump) and LAUNCH bottom-right.
---   Charge: everything else hides; a segmented power thermometer sits next to the player with
---   the golden PERFECT zone, the precision target and a power read-out that rides the needle.
+-- HUD v4.1: only what each moment needs, with big numbers.
+--   Lobby: Bestiary and Shop on the left, Creatures and Quests on the right, settings in the
+--   top-right corner, the active quest at the top centre and the stat stack bottom-left (Ether,
+--   Strength, Ether per second). Facilities are used by walking up to them.
+--   Throw Zone (ready): the lobby HUD steps aside; Luck, the THROW button and a hint appear.
+--   Charge: a segmented power thermometer next to the player with the golden PERFECT zone, the
+--   precision target and a power read-out that rides the needle.
 --   Flight: a giant luck multiplier with the zone ribbon at the top, distance + track at the bottom.
---   Training: menus and LAUNCH hide (the training UI takes over); stats stay.
--- Public API is unchanged from v3 (Main, Flight, Reveal, Training and Panels call it).
-
+--   Training: everything hides except the Pump bar (the training UI takes over).
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Loc = require(Shared.Localization)
 local Formulas = require(Shared.Formulas)
@@ -27,7 +26,7 @@ local texts: { { label: TextLabel, key: string, params: any } } = {}
 local lobbyOnly: { GuiObject } = {} -- hidden in charge, flight and training
 local statsOnly: { GuiObject } = {} -- hidden in charge and flight
 
-local mode = { charge = false, flight = false, training = false, hidden = false, window = false }
+local mode = { charge = false, flight = false, training = false, hidden = false, window = false, ready = false }
 
 local function bind(label: TextLabel, key: string, params: any?)
 	label.Text = T(key, params)
@@ -42,21 +41,21 @@ Hud.callbacks = {
 }
 
 local MARGIN = 24
-local BTN = 86 -- menu button size (design px)
-local ROW = BTN + 34 -- button + caption
+local BTN = 104 -- menu button size (design px)
+local ROW = BTN + 40 -- button + caption
 
 local function badge(parent: GuiObject): Frame
 	local b = UI.frame(parent, {
-		size = UDim2.fromOffset(30, 30),
-		pos = UDim2.new(1, 6, 0, -10),
+		size = UDim2.fromOffset(34, 34),
+		pos = UDim2.new(1, 8, 0, -12),
 		anchor = Vector2.new(1, 0),
 		color = UI.RED,
-		radius = 15,
+		radius = 17,
 		strokeSize = 3,
 		z = 12,
 		name = "Badge",
 	})
-	UI.text(b, { text = "!", font = UI.TITLE, size = UDim2.fromScale(0.8, 0.8), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), max = 24, z = 13 })
+	UI.text(b, { text = "!", font = UI.TITLE, size = UDim2.fromScale(0.8, 0.8), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), max = 28, z = 13 })
 	b.Visible = false
 	return b
 end
@@ -67,7 +66,7 @@ local function menuButton(id: string, icon: string, key: string, pos: UDim2, anc
 	local holder = Instance.new("Frame")
 	holder.Name = "Menu_" .. id
 	holder.BackgroundTransparency = 1
-	holder.Size = UDim2.fromOffset(BTN + 16, ROW)
+	holder.Size = UDim2.fromOffset(BTN + 36, ROW)
 	holder.Position = pos
 	holder.AnchorPoint = anchor
 	holder.Parent = canvas
@@ -76,24 +75,25 @@ local function menuButton(id: string, icon: string, key: string, pos: UDim2, anc
 		pos = UDim2.new(0.5, 0, 0, 0),
 		anchor = Vector2.new(0.5, 0),
 		color = UI.THEME[id] or UI.BRAND,
-		radius = 24,
+		radius = 22,
 		strokeSize = 4,
-		depth = 6,
+		depth = 7,
 		z = 3,
 		name = "Button",
 		onClick = function()
 			Hud.callbacks.open(id)
 		end,
 	})
-	UI.icon(UI.face(b), icon, { size = UDim2.fromScale(0.78, 0.78), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 8 })
+	UI.pattern(UI.face(b), { step = 34, w = BTN, h = BTN, z = 5, transparency = 0.9 })
+	UI.icon(UI.face(b), icon, { size = UDim2.fromScale(0.84, 0.84), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 8 })
 	local cap = UI.text(holder, {
 		text = "",
 		font = UI.TITLE,
-		size = UDim2.new(1, 0, 0, 26),
+		size = UDim2.new(1, 0, 0, 32),
 		pos = UDim2.new(0.5, 0, 0, BTN + 8),
 		anchor = Vector2.new(0.5, 0),
-		max = 24,
-		min = 12,
+		max = UI.TYPE.h3,
+		min = 16,
 		strokeSize = 4,
 		z = 9,
 	})
@@ -108,92 +108,104 @@ function Hud.build(parent: Frame)
 	canvas = parent
 	refs.badges = {}
 
-	-- ---------------- menus: left column (2 x 2), right column (1 x 3) + settings
-	menuButton("lab", "capsule", "btn_lab", UDim2.fromOffset(MARGIN, 72), Vector2.new(0, 0))
-	menuButton("sanctuary", "sanctuary", "btn_sanctuary", UDim2.fromOffset(MARGIN + BTN + 34, 72), Vector2.new(0, 0))
-	menuButton("bestiary", "bestiary", "btn_bestiary", UDim2.fromOffset(MARGIN, 72 + ROW + 6), Vector2.new(0, 0))
-	menuButton("quests", "quests", "btn_quests", UDim2.fromOffset(MARGIN + BTN + 34, 72 + ROW + 6), Vector2.new(0, 0))
-	menuButton("gym", "gym", "btn_gym", UDim2.new(1, -MARGIN, 0, 72), Vector2.new(1, 0))
-	menuButton("portal", "portal", "btn_portal", UDim2.new(1, -MARGIN, 0, 72 + ROW + 6), Vector2.new(1, 0))
-	menuButton("style", "style", "btn_style", UDim2.new(1, -MARGIN - BTN - 30, 0, 72), Vector2.new(1, 0))
+	-- ---------------- menus: two big buttons on each side, settings in the top-right corner.
+	-- Facilities (gym, portal, style, lab counter) are used by walking up to them.
+	menuButton("bestiary", "bestiary", "btn_bestiary", UDim2.new(0, MARGIN - 8, 0.5, -ROW - 100), Vector2.new(0, 0))
+	menuButton("lab", "capsule", "btn_shop", UDim2.new(0, MARGIN - 8, 0.5, -90), Vector2.new(0, 0))
+	menuButton("sanctuary", "sanctuary", "btn_creatures", UDim2.new(1, -MARGIN + 8, 0.5, -ROW - 100), Vector2.new(1, 0))
+	menuButton("quests", "quests", "btn_quests", UDim2.new(1, -MARGIN + 8, 0.5, -90), Vector2.new(1, 0))
 	local gear = UI.button(canvas, {
-		size = UDim2.fromOffset(52, 52),
-		pos = UDim2.new(1, -MARGIN, 0, 10),
+		size = UDim2.fromOffset(64, 64),
+		pos = UDim2.new(1, -MARGIN, 0, 14),
 		anchor = Vector2.new(1, 0),
 		color = UI.THEME.settings,
-		radius = 26,
-		depth = 4,
+		radius = 18,
+		depth = 5,
 		z = 3,
 		name = "Settings",
 		onClick = function()
 			Hud.callbacks.open("settings")
 		end,
 	})
-	UI.icon(UI.face(gear), "settings", { size = UDim2.fromScale(0.78, 0.78), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 8 })
+	UI.icon(UI.face(gear), "settings", { size = UDim2.fromScale(0.8, 0.8), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 8 })
 	refs.btn_settings = gear
 	refs.badges.settings = badge(gear)
 	table.insert(lobbyOnly, gear)
 
-	-- ---------------- stat stack (bottom-left): Ether, Strength, Luck, Pump
+	-- ---------------- stat stack (bottom-left): Ether, Strength, Ether per second, big numbers
 	local stack = Instance.new("Frame")
 	stack.Name = "Stats"
 	stack.BackgroundTransparency = 1
-	stack.Size = UDim2.fromOffset(300, 262)
+	stack.Size = UDim2.fromOffset(330, 238)
 	stack.Position = UDim2.new(0, MARGIN + 12, 1, -MARGIN)
 	stack.AnchorPoint = Vector2.new(0, 1)
 	stack.Parent = canvas
 	table.insert(statsOnly, stack)
 	refs.stats = stack
-	local etherChip, ether, perSec, etherBubble = UI.statChip(stack, {
-		icon = "ether", color = Color3.fromRGB(150, 90, 255), size = UDim2.fromOffset(288, 70), height = 70,
-		pos = UDim2.fromOffset(0, 0), max = 46, name = "Ether",
+	local etherChip, ether, _, etherBubble = UI.statChip(stack, {
+		icon = "ether", color = Color3.fromRGB(150, 90, 255), size = UDim2.fromOffset(318, 80), height = 80,
+		pos = UDim2.fromOffset(0, 0), max = 64, sub = false, name = "Ether",
 	})
-	refs.ether, refs.perSec, refs.etherBubble, refs.etherChip = ether, perSec, etherBubble, etherChip
-	perSec.TextColor3 = Color3.fromRGB(170, 255, 170)
+	refs.ether, refs.etherBubble, refs.etherChip = ether, etherBubble, etherChip
 	local _, strength, reach = UI.statChip(stack, {
-		icon = "strength", color = Color3.fromRGB(255, 130, 40), size = UDim2.fromOffset(288, 70), height = 70,
-		pos = UDim2.fromOffset(0, 84), max = 46, name = "Strength",
+		icon = "strength", color = Color3.fromRGB(255, 130, 40), size = UDim2.fromOffset(318, 80), height = 80,
+		pos = UDim2.fromOffset(0, 92), max = 54, subMax = 20, name = "Strength",
 	})
 	refs.strength, refs.reach = strength, reach
-	local _, luck, streak = UI.statChip(stack, {
-		icon = "luck", color = Color3.fromRGB(40, 190, 80), size = UDim2.fromOffset(240, 58), height = 58,
-		pos = UDim2.fromOffset(0, 166), max = 36, subMax = 18, name = "Luck",
+	local _, perSec = UI.statChip(stack, {
+		icon = "sanctuary", color = Color3.fromRGB(50, 190, 90), size = UDim2.fromOffset(250, 58), height = 58,
+		pos = UDim2.fromOffset(4, 180), max = 42, sub = false, name = "PerSec",
 	})
-	refs.luck, refs.streak = luck, streak
+	refs.perSec = perSec
+	perSec.TextColor3 = Color3.fromRGB(200, 255, 190)
+
+	-- ---------------- context: Luck shows in the Throw Zone and while charging; Pump while training
+	local luckChip, luck, streak = UI.statChip(canvas, {
+		icon = "luck", color = Color3.fromRGB(40, 190, 80), size = UDim2.fromOffset(270, 70), height = 70,
+		pos = UDim2.new(0, MARGIN + 12, 1, -MARGIN), anchor = Vector2.new(0, 1), max = 50, subMax = 20, name = "Luck",
+	})
+	refs.luck, refs.streak, refs.luckChip = luck, streak, luckChip
 	local luckHit = Instance.new("TextButton")
 	luckHit.BackgroundTransparency = 1
 	luckHit.Text = ""
-	luckHit.Size = UDim2.fromOffset(240, 58)
-	luckHit.Position = UDim2.fromOffset(0, 166)
+	luckHit.Size = UDim2.fromScale(1, 1)
 	luckHit.ZIndex = 9
 	luckHit.Name = "LuckHit"
-	luckHit.Parent = stack
+	luckHit.Parent = luckChip
 	luckHit.Activated:Connect(function()
 		Audio.play("ui_click")
 		Hud.callbacks.open("odds")
 	end)
-	local pumpBack, setPump = UI.progress(stack, {
-		size = UDim2.fromOffset(210, 26),
-		pos = UDim2.fromOffset(30, 236),
+	local pumpHolder = Instance.new("Frame")
+	pumpHolder.Name = "PumpHolder"
+	pumpHolder.BackgroundTransparency = 1
+	pumpHolder.Size = UDim2.fromOffset(300, 44)
+	pumpHolder.Position = UDim2.new(0, MARGIN + 12, 1, -MARGIN)
+	pumpHolder.AnchorPoint = Vector2.new(0, 1)
+	pumpHolder.Parent = canvas
+	refs.pumpHolder = pumpHolder
+	local pumpBack, setPump = UI.progress(pumpHolder, {
+		size = UDim2.fromOffset(250, 34),
+		pos = UDim2.fromOffset(44, 5),
 		color = Color3.fromRGB(255, 70, 140),
 		z = 2,
-		max = 18,
+		max = 24,
 		name = "Pump",
 	})
 	refs.setPumpBar = setPump
-	UI.icon(pumpBack, "pump", { size = UDim2.fromOffset(38, 38), pos = UDim2.new(0, -30, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 6 })
+	UI.icon(pumpBack, "pump", { size = UDim2.fromOffset(50, 50), pos = UDim2.new(0, -44, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 6 })
 
 	-- ---------------- active quest (top centre, compact)
 	local qt = Instance.new("TextButton")
 	qt.Name = "QuestTracker"
 	qt.Text = ""
 	qt.AutoButtonColor = false
-	qt.Size = UDim2.fromOffset(380, 80)
-	qt.Position = UDim2.new(0.5, 0, 0, 10)
+	qt.Size = UDim2.fromOffset(420, 92)
+	qt.Position = UDim2.new(0.5, 0, 0, 12)
 	qt.AnchorPoint = Vector2.new(0.5, 0)
 	qt.BackgroundColor3 = UI.THEME.quests
 	qt.ZIndex = 3
-	UI.corner(qt, 20)
+	UI.corner(qt, 18)
 	UI.stroke(qt, 4, Color3.new(0, 0, 0), Enum.ApplyStrokeMode.Border)
 	UI.gradient(qt, UI.shade(UI.THEME.quests, 0.15), UI.shade(UI.THEME.quests, -0.35))
 	qt.Parent = canvas
@@ -202,31 +214,30 @@ function Hud.build(parent: Frame)
 		Audio.play("ui_click")
 		Hud.callbacks.open("quests")
 	end)
-	UI.icon(qt, "quests", { size = UDim2.fromOffset(54, 54), pos = UDim2.new(0, 10, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 4 })
-	refs.questTitle = UI.text(qt, { text = "", font = UI.TITLE, size = UDim2.new(1, -84, 0, 22), pos = UDim2.fromOffset(72, 7), alignX = Enum.TextXAlignment.Left, max = 21, strokeSize = 3, z = 4 })
-	refs.questText = UI.text(qt, { text = "", size = UDim2.new(1, -84, 0, 20), pos = UDim2.fromOffset(72, 29), alignX = Enum.TextXAlignment.Left, max = 19, z = 4 })
-	local qb, setQ = UI.progress(qt, { size = UDim2.new(1, -84, 0, 20), pos = UDim2.fromOffset(72, 52), color = UI.GREEN, z = 4, max = 15 })
+	UI.icon(qt, "quests", { size = UDim2.fromOffset(62, 62), pos = UDim2.new(0, 10, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 4 })
+	refs.questTitle = UI.text(qt, { text = "", font = UI.TITLE, size = UDim2.new(1, -92, 0, 28), pos = UDim2.fromOffset(80, 6), alignX = Enum.TextXAlignment.Left, max = 27, strokeSize = 4, z = 4 })
+	refs.questText = UI.text(qt, { text = "", size = UDim2.new(1, -92, 0, 24), pos = UDim2.fromOffset(80, 34), alignX = Enum.TextXAlignment.Left, max = 22, z = 4 })
+	local qb, setQ = UI.progress(qt, { size = UDim2.new(1, -92, 0, 22), pos = UDim2.fromOffset(80, 62), color = UI.GREEN, z = 4, max = 18 })
 	refs.questBar, refs.setQuest = qb, setQ
 	refs.questTracker = qt
 	qt.Visible = false
 
-	-- ---------------- LAUNCH (bottom right, thumb reach)
+	-- ---------------- THROW (only inside the Throw Zone; thumb reach on touch, also clickable)
 	local launch, launchLabel = UI.button(canvas, {
-		size = UDim2.fromOffset(230, 140),
+		size = UDim2.fromOffset(230, 150),
 		pos = UDim2.new(1, -MARGIN, 1, -MARGIN - 6),
 		anchor = Vector2.new(1, 1),
 		color = Color3.fromRGB(255, 110, 30),
-		radius = 40,
+		radius = 30,
 		strokeSize = 5,
 		depth = 8,
 		font = UI.TITLE,
-		max = 54,
-		textStroke = 5,
+		max = UI.TYPE.h1,
 		name = "Launch",
 	})
-	launchLabel.Position = UDim2.fromScale(0.5, 0.7)
-	launchLabel.Size = UDim2.fromScale(0.88, 0.38)
-	UI.icon(UI.face(launch), "launch", { size = UDim2.fromOffset(74, 74), pos = UDim2.fromScale(0.5, 0.33), anchor = Vector2.new(0.5, 0.5), z = 8 })
+	launchLabel.Position = UDim2.fromScale(0.5, 0.72)
+	launchLabel.Size = UDim2.fromScale(0.9, 0.42)
+	UI.icon(UI.face(launch), "launch", { size = UDim2.fromOffset(78, 78), pos = UDim2.fromScale(0.5, 0.32), anchor = Vector2.new(0.5, 0.5), z = 8 })
 	bind(launchLabel, "launch")
 	UI.shine(launch, 3)
 	launch.InputBegan:Connect(function(input)
@@ -240,6 +251,17 @@ function Hud.build(parent: Frame)
 		end
 	end)
 	refs.launch = launch
+	-- "hold to charge" hint over the player while standing in the zone
+	refs.readyHint = UI.text(canvas, {
+		text = "",
+		font = UI.TITLE,
+		size = UDim2.fromOffset(760, 54),
+		pos = UDim2.new(0.5, 0, 0, 120),
+		anchor = Vector2.new(0.5, 0),
+		max = UI.TYPE.h2,
+		z = 6,
+	})
+	bind(refs.readyHint, if UI.isTouch then "throw_enter_touch" else "throw_enter")
 
 	-- ---------------- charge: power thermometer next to the player (screen centre-right)
 	local charge = Instance.new("Frame")
@@ -489,24 +511,25 @@ local function apply()
 		for _, g in statsOnly do
 			g.Visible = false
 		end
-		refs.launch.Visible = false
-		refs.questTracker.Visible = false
-		refs.charge.Visible = false
-		refs.flight.Visible = false
-		refs.toasts.Visible = false
-		refs.banner.Visible = false
+		for _, k in { "launch", "questTracker", "charge", "flight", "toasts", "banner", "luckChip", "pumpHolder", "readyHint" } do
+			refs[k].Visible = false
+		end
 		return
 	end
 	refs.toasts.Visible = true
 	local busy = mode.charge or mode.flight or mode.window
+	local throwing = mode.ready or mode.charge
 	for _, g in lobbyOnly do
-		g.Visible = not (busy or mode.training)
+		g.Visible = not (busy or mode.training or mode.ready)
 	end
 	for _, g in statsOnly do
-		g.Visible = not busy
+		g.Visible = not (busy or mode.training or mode.ready)
 	end
-	refs.launch.Visible = not (mode.flight or mode.training or mode.window)
-	refs.questTracker.Visible = refs.questHas == true and not (busy or mode.training)
+	refs.launch.Visible = throwing and not (mode.flight or mode.training or mode.window)
+	refs.readyHint.Visible = mode.ready and not (mode.charge or mode.flight or mode.window)
+	refs.luckChip.Visible = throwing and not (mode.flight or mode.window or mode.training)
+	refs.pumpHolder.Visible = mode.training and not mode.window
+	refs.questTracker.Visible = refs.questHas == true and not (busy or mode.training or mode.ready)
 	refs.charge.Visible = mode.charge and not mode.flight
 	refs.flight.Visible = mode.flight
 end
@@ -617,6 +640,19 @@ function Hud.setFlightMode(on: boolean)
 		refs.zoneName.Text = ""
 	end
 	apply()
+end
+
+-- Standing in the Throw Zone: the lobby HUD steps aside for the throw controls and Luck.
+function Hud.setReadyMode(on: boolean)
+	if mode.ready ~= on then
+		mode.ready = on
+		if on then
+			UI.pop(refs.readyHint, 0.6)
+			UI.pop(refs.luckChip, 0.7)
+			UI.pop(refs.launch, 0.7)
+		end
+		apply()
+	end
 end
 
 -- Hide the launch controls and menus while training (the training UI takes the screen).
