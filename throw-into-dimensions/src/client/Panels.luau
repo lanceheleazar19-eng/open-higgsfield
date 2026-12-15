@@ -567,7 +567,8 @@ local function portal()
 		local isOpen = i <= unlocked
 		local cap = Config.Capsules[i]
 		local col = if cap then UI.rgb(cap.color) else UI.THEME.portal
-		local here = i == 1
+		local here = i == State.dimIndex()
+		local playable = isOpen and i <= Config.PlayableDimensions
 		local card, art = UI.productCard(list, {
 			color = if isOpen or i == unlocked + 1 then col else col:Lerp(Color3.fromRGB(90, 86, 120), 0.6),
 			title = T("dim_" .. dim.id),
@@ -582,15 +583,32 @@ local function portal()
 		UI.icon(art, if isOpen or i == unlocked + 1 then "portal" else "lock", { size = UDim2.fromOffset(100, 100), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 15 })
 		local sub
 		if here then
-			sub = T("portal_here", { best = Loc.group(math.floor(p.bestDistance or 0)), len = Config.Dimension.length })
+			sub = T("portal_here", { best = Loc.group(math.floor(p.bestDistance or 0)), len = Loc.group(Config.dimDef(i).length) })
+		elseif playable then
+			sub = T("portal_travel_sub", { v = Loc.group(dim.incomeMult) })
 		elseif isOpen then
 			sub = T("portal_unlocked_soon")
 		else
 			sub = T("portal_income", { v = Loc.group(dim.incomeMult) })
 		end
 		label(card, sub, UDim2.new(1, -18, 0, 50), UDim2.fromOffset(9, 180), { max = 19, wrap = true, z = 14, color = Color3.fromRGB(255, 244, 210) })
-		if i == unlocked + 1 then
-			local reached = (p.bestDistance or 0) >= Config.Dimension.length and unlocked == 1
+		if playable and not here then
+			cardButton(card, {
+				text = T("portal_travel"),
+				icon = "portal",
+				color = GREEN,
+				max = 26,
+				onClick = function()
+					if shop("travel", i) then
+						Hud.banner(T("travel_done", { dim = T("dim_" .. dim.id) }), UI.CYAN, 2.2)
+						closeCurrent(true)
+					end
+				end,
+			})
+		elseif i == unlocked + 1 then
+			local prev = Config.DimDefs[unlocked]
+			local barrier = p.barrier or {}
+			local reached = barrier[tostring(unlocked)] == true or (unlocked == 1 and (p.bestDistance or 0) >= (prev and prev.length or 1000))
 			cardButton(card, {
 				text = T("portal_key_short", { cost = Loc.short(dim.keyCost) }),
 				icon = "key",
@@ -609,22 +627,52 @@ local function portal()
 end
 
 -- ---------------------------------------------------------------- Bestiary
+local bestiaryDim: number? = nil
 local function bestiary()
 	local _, body = openWindow("bestiary", "bestiary_title", Vector2.new(1000, 620))
 	local bes = profile().bestiary or {}
+	local open = math.min(profile().unlocked or 1, Config.PlayableDimensions)
+	local shownDim = math.clamp(bestiaryDim or State.dimIndex(), 1, open)
+	-- one page per dimension you can visit; the Anomalies show on every page
+	local list = {}
 	local found = 0
-	for _ in bes do
-		found += 1
+	for _, def in Config.Creatures do
+		if def.dim == shownDim or def.dim == 0 then
+			table.insert(list, def)
+			if bes[def.id] then
+				found += 1
+			end
+		end
 	end
 	local entries = Progress.metric({ bestiary = bes }, "entries")
-	label(body, T("bestiary_progress", { n = found, total = #Config.Creatures }) .. "  ·  " .. T("bestiary_entries", { n = entries, total = Progress.entriesMax }), UDim2.new(1, 0, 0, 34), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = UI.TYPE.h3, font = UI.TITLE })
+	local headW = if open > 1 then -380 else 0
+	if open > 1 then
+		local tabs = {}
+		for i = 1, open do
+			table.insert(tabs, { id = i, text = T("dim_" .. Config.Dimensions[i].id) })
+		end
+		UI.tabs(body, {
+			tabs = tabs,
+			selected = shownDim,
+			width = 180,
+			max = 20,
+			size = UDim2.fromOffset(370, 50),
+			pos = UDim2.new(1, -370, 0, 0),
+			color = UI.THEME.bestiary or UI.GOLD,
+			onSelect = function(id)
+				bestiaryDim = id
+				bestiary()
+			end,
+		})
+	end
+	label(body, T("bestiary_progress", { n = found, total = #list }) .. "  ·  " .. T("bestiary_entries", { n = entries, total = Progress.entriesMax }), UDim2.new(1, headW, 0, 34), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = UI.TYPE.h3, font = UI.TITLE })
 	label(body, T("bestiary_hint"), UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 34), { alignX = Enum.TextXAlignment.Left, max = 18, color = Color3.fromRGB(255, 225, 235) })
 	local grid = Instance.new("ScrollingFrame")
 	grid.BackgroundTransparency = 1
 	grid.BorderSizePixel = 0
 	grid.ScrollBarThickness = 8
 	grid.AutomaticCanvasSize = Enum.AutomaticSize.None
-	grid.CanvasSize = UDim2.fromOffset(0, math.ceil(#Config.Creatures / 5) * 266 + 24)
+	grid.CanvasSize = UDim2.fromOffset(0, math.ceil(#list / 5) * 266 + 24)
 	grid.Position = UDim2.fromOffset(0, 62)
 	grid.Size = UDim2.new(1, 0, 1, -62)
 	grid.ZIndex = 12
@@ -638,7 +686,7 @@ local function bestiary()
 	layout.CellPadding = UDim2.fromOffset(10, 16)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = grid
-	for i, def in Config.Creatures do
+	for i, def in list do
 		local e = bes[def.id]
 		local rcolor = rarityColor(def.rarity)
 		local cell, art = UI.productCard(grid, {
@@ -654,7 +702,7 @@ local function bestiary()
 		viewport(art, def.id, e == nil, UDim2.new(1, -6, 1, -6), UDim2.fromOffset(3, 3), 14)
 		local info = if e
 			then T("bestiary_found", { n = e.count }) .. " · " .. T("bestiary_best", { v = Loc.decimal(e.bestMetres, 1) })
-			else T("one_in", { n = Loc.group(math.floor(1 / (Odds.rarityTable(1)[def.rarity] / #Config.CreaturesByRarity[def.rarity]) + 0.5)) })
+			else T("one_in", { n = Loc.group(math.floor(1 / (Odds.rarityTable(1)[def.rarity] / #Odds.pool(def.rarity, shownDim)) + 0.5)) })
 		label(cell, info, UDim2.new(1, -12, 0, 22), UDim2.fromOffset(6, 214), { max = 17 })
 		if e then
 			local tip = Instance.new("TextButton")
@@ -697,7 +745,7 @@ local function odds()
 	label(body, T("odds_luck", { v = Loc.decimal(base, 2) }), UDim2.new(1, -270, 0, 34), UDim2.fromOffset(266, 32), { alignX = Enum.TextXAlignment.Left, max = 18, wrap = true })
 	-- zone headers: one coloured chip per zone of the course
 	local NAME_W = 0.2
-	local zones = Config.Dimension.zones
+	local zones = State.dim().zones
 	local colW = (1 - NAME_W) / #zones
 	for zi, z in zones do
 		local chip = UI.frame(body, { size = UDim2.new(colW, -8, 0, 46), pos = UDim2.new(NAME_W + (zi - 1) * colW, 4, 0, 80), color = UI.rgb(z.color):Lerp(Color3.new(0, 0, 0), 0.25), radius = 12, strokeSize = 3, z = 12 })
@@ -928,11 +976,11 @@ local function showcaseResult(sel)
 	end
 	local c = Odds.rollCreature(function()
 		return rng:NextNumber()
-	end, 1, false, force, nil)
-	c.income = Formulas.income(c.rarity, c.sizeMult, c.mutationMult)
+	end, 1, false, force, nil, nil, State.dimIndex())
+	c.income = Formulas.income(c.rarity, c.sizeMult, c.mutationMult, c.species)
 	c.isNew = sel.isNew
 	c.pity = sel.pity
-	return { creature = c, stored = "placed", showcase = true }
+	return { creature = c, stored = "placed", showcase = true, dim = State.dimIndex() }
 end
 
 local function playShowcase(list)
@@ -1047,7 +1095,7 @@ local function dev()
 			devSel.species = nil
 			dev()
 		end, devSel.species == nil } }
-		for _, c in Config.CreaturesByRarity[devSel.rarity] or {} do
+		for _, c in Odds.pool(devSel.rarity, State.dimIndex()) or {} do
 			table.insert(sp, { c.id, function()
 				devSel.species = c.id
 				dev()

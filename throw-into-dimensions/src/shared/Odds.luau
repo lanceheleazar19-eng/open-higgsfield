@@ -58,8 +58,14 @@ function Odds.nextPity(pity: { [string]: number }?, rarity: string): { [string]:
 	return out
 end
 
-function Odds.rollSpecies(rng: () -> number, rarity: string)
-	local list = Config.CreaturesByRarity[rarity]
+local function pool(rarity: string, dim: number?): { any }
+	local by = dim and Config.CreaturesByDim[dim]
+	return (by and by[rarity]) or Config.CreaturesByDim[1][rarity] or Config.CreaturesByRarity[rarity]
+end
+Odds.pool = pool
+
+function Odds.rollSpecies(rng: () -> number, rarity: string, dim: number?)
+	local list = pool(rarity, dim)
 	return list[math.clamp(math.floor(rng() * #list) + 1, 1, #list)]
 end
 
@@ -116,16 +122,16 @@ end
 -- known = the player's bestiary ([species] = entry): a guaranteed (pity) creature is a species of
 -- that rarity the player has not discovered yet when one is left, so a guarantee is never a repeat
 -- while there is something new to give.
-function Odds.rollCreature(rng: () -> number, luck: number, perfect: boolean, force: { [string]: string }?, pity: { [string]: number }?, known: { [string]: any }?)
+function Odds.rollCreature(rng: () -> number, luck: number, perfect: boolean, force: { [string]: string }?, pity: { [string]: number }?, known: { [string]: any }?, dim: number?)
 	local rarity = (force and force.rarity) or Odds.rollRarity(rng, luck)
 	local pityHit = false
 	if not (force and (force.rarity or force.species)) then
 		rarity, pityHit = Odds.applyPity(rarity, pity)
 	end
-	local species = Odds.rollSpecies(rng, rarity)
+	local species = Odds.rollSpecies(rng, rarity, dim)
 	if pityHit and known then
 		local missing = {}
-		for _, c in Config.CreaturesByRarity[rarity] do
+		for _, c in pool(rarity, dim) do
 			if known[c.id] == nil then
 				table.insert(missing, c)
 			end
@@ -156,7 +162,7 @@ function Odds.rollCreature(rng: () -> number, luck: number, perfect: boolean, fo
 	end
 	local scale = size.scale[1] + (size.scale[2] - size.scale[1]) * u
 	local pRarity = Odds.rarityTable(luck)[rarity]
-	local pSpecies = pRarity / #Config.CreaturesByRarity[rarity]
+	local pSpecies = pRarity / #pool(rarity, dim)
 	local p = pSpecies * size.p * mutation.p
 	return {
 		species = species.id,

@@ -79,7 +79,37 @@ Config.Dimension = {
 	},
 	nextDimension = "BuccaneerSeas",
 	nextKeyCost = 100000,
+	index = 1,
+	start = 0, -- metres where the course begins
+	scale = 1, -- metres of throw per stud of course
+	courseX = 0, -- where the course is built in the place (studs)
 }
+
+-- ---------------------------------------------------------------- Buccaneer Seas (D2, GDD 5.2-5.4)
+-- Throws here run from 1,000 to 6,000 m (GDD 3.5), drawn on a 1,000-stud ocean course 5 m per stud.
+Config.Seas = {
+	id = "BuccaneerSeas",
+	index = 2,
+	length = 6000,
+	start = 1000,
+	scale = 5,
+	courseX = 1400,
+	incomeMult = 15,
+	water = true, -- the landing is under the sea
+	zones = {
+		{ id = "CoralReef", from = 0, to = 2000, luck = 1, color = { 64, 224, 208 } },
+		{ id = "TreasureCove", from = 2000, to = 3000, luck = 1.5, color = { 255, 201, 60 } },
+		{ id = "ShipwreckGraveyard", from = 3000, to = 4000, luck = 2.5, color = { 160, 120, 80 } },
+		{ id = "FogSea", from = 4000, to = 5000, luck = 4, color = { 150, 170, 200 } },
+		{ id = "EyeOfTheMaelstrom", from = 5000, to = 6000, luck = 6, color = { 80, 140, 255 } },
+	},
+}
+-- playable dimensions by index; Config.Dimension stays Primordial Isle for code that has no player
+Config.DimDefs = { Config.Dimension, Config.Seas }
+Config.DimDefById = { PrimordialIsle = Config.Dimension, BuccaneerSeas = Config.Seas }
+function Config.dimDef(i: number?): any
+	return Config.DimDefs[i or 1] or Config.Dimension
+end
 
 -- ---------------------------------------------------------------- Creatures C01-C10 (GDD 6.7)
 -- height = metres at scale 1 (shown on the card and used for records); model = key in Generated/CreatureModels
@@ -95,15 +125,39 @@ Config.Creatures = {
 	{ id = "Volcanorex", rarity = "Legendary", height = 6.5, archetype = "BigBiped" },
 	{ id = "Brontowhisper", rarity = "Mythic", height = 12, archetype = "BigQuadruped" },
 	-- A1 (GDD 6.6): Anomalies appear in every dimension
-	{ id = "The Watcher", rarity = "Anomaly", height = 3.2, archetype = "Floater" },
+	{ id = "The Watcher", rarity = "Anomaly", height = 3.2, archetype = "Floater", dim = 0 },
+	-- Buccaneer Seas C11-C20 (GDD 6.7)
+	{ id = "Barnacrab", rarity = "Common", height = 0.7, archetype = "Crab", dim = 2 },
+	{ id = "Puffcannon", rarity = "Common", height = 0.8, archetype = "Puffer", dim = 2 },
+	{ id = "Gullbeard", rarity = "Uncommon", height = 1.1, archetype = "Flyer", dim = 2 },
+	{ id = "Sharkhook", rarity = "Uncommon", height = 1.9, archetype = "Swimmer", dim = 2 },
+	{ id = "Lanternjelly", rarity = "Rare", height = 1.4, archetype = "Jelly", dim = 2 },
+	{ id = "Anchor Turtle", rarity = "Rare", height = 1.7, archetype = "Quadruped", dim = 2 },
+	{ id = "Sirenfish", rarity = "Epic", height = 3.2, archetype = "Serpent", dim = 2 },
+	{ id = "Bonewhale", rarity = "Epic", height = 14, archetype = "Whale", dim = 2 },
+	{ id = "Inkmaw", rarity = "Legendary", height = 9, archetype = "Tentacles", dim = 2 },
+	{ id = "Maelstrom Serpent", rarity = "Mythic", height = 24, archetype = "BigSerpent", dim = 2 },
 }
 Config.CreatureById = {} :: { [string]: any }
 Config.CreaturesByRarity = {} :: { [string]: { any } }
+-- per dimension (Anomalies, dim 0, belong to every dimension)
+Config.CreaturesByDim = {} :: { [number]: { [string]: { any } } }
 for i, c in Config.Creatures do
 	c.index = i
+	c.dim = c.dim or 1
 	Config.CreatureById[c.id] = c
 	Config.CreaturesByRarity[c.rarity] = Config.CreaturesByRarity[c.rarity] or {}
 	table.insert(Config.CreaturesByRarity[c.rarity], c)
+end
+for d = 1, 2 do
+	local by = {}
+	for _, c in Config.Creatures do
+		if c.dim == d or c.dim == 0 then
+			by[c.rarity] = by[c.rarity] or {}
+			table.insert(by[c.rarity], c)
+		end
+	end
+	Config.CreaturesByDim[d] = by
 end
 
 -- ---------------------------------------------------------------- Launch bar (GDD 3.2)
@@ -212,7 +266,7 @@ Config.Sanctuary = {
 }
 
 -- ---------------------------------------------------------------- Dimensions and keys (GDD 4, 10)
--- Only Primordial Isle is playable in this build; the D2 key already unlocks D2 equipment and Mk II.
+-- Primordial Isle and Buccaneer Seas are playable; the portal sends you to any dimension you unlocked.
 Config.Dimensions = {
 	{ id = "PrimordialIsle", keyCost = 0, incomeMult = 1 },
 	{ id = "BuccaneerSeas", keyCost = 100000, incomeMult = 15 },
@@ -221,7 +275,7 @@ Config.Dimensions = {
 	{ id = "OlympusHeights", keyCost = 100e9, incomeMult = 50000 },
 	{ id = "StarfallVoid", keyCost = 6e12, incomeMult = 800000 },
 }
-Config.PlayableDimensions = 1
+Config.PlayableDimensions = 2
 
 Config.SaveIntervalSeconds = 60
 

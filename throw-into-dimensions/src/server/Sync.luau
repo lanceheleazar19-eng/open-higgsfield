@@ -72,12 +72,14 @@ function Sync.snapshot(player: Player)
 		bestTier = Sync.bestTier(d),
 		tracks = d.tracks,
 		unlocked = d.unlocked,
+		dimension = d.dimension or 1,
 		slots = d.slots,
 		creatures = d.creatures,
 		launches = d.launches,
 		perfects = d.perfects,
 		streak = d.streak,
 		bestDistance = d.bestDistance,
+		barrier = d.barrier or {},
 		target = d.target and d.target.m,
 		records = {
 			bestStreak = d.bestStreak,
@@ -115,6 +117,7 @@ function Sync.attributes(player: Player)
 	end
 	player:SetAttribute("Sanctuary", HttpService:JSONEncode(slim))
 	player:SetAttribute("Capsule", d.capsule)
+	player:SetAttribute("Dimension", d.dimension or 1)
 	player:SetAttribute("Strength", d.strength)
 	player:SetAttribute("BestDistance", d.bestDistance)
 	player:SetAttribute("BullseyeBest", d.stats and d.stats.bestBullseyeStreak or 0)

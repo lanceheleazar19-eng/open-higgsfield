@@ -426,18 +426,8 @@ function Hud.build(parent: Frame)
 		z = 3,
 	})
 	local track = UI.frame(flight, { size = UDim2.fromOffset(640, 22), pos = UDim2.new(0.5, 0, 1, -40), anchor = Vector2.new(0.5, 0), color = Color3.fromRGB(30, 26, 50), radius = 11, strokeSize = 4, z = 3 })
-	for i, z in Config.Dimension.zones do
-		UI.frame(track, {
-			size = UDim2.new(1 / #Config.Dimension.zones, -2, 1, -6),
-			pos = UDim2.new((i - 1) / #Config.Dimension.zones, 1, 0, 3),
-			color = UI.rgb(z.color),
-			transparency = 0.1,
-			radius = 8,
-			stroke = false,
-			z = 4,
-		})
-	end
 	refs.track = track
+	Hud.zoneStrip(Config.Dimension)
 	refs.reachMark = UI.frame(track, { size = UDim2.fromOffset(8, 38), pos = UDim2.fromScale(0.25, 0.5), anchor = Vector2.new(0.5, 0.5), color = Color3.new(1, 1, 1), radius = 4, strokeSize = 3, z = 5, name = "Reach" })
 	refs.bestMark = UI.frame(track, { size = UDim2.fromOffset(8, 38), pos = UDim2.fromScale(0, 0.5), anchor = Vector2.new(0.5, 0.5), color = UI.GOLD, radius = 4, strokeSize = 3, z = 5, name = "Best" })
 	refs.bestMark.Visible = false
@@ -566,11 +556,41 @@ function Hud.refresh(p)
 	refs.luck.Text = "×" .. Loc.decimal(base, 2)
 	refs.streak.Text = if (p.streak or 0) > 0 then T("streak", { n = p.streak }) else T("luck_word")
 	refs.streak.TextColor3 = if (p.streak or 0) > 0 then Color3.fromRGB(255, 220, 120) else Color3.new(1, 1, 1)
-	refs.reachMark.Position = UDim2.fromScale(math.clamp((p.reach or 0) / Config.Dimension.length, 0, 1), 0.5)
+	local dim = State.dim()
+	Hud.zoneStrip(dim)
+	refs.reachMark.Position = UDim2.fromScale(Formulas.courseFrac(p.reach or 0, dim), 0.5)
 	local best = p.bestDistance or 0
-	refs.bestMark.Visible = best > 0
-	refs.bestMark.Position = UDim2.fromScale(math.clamp(best / Config.Dimension.length, 0, 1), 0.5)
+	refs.bestMark.Visible = best > dim.start
+	refs.bestMark.Position = UDim2.fromScale(Formulas.courseFrac(best, dim), 0.5)
 	Hud.updateTarget(p)
+end
+
+-- the coloured zone strip of the flight bar, for the dimension you are throwing into
+local stripDim = nil
+function Hud.zoneStrip(dim)
+	if stripDim == dim or not refs.track then
+		return
+	end
+	stripDim = dim
+	for _, c in refs.track:GetChildren() do
+		if c.Name == "Zone" then
+			c:Destroy()
+		end
+	end
+	for _, z in dim.zones do
+		local a = Formulas.courseFrac(math.max(z.from, dim.start), dim)
+		local b = Formulas.courseFrac(z.to, dim)
+		UI.frame(refs.track, {
+			size = UDim2.new(b - a, -2, 1, -6),
+			pos = UDim2.new(a, 1, 0, 3),
+			color = UI.rgb(z.color),
+			transparency = 0.1,
+			radius = 8,
+			stroke = false,
+			z = 4,
+			name = "Zone",
+		})
+	end
 end
 
 -- power needed to land at `m` without PERFECT (Formulas.distance: reach x (0.55 + 0.45 x power))
@@ -591,7 +611,7 @@ function Hud.updateTarget(p)
 	refs.targetBand.Size = UDim2.new(1.25, 0, math.max(hi - lo, 0.025), 0)
 	refs.targetBand.Visible = mode.charge
 	refs.targetLabel.Text = T("target_hud", { m = Loc.group(m) })
-	refs.targetTick.Position = UDim2.fromScale(math.clamp(m / Config.Dimension.length, 0, 1), -0.4)
+	refs.targetTick.Position = UDim2.fromScale(Formulas.courseFrac(m, State.dim()), -0.4)
 end
 
 -- The charge read-outs. While on, the lobby HUD steps aside (only the thermometer and LAUNCH,
@@ -668,7 +688,7 @@ function Hud.setDistance(m: number)
 		UI.punch(refs.distance, 0.12)
 	end
 	lastMetres = m
-	refs.flightDot.Position = UDim2.fromScale(math.clamp(m / Config.Dimension.length, 0, 1), 0.5)
+	refs.flightDot.Position = UDim2.fromScale(Formulas.courseFrac(m, State.dim()), 0.5)
 end
 
 function Hud.setSpeed(kmh: number)

@@ -111,13 +111,26 @@ local function onShop(player: Player, kind: any, id: any, n: any)
 				reason = "shop_no_ether"
 			end
 		end
+	elseif kind == "travel" and type(id) == "number" then
+		-- the portal takes you to any playable dimension you unlocked; the precision target resets
+		local i = math.floor(id)
+		if i >= 1 and i <= math.min(d.unlocked, Config.PlayableDimensions) then
+			d.dimension = i
+			d.target = nil
+			player:SetAttribute("Dimension", i)
+			ok = true
+		else
+			reason = "travel_locked"
+		end
 	elseif kind == "key" then
 		-- the key of the next dimension: you must have reached the Barrier of the current one
 		local nextDim = d.unlocked + 1
 		local dim = Config.Dimensions[nextDim]
 		if dim then
-			-- only Primordial Isle is playable in this build, so only its Barrier can be reached
-			local reachedBarrier = d.unlocked == 1 and d.bestDistance >= Config.Dimension.length
+			-- you must have broken through the Barrier of the last dimension you unlocked, there
+			local cur = Config.DimDefs[d.unlocked]
+			local reachedBarrier = cur ~= nil
+				and ((d.barrier and d.barrier[tostring(d.unlocked)]) or (d.unlocked == 1 and d.bestDistance >= cur.length))
 			if not reachedBarrier then
 				reason = "key_need_barrier"
 			elseif spend(d, dim.keyCost) then

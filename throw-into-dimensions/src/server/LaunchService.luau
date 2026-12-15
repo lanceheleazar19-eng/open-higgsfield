@@ -88,7 +88,16 @@ local function onRelease(player: Player, id: string, clientTime: number)
 
 	local distance = Formulas.distance(power, perfect, d.strength)
 	local strengthBefore = d.strength
-	local zone, overcharge, landAt = Formulas.landing(distance, d.tracks.Range)
+	-- the dimension you travelled to through the portal (only one you have unlocked)
+	local dimIndex = math.clamp(d.dimension or 1, 1, math.min(d.unlocked, Config.PlayableDimensions))
+	local dim = Config.dimDef(dimIndex)
+	-- past the first world the portal itself carries the capsule to the start of the course
+	distance = math.max(distance, Formulas.dimFloor(dim))
+	local zone, overcharge, landAt = Formulas.landing(distance, d.tracks.Range, dim)
+	if distance >= dim.length then
+		d.barrier = d.barrier or {}
+		d.barrier[tostring(dimIndex)] = true
+	end
 	if perfect then
 		d.streak += 1
 		d.perfects += 1
@@ -98,23 +107,23 @@ local function onRelease(player: Player, id: string, clientTime: number)
 	d.bestStreak = math.max(d.bestStreak, d.streak)
 	ProgressService.ensure(d, player)
 	local boost = ProgressService.consumeLuckBoost(d)
-	local luck = Formulas.luck(zone, d.tracks.Power, overcharge, d.streak) * boost
+	local luck = Formulas.luck(zone, d.tracks.Power, overcharge, d.streak, nil, dim) * boost
 
 	local force = Sync.devForce[player]
 	if tutorial then
 		force = { species = Config.Launch.tutorialCreature, size = "Normal", mutation = "None" }
 	end
-	local creature = Odds.rollCreature(roll, luck, perfect, force, if tutorial then nil else d.pity, d.bestiary)
+	local creature = Odds.rollCreature(roll, luck, perfect, force, if tutorial then nil else d.pity, d.bestiary, dimIndex)
 	d.pity = Odds.nextPity(d.pity, creature.rarity)
 	d.stats.found[creature.rarity] = (d.stats.found[creature.rarity] or 0) + 1
 	if force and not tutorial then
 		Sync.devForce[player] = nil
 	end
-	creature.income = Formulas.income(creature.rarity, creature.sizeMult, creature.mutationMult)
+	creature.income = Formulas.income(creature.rarity, creature.sizeMult, creature.mutationMult, creature.species, dim)
 	creature.isNew = recordBestiary(d, creature)
 
 	-- rewards: flight Ether, passive training (5 reps of your best equipment) and +1 Pump
-	local flight = Formulas.flightEther(zone)
+	local flight = Formulas.flightEther(zone, dim)
 	d.ether += flight
 	local eq, plates = Sync.bestEquipment(d)
 	local strengthGain = Config.Strength.launchReps * Formulas.repBase(eq, plates)
@@ -203,7 +212,7 @@ local function onRelease(player: Player, id: string, clientTime: number)
 		end
 	end
 	if not d.target and d.launches >= Config.Target.unlockLaunches then
-		local m = Formulas.targetPick(roll, d.strength)
+		local m = Formulas.targetPick(roll, d.strength, dim)
 		d.target = if m then { m = m, misses = 0 } else nil
 	end
 	if target then
@@ -213,6 +222,7 @@ local function onRelease(player: Player, id: string, clientTime: number)
 	task.defer(ProgressService.check, player)
 	return {
 		power = power,
+		dim = dimIndex,
 		perfect = perfect,
 		streak = d.streak,
 		distance = distance,

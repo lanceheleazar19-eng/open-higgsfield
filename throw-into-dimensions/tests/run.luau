@@ -179,7 +179,7 @@ do
 	local pc = Odds.rollCreature(function() return 0.999 end, 1, false, nil, { Epic = 59, Legendary = 0 })
 	check("rollCreature applies pity", pc.rarity == "Epic" and pc.pity == true)
 	-- smart pity: a guarantee gives an undiscovered species of that rarity while one is left
-	local epics = Config.CreaturesByRarity.Epic
+	local epics = Config.CreaturesByDim[1].Epic
 	for trial = 1, 20 do
 		-- the species roll itself would land on any Epic; the guarantee must still be the missing one
 		local seed = trial * 7919
@@ -284,6 +284,53 @@ do
 		local r = Progress.dailyReward(lvl)
 		check("daily reward grows " .. lvl, r > prev)
 		prev = r
+	end
+end
+
+-- ------------------------------------------------------------ Buccaneer Seas (dimension 2)
+do
+	local seas = Config.dimDef(2)
+	check("dim 2 is the Seas", seas.id == "BuccaneerSeas" and seas.incomeMult == 15)
+	check("dim 2 zones cover the course", seas.zones[#seas.zones].to == seas.length and #seas.zones == 5)
+	check("dim floor", Formulas.dimFloor(seas) > seas.start and Formulas.dimFloor(Config.Dimension) == 0)
+	local sz, _, at = Formulas.landing(4500, 1, seas)
+	check("seas landing zone", seas.zones[sz].id == "FogSea" and at == 4500, sz)
+	local zb, sover = Formulas.landing(9000, 5, seas)
+	check("seas barrier overcharge", zb == 5 and sover > 1)
+	check("course frac seas", math.abs(Formulas.courseFrac(3500, seas) - 0.5) < 1e-9)
+	check("course stud seas", Formulas.courseStud(1000, seas) == 0 and Formulas.courseStud(6000, seas) == 1000)
+	check("course frac d1", Formulas.courseFrac(500) == 0.5)
+	check("seas luck by its own zones", Formulas.luck(5, 1, 1, 0, nil, seas) >= Formulas.luck(1, 1, 1, 0, nil, seas))
+	for _, rar in Config.Rarities do
+		local list = Odds.pool(rar.id, 2)
+		local only = #list > 0
+		for _, c in list do
+			only = only and (c.dim == 2 or c.dim == 0)
+		end
+		check("seas pool " .. rar.id, only)
+		for _, c in Odds.pool(rar.id, 1) do
+			check("primordial pool " .. c.id, c.dim == 1 or c.dim == 0)
+		end
+	end
+	local barn = Config.CreatureById.Barnacrab
+	check("seas income x15", math.abs(Formulas.income("Common", 1, 1, "Barnacrab") / Formulas.income("Common", 1, 1, "Chomplet") - 15) < 1e-6, barn and barn.dim)
+	local seed = 12345
+	for i = 1, 200 do
+		local c = Odds.rollCreature(function()
+			seed = (seed * 16807) % 2147483647
+			return seed / 2147483647
+		end, 50, false, nil, nil, nil, 2)
+		local def = Config.CreatureById[c.species]
+		if not (def.dim == 2 or def.dim == 0) then
+			check("seas roll stays in the seas " .. i, false, c.species)
+		end
+	end
+	local strong = 1e12
+	for i = 1, 30 do
+		local t = Formulas.targetPick(function()
+			return (i - 0.5) / 30
+		end, strong, seas)
+		check("seas target inside the course " .. i, t == nil or (t > seas.start and t < seas.length), t)
 	end
 end
 

@@ -26,6 +26,16 @@ function State.onChanged(fn)
 	end
 end
 
+-- the dimension the portal sends your throws to (its definition from Config)
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
+function State.dimIndex(): number
+	local p = State.profile
+	return math.clamp((p and p.dimension) or 1, 1, Config.PlayableDimensions)
+end
+function State.dim(): any
+	return Config.dimDef(State.dimIndex())
+end
+
 State.busy = false -- true while charging, flying or revealing
 State.audioPreview = false -- DEV panel is auditioning music: the area loop waits
 

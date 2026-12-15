@@ -441,7 +441,8 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	local groundY = if water then CourseData.seaLevel else ground
 	local landPos = Vector3.new(lx, groundY, -landM)
 	local cruise = cruiseTable(d + 20)
-	local zones = Config.Dimension.zones
+	local dimDef = Config.dimDef(result.dim)
+	local zones = dimDef.zones
 
 	stopCharge()
 	if sparks then
@@ -462,7 +463,7 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	end)
 	puff(padCF.Position, Color3.fromRGB(240, 230, 220), 24 + math.floor(result.power * 20), 14 + result.power * 10, 2.5)
 	Hud.resetLuck()
-	local zl0 = Config.Dimension.zones[math.clamp(result.zone, 1, #Config.Dimension.zones)].luck
+	local zl0 = zones[math.clamp(result.zone, 1, #zones)].luck
 	local luckBase = result.luck / zl0 -- power, streak, overcharge and boosts; the zones multiply on top
 	Hud.setLuckMult(luckBase, true)
 	if result.perfect then
@@ -528,7 +529,7 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	Audio.play("portal_enter")
 	CameraRig.kick(104)
 	CameraRig.shake(1.4, 0.4)
-	slam(T("dim_" .. Config.Dimension.id), Color3.fromRGB(255, 230, 140), 0.24, 90, 1.1)
+	slam(T("dim_" .. dimDef.id), Color3.fromRGB(255, 230, 140), 0.24, 90, 1.1)
 	ring(CFrame.new(portal) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(210, 160, 255), 10, 60, 0.6)
 	if WorldFx.portalDiscs then
 		for _, disc in WorldFx.portalDiscs do
@@ -732,7 +733,7 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 	local zc = zones[math.clamp(result.zone, 1, #zones)]
 	-- the impact: crater, fragments, dust, shockwave, slow motion and the scenery reacting
 	local tierNow = Config.RarityIndex[result.creature and result.creature.rarity or "Common"] or 1
-	Impact.play(landPos, UI.rgb(zc.color), result.power, water, nil, tierNow <= 2)
+	Impact.play(landPos, UI.rgb(zc.color), result.power, water, dimDef.id, tierNow <= 2)
 	Hud.setDistance(math.floor(result.distance))
 	Hud.setLuckMult(result.luck, true)
 	if result.record then

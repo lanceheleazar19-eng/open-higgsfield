@@ -34,6 +34,8 @@ function DataService.default()
 		capsule = "AmberPod",
 		tracks = { Power = 1, Range = 1, Stability = 1 },
 		unlocked = 1, -- highest dimension unlocked
+		dimension = 1, -- the dimension the portal sends your throws to
+		barrier = {}, -- ["dimension index"] = true once a throw broke through its Barrier
 		slots = Config.Sanctuary.slotsStart,
 		creatures = {}, -- { uid, species, rarity, size, scale, metres, mutation, income, placed }
 		nextUid = 1,

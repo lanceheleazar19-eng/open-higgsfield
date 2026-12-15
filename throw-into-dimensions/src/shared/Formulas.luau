@@ -65,8 +65,8 @@ end
 
 -- ---------------------------------------------------------------- landing, overcharge and luck (3.5, 3.6)
 -- Returns zone index (1..5), overcharge multiplier and the landing distance on the course.
-function Formulas.landing(distance: number, rangeLevel: number?): (number, number, number)
-	local dim = Config.Dimension
+function Formulas.landing(distance: number, rangeLevel: number?, dimDef: any?): (number, number, number)
+	local dim = dimDef or Config.Dimension
 	if distance >= dim.length then
 		local over = math.min(Formulas.rangeCap(rangeLevel or 1), 1 + math.log(distance / dim.length, 2))
 		return #dim.zones, over, dim.length - 40
@@ -83,8 +83,8 @@ function Formulas.streakMult(streak: number): number
 	return 1 + L.streakStep * math.min(streak, L.streakMax)
 end
 
-function Formulas.luck(zone: number, powerLevel: number, overcharge: number, streak: number, event: number?): number
-	local z = Config.Dimension.zones[zone].luck
+function Formulas.luck(zone: number, powerLevel: number, overcharge: number, streak: number, event: number?, dimDef: any?): number
+	local z = (dimDef or Config.Dimension).zones[zone].luck
 	local v = z * Formulas.powerLuck(powerLevel) * overcharge * Formulas.streakMult(streak) * (event or 1)
 	return math.min(v, L.luckCap)
 end
@@ -92,11 +92,12 @@ end
 -- ---------------------------------------------------------------- precision target
 -- rng() in [0,1). Returns a target distance (whole metres) that the player can reach without PERFECT,
 -- always on the course (before the Barrier); nil once even the weakest launch flies past it.
-function Formulas.targetPick(rng: () -> number, strength: number): number?
+function Formulas.targetPick(rng: () -> number, strength: number, dimDef: any?): number?
 	local T = Config.Target
+	local d = dimDef or Config.Dimension
 	local reach = Formulas.maxReach(strength)
-	local hi = math.min(reach * T.maxFrac, Config.Dimension.length - 60)
-	local lo = math.max(reach * T.minFrac, reach * 0.6)
+	local hi = math.min(reach * T.maxFrac, d.length - 60 * d.scale)
+	local lo = math.max(reach * T.minFrac, reach * 0.6, d.start + 40 * d.scale)
 	if hi - lo < 20 then
 		lo = hi - 20
 	end
@@ -115,13 +116,34 @@ function Formulas.targetReward(perSec: number, streak: number): number
 	return math.floor(math.max(T.rewardMin, perSec * T.rewardSeconds) * math.min(math.max(streak, 1), T.streakCap))
 end
 
-function Formulas.flightEther(zone: number): number
-	return 2 * Config.Dimension.incomeMult * (1 + zone)
+function Formulas.flightEther(zone: number, dimDef: any?): number
+	return 2 * (dimDef or Config.Dimension).incomeMult * (1 + zone)
 end
 
-function Formulas.income(rarity: string, sizeMult: number, mutationMult: number): number
+-- species = the creature's id: a creature earns at its own dimension's rate (Anomalies at the
+-- rate of the dimension they were found in, passed as dimDef)
+function Formulas.income(rarity: string, sizeMult: number, mutationMult: number, species: string?, dimDef: any?): number
 	local r = Config.Rarities[Config.RarityIndex[rarity]]
-	return r.income * sizeMult * mutationMult * Config.Dimension.incomeMult
+	local c = species and Config.CreatureById[species]
+	local d = if c and c.dim and c.dim > 0 then Config.dimDef(c.dim) else (dimDef or Config.Dimension)
+	return r.income * sizeMult * mutationMult * d.incomeMult
+end
+
+-- where a distance falls on a dimension's course: 0..1 along it, and the course stud (metres along -Z)
+-- the shortest landing in a dimension: a weak throw still splashes down just past its entry portal
+function Formulas.dimFloor(dimDef: any?): number
+	local d = dimDef or Config.Dimension
+	return if d.start > 0 then d.start + 12 * d.scale else 0
+end
+
+function Formulas.courseFrac(distance: number, dimDef: any?): number
+	local d = dimDef or Config.Dimension
+	return math.clamp((distance - d.start) / (d.length - d.start), 0, 1)
+end
+
+function Formulas.courseStud(distance: number, dimDef: any?): number
+	local d = dimDef or Config.Dimension
+	return (distance - d.start) / d.scale
 end
 
 -- ---------------------------------------------------------------- training (8.1.2, 8.1.3)
