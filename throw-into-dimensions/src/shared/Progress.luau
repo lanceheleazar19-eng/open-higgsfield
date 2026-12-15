@@ -143,6 +143,11 @@ function Progress.metric(d, name: string): number
 	return if f then f(d) else 0
 end
 
+-- an achievement is reached when its metric hits the target (Studio test panel: d.devAchReady)
+function Progress.achieved(d, a): boolean
+	return d.devAchReady == true or Progress.metric(d, a.metric) >= a.target
+end
+
 -- ---------------------------------------------------------------- tutorial chain (one at a time)
 -- count = progress measured from when the quest started; otherwise the absolute value counts.
 -- reward: ether, strength, luckBoost (launches with double luck)

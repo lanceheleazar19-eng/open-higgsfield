@@ -27,5 +27,6 @@ function State.onChanged(fn)
 end
 
 State.busy = false -- true while charging, flying or revealing
+State.audioPreview = false -- DEV panel is auditioning music: the area loop waits
 
 return State

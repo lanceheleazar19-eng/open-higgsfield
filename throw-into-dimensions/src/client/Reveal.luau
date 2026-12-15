@@ -864,8 +864,10 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 		model:ScaleTo(math.max(0.02, fromScale * (1 - u)))
 		model:PivotTo(fromPivot + Vector3.new(0, u * u * hFinal * 3, 0))
 	end
-	local storedKey = if result.stored == "placed" then "sent_plot" elseif result.stored == "released" then "sent_released" else "sent_storage"
-	Hud.toast((if result.stored == "placed" then "🏡 " else "📦 ") .. T(storedKey, { creature = c.species }), 3)
+	if not result.showcase then -- the Studio showcase plays reveals without adding anything
+		local storedKey = if result.stored == "placed" then "sent_plot" elseif result.stored == "released" then "sent_released" else "sent_storage"
+		Hud.toast((if result.stored == "placed" then "🏡 " else "📦 ") .. T(storedKey, { creature = c.species }), 3)
+	end
 	local fade = overlayFrame(Color3.new(0, 0, 0), 1, 79)
 	UI.tween(fade, 0.2, { BackgroundTransparency = 0 })
 	task.wait(0.22)

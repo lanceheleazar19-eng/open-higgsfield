@@ -505,7 +505,7 @@ end
 task.spawn(function()
 	while true do
 		task.wait(0.5)
-		if not State.busy then
+		if not State.busy and not State.audioPreview then
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
 				local track, amb = areaOf(root.Position)

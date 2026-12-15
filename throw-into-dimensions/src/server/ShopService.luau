@@ -6,11 +6,13 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Net = require(Shared.Net)
+local Progress = require(Shared.Progress)
 
 local DataService = require(script.Parent.DataService)
 local Sync = require(script.Parent.Sync)
 local ProgressService = require(script.Parent.ProgressService)
 local SanctuaryService = require(script.Parent.SanctuaryService)
+local TrainingService = require(script.Parent.TrainingService)
 
 local ShopService = {}
 
@@ -206,6 +208,54 @@ local function onDev(player: Player, action: any, arg: any)
 	elseif action == "luck" then
 		ProgressService.ensure(d, player)
 		d.boosts.luckLaunches += 10
+	-- capsules
+	elseif action == "capsule" and type(arg) == "table" and Config.CapsuleById[arg.id] then
+		d.capsules[arg.id] = true
+		d.capsule = arg.id
+	elseif action == "capsules_all" then
+		for _, c in Config.Capsules do
+			d.capsules[c.id] = true
+		end
+	elseif action == "tracks_max" then
+		local c = Config.CapsuleById[d.capsule] or Config.Capsules[1]
+		for k, v in c.caps do
+			d.tracks[k] = v
+		end
+	elseif action == "tracks_reset" then
+		d.tracks = { Power = 1, Range = 1, Stability = 1 }
+	-- training
+	elseif action == "gear" and type(arg) == "table" and Config.EquipmentById[arg.id] then
+		d.equipment[arg.id] = math.clamp(math.floor(tonumber(arg.plates) or 0), 0, Config.Training.platesMax)
+	elseif action == "gear_reset" then
+		d.equipment = { PullupBar = 0 }
+	elseif action == "frenzy" or action == "challenge" then
+		if not TrainingService.dev(player, action) then
+			return false, "dev_train_first"
+		end
+	-- quests and achievements
+	elseif action == "quests_reset" then
+		d.quests = nil
+		d.devDayOffset = nil
+	elseif action == "new_day" then
+		d.devDayOffset = (d.devDayOffset or 0) + 1
+	elseif action == "achievements_ready" then
+		d.devAchReady = true
+	elseif action == "achievements_reset" then
+		d.achievements = {}
+		d.devAchReady = nil
+		d.cosmetics = Progress.defaultCosmetics()
+		ProgressService.attributes(player, d)
+	elseif action == "cosmetics_all" then
+		ProgressService.ensure(d, player)
+		for _, id in Progress.TrailOrder do
+			d.cosmetics.owned.trail[id] = true
+		end
+		for _, id in Progress.ColorOrder do
+			d.cosmetics.owned.color[id] = true
+		end
+		for _, id in Progress.Titles do
+			d.cosmetics.owned.title[id] = true
+		end
 	end
 	if d then
 		ProgressService.ensure(d, player)

@@ -13,11 +13,13 @@ local Loc = require(Shared.Localization)
 local Net = require(Shared.Net)
 local Progress = require(Shared.Progress)
 
+local CameraRig = require(script.Parent.CameraRig)
 local Creatures = require(script.Parent.Creatures)
 local Hud = require(script.Parent.Hud)
 local UI = require(script.Parent.UI)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
+local Reveal = require(script.Parent.Reveal)
 
 local T = Loc.T
 local Panels = {}
@@ -37,12 +39,17 @@ local function profile()
 	return State.profile or {}
 end
 
-function Panels.close()
+local function closeCurrent()
 	if current then
 		current:Destroy()
 	end
 	current, currentName = nil, nil
 	table.clear(spinning)
+end
+
+function Panels.close()
+	closeCurrent()
+	State.audioPreview = false -- DEV audio auditions end: the area music takes over again
 end
 
 -- each facility keeps its colour and icon in its window (UI kit v2: one look, many identities)
@@ -61,7 +68,7 @@ local WINDOW_STYLE = {
 }
 
 local function openWindow(name: string, titleKey: string, size: Vector2, params: any?)
-	Panels.close()
+	closeCurrent()
 	local st = WINDOW_STYLE[name] or { "default", nil }
 	local w, body, title = UI.window(canvas, T(titleKey, params), size, Panels.close, st[1], st[2])
 	current, currentName = w, name
@@ -693,81 +700,489 @@ function Panels.offline(pending)
 	})
 end
 
--- ---------------------------------------------------------------- Studio test panel
-local function dev()
-	local _, body = openWindow("dev", "dev_title", Vector2.new(1060, 600))
-	local function call(action, arg)
-		Net.get("Dev"):InvokeServer(action, arg)
+-- ---------------------------------------------------------------- Studio test panel (DEV mode)
+-- Tabs: REVEALS (local showcase: any rarity, species, size, mutation; plays nothing into the
+-- profile), LAUNCH (forces the next real launch), AUDIO (every track, cue, ambience and effect),
+-- CAPSULES, TRAINING, QUESTS and PROFILE. The server refuses every Dev call outside Studio.
+local devTab = "reveal"
+local devSel = { rarity = "Legendary", species = nil :: string?, size = "Normal", mutation = "None", isNew = true, pity = false }
+local devPlaying = false
+local devNowPlaying: string? = nil
+local DEV_ON = Color3.fromRGB(230, 170, 40)
+local DEV_OFF = Color3.fromRGB(90, 80, 140)
+
+local function devCall(action: string, arg: any?): boolean
+	local ok, reason = Net.get("Dev"):InvokeServer(action, arg)
+	if ok then
 		local suffix = ""
 		if type(arg) == "table" then
 			local _, v = next(arg)
 			suffix = " " .. tostring(v or "")
 		end
-		Hud.toast("✔ " .. action .. suffix)
+		Hud.toast("✔ " .. action .. suffix, 1.6)
 		if action == "offline" then
 			task.wait(0.3)
 			Panels.offline(profile().offlinePending)
 		end
+	else
+		Hud.toast(T(reason or "dev_failed"), 2.4, Color3.fromRGB(120, 50, 60))
 	end
-	local row = 0
-	local function buttons(title: string, items: { { any } })
-		label(body, title, UDim2.fromOffset(140, 48), UDim2.fromOffset(0, row * 60), { alignX = Enum.TextXAlignment.Left, max = 18 })
+	return ok == true
+end
+
+-- a fake launch result for the showcase (same roll the server uses, forced)
+local function showcaseResult(sel)
+	local rng = Random.new()
+	local force: { [string]: string } = { size = sel.size, mutation = sel.mutation }
+	if sel.species then
+		force.species = sel.species
+	else
+		force.rarity = sel.rarity
+	end
+	local c = Odds.rollCreature(function()
+		return rng:NextNumber()
+	end, 1, false, force, nil)
+	c.income = Formulas.income(c.rarity, c.sizeMult, c.mutationMult)
+	c.isNew = sel.isNew
+	c.pity = sel.pity
+	return { creature = c, stored = "placed", showcase = true }
+end
+
+local function playShowcase(list)
+	if devPlaying or State.busy then
+		return
+	end
+	devPlaying = true
+	Panels.close()
+	State.busy = true
+	local hum = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+	local ws, jp = 16, 50
+	if hum then
+		ws, jp = hum.WalkSpeed, hum.JumpPower
+		hum.WalkSpeed, hum.JumpPower = 0, 0
+	end
+	task.spawn(function()
+		for _, sel in list do
+			local ok, err = pcall(Reveal.play, nil, Vector3.zero, showcaseResult(sel))
+			CameraRig.reset()
+			if not ok then
+				warn("[DEV] reveal failed: " .. tostring(err))
+				break
+			end
+			task.wait(0.4)
+		end
+		if hum and hum.Parent then
+			hum.WalkSpeed, hum.JumpPower = ws, jp
+		end
+		Hud.setFlightMode(false)
+		Hud.setBarVisible(false)
+		State.busy = false
+		devPlaying = false
+		Panels.open("dev")
+	end)
+end
+
+local function dev()
+	local _, body = openWindow("dev", "dev_title", Vector2.new(1100, 650))
+	local TABS = { "reveal", "launch", "audio", "capsules", "training", "quests", "profile" }
+	local tw = 1060 / #TABS
+	for i, tab in TABS do
+		UI.button(body, {
+			text = T("dev_tab_" .. tab),
+			size = UDim2.fromOffset(tw - 6, 46),
+			pos = UDim2.fromOffset((i - 1) * tw, 0),
+			color = if devTab == tab then DEV_ON else GREY,
+			z = 12,
+			max = 18,
+			sound = "ui_tab",
+			onClick = function()
+				devTab = tab
+				dev()
+			end,
+		})
+	end
+	local area = Instance.new("Frame")
+	area.BackgroundTransparency = 1
+	area.Position = UDim2.fromOffset(0, 58)
+	area.Size = UDim2.new(1, 0, 1, -58)
+	area.ZIndex = 12
+	area.Parent = body
+
+	local y = 0
+	local function note(text: string)
+		label(area, text, UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, y), { alignX = Enum.TextXAlignment.Left, max = 17, color = Color3.fromRGB(200, 195, 230) })
+		y += 32
+	end
+	-- a row of buttons; items = { { text, onClick, selected? } }
+	local function row(title: string, items, w: number?, h: number?)
+		local bw, bh = w or 124, h or 46
+		label(area, title, UDim2.fromOffset(150, bh), UDim2.fromOffset(0, y), { alignX = Enum.TextXAlignment.Left, max = 18 })
 		for i, it in items do
-			UI.button(body, {
+			UI.button(area, {
 				text = it[1],
-				size = UDim2.fromOffset(124, 48),
-				pos = UDim2.fromOffset(140 + (i - 1) * 130, row * 60),
-				color = Color3.fromRGB(90, 80, 140),
+				size = UDim2.fromOffset(bw, bh),
+				pos = UDim2.fromOffset(150 + (i - 1) * (bw + 6), y),
+				color = if it[3] then DEV_ON else DEV_OFF,
 				z = 12,
-				max = 17,
+				max = 16,
 				onClick = it[2],
 			})
 		end
-		row += 1
+		y += bh + 10
 	end
-	buttons(T("dev_profile"), {
-		{ T("dev_money"), function() call("money") end },
-		{ T("dev_money100"), function() call("money100") end },
-		{ T("dev_pump"), function() call("pump") end },
-		{ T("dev_offline"), function() call("offline") end },
-		{ T("dev_reset"), function() call("reset") end },
-	})
-	buttons(T("dev_progress"), {
-		{ T("dev_quests"), function() call("quests") end },
-		{ T("dev_luck"), function() call("luck") end },
-	})
-	buttons(T("dev_strength"), {
-		{ T("dev_crater"), function() call("crater") end },
-		{ T("dev_barrier"), function() call("barrier") end },
-		{ T("dev_clear"), function() call("clear") end },
-	})
-	local rar = {}
-	for _, r in Config.Rarities do
-		table.insert(rar, { T("rarity_" .. r.id), function() call("force", { rarity = r.id }) end })
+	local function bigButtons(items, w: number?)
+		local bw = w or 250
+		for i, it in items do
+			UI.button(area, {
+				text = it[1],
+				size = UDim2.fromOffset(bw, 56),
+				pos = UDim2.fromOffset((i - 1) * (bw + 10), y),
+				color = it[3] or GREEN,
+				z = 12,
+				max = 20,
+				onClick = it[2],
+			})
+		end
+		y += 66
 	end
-	buttons(T("dev_force"), rar)
-	local sp1, sp2 = {}, {}
-	for i, c in Config.Creatures do
-		table.insert(if i <= 5 then sp1 else sp2, { c.id, function() call("force", { species = c.id }) end })
+
+	if devTab == "reveal" then
+		note(T("dev_showcase_note"))
+		local rar = {}
+		for _, r in Config.Rarities do
+			table.insert(rar, { T("rarity_" .. r.id), function()
+				devSel.rarity, devSel.species = r.id, nil
+				dev()
+			end, devSel.rarity == r.id })
+		end
+		row(T("dev_rarity"), rar, 120)
+		local sp = { { T("dev_random"), function()
+			devSel.species = nil
+			dev()
+		end, devSel.species == nil } }
+		for _, c in Config.CreaturesByRarity[devSel.rarity] or {} do
+			table.insert(sp, { c.id, function()
+				devSel.species = c.id
+				dev()
+			end, devSel.species == c.id })
+		end
+		row(T("dev_species"), sp, 150)
+		local sizes = { { T("size_Normal"), function()
+			devSel.size = "Normal"
+			dev()
+		end, devSel.size == "Normal" } }
+		for i = #Config.Sizes, 1, -1 do
+			local sz = Config.Sizes[i]
+			table.insert(sizes, { T("size_" .. sz.id), function()
+				devSel.size = sz.id
+				dev()
+			end, devSel.size == sz.id })
+		end
+		row(T("dev_size"), sizes)
+		local muts = { { T("mut_None"), function()
+			devSel.mutation = "None"
+			dev()
+		end, devSel.mutation == "None" } }
+		for i = #Config.Mutations, 1, -1 do
+			local mu = Config.Mutations[i]
+			table.insert(muts, { T("mut_" .. mu.id), function()
+				devSel.mutation = mu.id
+				dev()
+			end, devSel.mutation == mu.id })
+		end
+		row(T("dev_mutation"), muts)
+		row(T("dev_options"), {
+			{ T("dev_new") .. ": " .. T(if devSel.isNew then "dev_on" else "dev_off"), function()
+				devSel.isNew = not devSel.isNew
+				dev()
+			end, devSel.isNew },
+			{ T("dev_pity") .. ": " .. T(if devSel.pity then "dev_on" else "dev_off"), function()
+				devSel.pity = not devSel.pity
+				dev()
+			end, devSel.pity },
+		}, 230)
+		y += 6
+		bigButtons({
+			{ T("dev_play"), function()
+				playShowcase({ table.clone(devSel) })
+			end, UI.GOLD },
+			{ T("dev_play_rarities"), function()
+				local list = {}
+				for _, r in Config.Rarities do
+					table.insert(list, { rarity = r.id, size = "Normal", mutation = "None", isNew = true, pity = false })
+				end
+				playShowcase(list)
+			end },
+			{ T("dev_play_sizes"), function()
+				local list = {}
+				for i = #Config.Sizes, 1, -1 do
+					table.insert(list, { rarity = devSel.rarity, species = devSel.species, size = Config.Sizes[i].id, mutation = "None", isNew = false, pity = false })
+				end
+				playShowcase(list)
+			end },
+			{ T("dev_play_mutations"), function()
+				local list = {}
+				for i = #Config.Mutations, 1, -1 do
+					table.insert(list, { rarity = devSel.rarity, species = devSel.species, size = "Normal", mutation = Config.Mutations[i].id, isNew = false, pity = false })
+				end
+				playShowcase(list)
+			end },
+		}, 255)
+	elseif devTab == "launch" then
+		note(T("dev_launch_note"))
+		local rar = {}
+		for _, r in Config.Rarities do
+			table.insert(rar, { T("rarity_" .. r.id), function()
+				devCall("force", { rarity = r.id })
+			end })
+		end
+		row(T("dev_force"), rar, 120)
+		local sp1, sp2 = {}, {}
+		for i, c in Config.Creatures do
+			table.insert(if i <= 6 then sp1 else sp2, { c.id, function()
+				devCall("force", { species = c.id })
+			end })
+		end
+		row(T("dev_species"), sp1, 140)
+		row("", sp2, 140)
+		local sizes = { { T("size_Normal"), function()
+			devCall("force", { size = "Normal" })
+		end } }
+		for i = #Config.Sizes, 1, -1 do
+			local sz = Config.Sizes[i]
+			table.insert(sizes, { T("size_" .. sz.id), function()
+				devCall("force", { size = sz.id })
+			end })
+		end
+		row(T("dev_size"), sizes)
+		local muts = { { T("mut_None"), function()
+			devCall("force", { mutation = "None" })
+		end } }
+		for i = #Config.Mutations, 1, -1 do
+			local mu = Config.Mutations[i]
+			table.insert(muts, { T("mut_" .. mu.id), function()
+				devCall("force", { mutation = mu.id })
+			end })
+		end
+		row(T("dev_mutation"), muts)
+		row("", { { T("dev_clear"), function()
+			devCall("clear")
+		end } })
+	elseif devTab == "audio" then
+		local map = require(Shared.Generated.AudioMap)
+		local mark = function(ok: boolean)
+			return if ok then "✔" else "✖"
+		end
+		note(T("dev_audio_status", { m = mark(Audio.hasMusic()), s = mark(Audio.hasSfx()) }) .. (if Audio.hasMusic() then "" else "  " .. T("dev_audio_hint")))
+		local function playMusic(name: string)
+			State.audioPreview = true
+			devNowPlaying = name
+			Audio.unduck(0.1)
+			Audio.music(name, 0.3, true)
+			dev()
+		end
+		local loops, cues, ambs = {}, {}, {}
+		for _, name in { "lobby", "gym", "lab", "sanctuary", "flight", "reveal_build" } do
+			if map.music[name] then
+				table.insert(loops, { name, function()
+					playMusic(name)
+				end, devNowPlaying == name })
+			end
+		end
+		table.insert(loops, { T("dev_stop"), function()
+			devNowPlaying = nil
+			Audio.music(nil, 0.3)
+			Audio.ambience(nil, 0.3)
+			dev()
+		end })
+		row(T("dev_music"), loops, 120)
+		for _, name in { "cue_legendary", "cue_mythic", "cue_anomaly" } do
+			table.insert(cues, { name, function()
+				State.audioPreview = true
+				devNowPlaying = name
+				Audio.music(nil, 0.2)
+				Audio.duck(0, 0.2)
+				local len = Audio.cue(name)
+				task.delay(math.max(len, 1), function()
+					Audio.unduck(1)
+				end)
+				dev()
+			end, devNowPlaying == name })
+		end
+		row(T("dev_cues"), cues, 200)
+		for _, name in { "amb_lobby", "amb_sanctuary", "amb_portal", "wind_flight" } do
+			table.insert(ambs, { name, function()
+				State.audioPreview = true
+				Audio.ambience(name, 0.5)
+			end })
+		end
+		row(T("dev_ambience"), ambs, 160)
+		label(area, T("dev_sfx"), UDim2.fromOffset(150, 30), UDim2.fromOffset(0, y), { alignX = Enum.TextXAlignment.Left, max = 18 })
+		local names = {}
+		for name in map.sfx do
+			table.insert(names, name)
+		end
+		table.sort(names)
+		local grid = Instance.new("ScrollingFrame")
+		grid.BackgroundTransparency = 1
+		grid.BorderSizePixel = 0
+		grid.Position = UDim2.fromOffset(150, y)
+		grid.Size = UDim2.new(1, -150, 1, -y)
+		grid.ScrollBarThickness = 8
+		grid.ZIndex = 12
+		grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		grid.CanvasSize = UDim2.new()
+		grid.Parent = area
+		local gl = Instance.new("UIGridLayout")
+		gl.CellSize = UDim2.fromOffset(146, 38)
+		gl.CellPadding = UDim2.fromOffset(6, 8)
+		gl.SortOrder = Enum.SortOrder.LayoutOrder
+		gl.Parent = grid
+		for i, name in names do
+			local b = UI.button(grid, {
+				text = name,
+				color = if string.sub(name, 1, 6) == "stamp_" then Color3.fromRGB(150, 90, 180) else DEV_OFF,
+				z = 13,
+				max = 14,
+				radius = 10,
+				strokeSize = 2,
+				onClick = function()
+					Audio.play(name)
+				end,
+			})
+			b.LayoutOrder = i
+		end
+	elseif devTab == "capsules" then
+		bigButtons({
+			{ T("dev_cap_all"), function()
+				devCall("capsules_all")
+			end },
+			{ T("dev_tracks_max"), function()
+				devCall("tracks_max")
+			end },
+			{ T("dev_tracks_reset"), function()
+				devCall("tracks_reset")
+			end, GREY },
+			{ T("btn_lab"), function()
+				Panels.open("lab")
+			end, UI.THEME.lab },
+		})
+		local p = profile()
+		local tr = p.tracks or {}
+		note(T("dev_tracks_now", { p = tr.Power or 1, r = tr.Range or 1, s = tr.Stability or 1 }))
+		for i, c in Config.Capsules do
+			local x = (i - 1) * 176
+			local equipped = p.capsule == c.id
+			local cell = UI.frame(area, {
+				color = if equipped then Color3.fromRGB(70, 60, 120) else CARD,
+				radius = 16,
+				strokeSize = if equipped then 5 else 3,
+				strokeColor = if equipped then UI.GOLD else UI.rgb(c.color),
+				z = 12,
+			})
+			cell.Size = UDim2.fromOffset(168, 330)
+			cell.Position = UDim2.fromOffset(x, y)
+			viewport(cell, "Capsule" .. c.id, false, UDim2.new(1, -10, 0, 170), UDim2.fromOffset(5, 6))
+			label(cell, T("cap_" .. c.id), UDim2.new(1, -10, 0, 30), UDim2.fromOffset(5, 180), { font = UI.TITLE, max = 22 })
+			label(cell, c.mk .. " · " .. T("lab_caps", { p = c.caps.Power, r = c.caps.Range, s = c.caps.Stability }), UDim2.new(1, -10, 0, 22), UDim2.fromOffset(5, 212), { max = 14, color = UI.rgb(c.color) })
+			UI.button(cell, {
+				text = if equipped then T("lab_equipped") else T("lab_equip"),
+				size = UDim2.new(1, -16, 0, 50),
+				pos = UDim2.fromOffset(8, 266),
+				color = if equipped then UI.GOLD else GREEN,
+				z = 13,
+				max = 20,
+				onClick = function()
+					devCall("capsule", { id = c.id })
+				end,
+			})
+		end
+	elseif devTab == "training" then
+		bigButtons({
+			{ T("dev_pump"), function()
+				devCall("pump")
+			end },
+			{ T("dev_frenzy_next"), function()
+				devCall("frenzy")
+			end, UI.GOLD },
+			{ T("dev_challenge_next"), function()
+				devCall("challenge")
+			end, Color3.fromRGB(230, 90, 60) },
+			{ T("btn_gym"), function()
+				Panels.open("gym")
+			end, UI.THEME.gym },
+		})
+		note(T("dev_training_note"))
+		local eqOwned = profile().equipment or {}
+		for _, e in Config.Equipment do
+			local plates = eqOwned[e.id]
+			local items = {}
+			for _, n in { 0, 3, 5, 10 } do
+				table.insert(items, { T("dev_plates", { n = n }), function()
+					devCall("gear", { id = e.id, plates = n })
+				end, plates == n })
+			end
+			row(T("eq_" .. e.id), items, 120, 42)
+		end
+		row("", { { T("dev_gear_reset"), function()
+			devCall("gear_reset")
+		end } }, 250, 42)
+	elseif devTab == "quests" then
+		local pr = profile().progress
+		if pr and pr.tutorial then
+			note(T("dev_quest_now", { step = pr.tutorial.step, total = pr.tutorial.total }))
+		end
+		local items = {
+			{ T("dev_quests"), "quests" }, { T("dev_quests_reset"), "quests_reset" }, { T("dev_new_day"), "new_day" },
+			{ T("dev_ach_ready"), "achievements_ready" }, { T("dev_ach_reset"), "achievements_reset" }, { T("dev_style_all"), "cosmetics_all" },
+			{ T("dev_luck"), "luck" },
+		}
+		for i, it in items do
+			UI.button(area, {
+				text = it[1],
+				size = UDim2.fromOffset(340, 58),
+				pos = UDim2.fromOffset(((i - 1) % 3) * 352, y + math.floor((i - 1) / 3) * 70),
+				color = DEV_OFF,
+				z = 12,
+				max = 20,
+				onClick = function()
+					devCall(it[2])
+				end,
+			})
+		end
+		y += math.ceil(#items / 3) * 70 + 10
+		bigButtons({
+			{ T("dev_open_quests"), function()
+				Panels.open("quests")
+			end, UI.THEME.quests },
+			{ T("dev_open_style"), function()
+				Panels.open("style")
+			end, UI.THEME.style },
+		}, 340)
+	else -- profile
+		row(T("dev_profile"), {
+			{ T("dev_money"), function()
+				devCall("money")
+			end },
+			{ T("dev_money100"), function()
+				devCall("money100")
+			end },
+			{ T("dev_offline"), function()
+				devCall("offline")
+			end },
+			{ T("dev_reset"), function()
+				devCall("reset")
+			end },
+		}, 150)
+		row(T("dev_strength"), {
+			{ T("dev_crater"), function()
+				devCall("crater")
+			end },
+			{ T("dev_barrier"), function()
+				devCall("barrier")
+			end },
+		}, 150)
 	end
-	if #sp2 > 7 then
-		-- keep the row on screen: the extra species (The Watcher) go to the first row
-		table.insert(sp1, table.remove(sp2))
-	end
-	buttons(T("dev_species"), sp1)
-	buttons("", sp2)
-	local sizes = { { T("size_Normal"), function() call("force", { size = "Normal" }) end } }
-	for i = #Config.Sizes, 1, -1 do
-		local s = Config.Sizes[i]
-		table.insert(sizes, { T("size_" .. s.id), function() call("force", { size = s.id }) end })
-	end
-	buttons(T("dev_size"), sizes)
-	local muts = { { T("mut_None"), function() call("force", { mutation = "None" }) end } }
-	for i = #Config.Mutations, 1, -1 do
-		local m = Config.Mutations[i]
-		table.insert(muts, { T("mut_" .. m.id), function() call("force", { mutation = m.id }) end })
-	end
-	buttons(T("dev_mutation"), muts)
 end
 
 -- ---------------------------------------------------------------- Quests (v0.3 progression)
@@ -1049,7 +1464,7 @@ local OPENERS = {
 	style = style,
 	dev = dev,
 }
-local LIVE = { lab = true, sanctuary = true, gym = true, portal = true, quests = true }
+local LIVE = { lab = true, sanctuary = true, gym = true, portal = true, quests = true, dev = true }
 
 function Panels.open(name: string)
 	local fn = OPENERS[name]

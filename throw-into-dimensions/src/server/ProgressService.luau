@@ -36,7 +36,7 @@ function ProgressService.ensure(d, player: Player?)
 		q.base = 0
 	end
 	-- daily rotation
-	local day = today()
+	local day = today() + (d.devDayOffset or 0) -- Studio test panel can jump to the next day
 	if not q.daily or q.daily.day ~= day then
 		local level = Progress.level(d)
 		local ids = Progress.pickDaily(day, if player then player.UserId else 0, level, Formulas.maxReach(d.strength or 0))
@@ -80,7 +80,8 @@ function ProgressService.view(d)
 	local ach = {}
 	for _, a in Progress.Achievements do
 		local v = Progress.metric(d, a.metric)
-		ach[a.id] = { progress = math.min(v, a.target), target = a.target, done = v >= a.target, claimed = d.achievements[a.id] == true }
+		local done = Progress.achieved(d, a)
+		ach[a.id] = { progress = if done then a.target else math.min(v, a.target), target = a.target, done = done, claimed = d.achievements[a.id] == true }
 	end
 	return {
 		tutorial = tutorialView(d),
@@ -108,7 +109,7 @@ function ProgressService.claimable(d): number
 		end
 	end
 	for _, a in Progress.Achievements do
-		if not d.achievements[a.id] and Progress.metric(d, a.metric) >= a.target then
+		if not d.achievements[a.id] and Progress.achieved(d, a) then
 			n += 1
 		end
 	end
@@ -163,7 +164,7 @@ function ProgressService.check(player: Player)
 		Sync.toast(player, "quest_ready", { quest = "quest_" .. tv.id })
 	end
 	for _, a in Progress.Achievements do
-		if not d.achievements[a.id] and not seen[a.id] and Progress.metric(d, a.metric) >= a.target then
+		if not d.achievements[a.id] and not seen[a.id] and Progress.achieved(d, a) then
 			seen[a.id] = true
 			Net.get("Toast"):FireClient(player, "ach_unlocked", { ach = "ach_" .. a.id }, "achievement")
 		end
@@ -222,7 +223,7 @@ local function onClaim(player: Player, kind: any, id: any)
 		end
 	elseif kind == "achievement" then
 		local a = Progress.AchievementById[id]
-		if a and not d.achievements[a.id] and Progress.metric(d, a.metric) >= a.target then
+		if a and not d.achievements[a.id] and Progress.achieved(d, a) then
 			d.achievements[a.id] = true
 			reward = give(player, d, { ether = a.ether, unlock = a.unlock })
 		end

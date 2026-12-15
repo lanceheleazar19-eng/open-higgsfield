@@ -236,6 +236,20 @@ function TrainingService.isTraining(player: Player): boolean
 	return sessions[player] ~= nil
 end
 
+-- Studio test panel: make the next rep reach FRENZY or open the Power Challenge
+function TrainingService.dev(player: Player, what: string): boolean
+	local s = sessions[player]
+	if not s then
+		return false
+	end
+	if what == "frenzy" then
+		s.combo = TR.frenzyAt - 1
+	elseif what == "challenge" then
+		s.reps += (TR.challengeEvery - 1) - (s.reps % TR.challengeEvery)
+	end
+	return true
+end
+
 function TrainingService.start()
 	Net.get("Train").OnServerInvoke = onTrain
 	Players.PlayerRemoving:Connect(function(p)

@@ -8,7 +8,8 @@ Writes:
   src/shared/Generated/AudioMap.luau  where every piece starts in its file (Sound.PlaybackRegion)
 
 Packing everything into two files keeps the number of uploads to Roblox minimal.
-All sounds are synthesized here from scratch: no samples, loops or melodies from anyone else.
+Music: arranged in soundtrack.py, rendered with the MIT/CC0 MuseScore General SoundFont (score.py).
+Ambience and effects: synthesized here from scratch. No loops or melodies from anyone else.
 """
 from __future__ import annotations
 
@@ -21,375 +22,20 @@ import wave
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
-from synth import (SR, TAU, Mix, additive, band, bell, chord, clap, convolve, crash, fade, fft_filter, hat, inst,  # noqa: E402
-                   kick, make_ir, master, midi, noise, normalize, parse, rim, rng, shaker, snare, tom, timpani,
-                   to_minor, to_stereo, freq, choir, brass)
+import soundtrack  # noqa: E402
+from synth import (SR, TAU, band, convolve, crash, fade, fft_filter, inst, kick, make_ir, master, midi, noise, normalize, rng, timpani, to_stereo)  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "assets", "audio")
 PREVIEW = os.path.join(OUT, "preview")
 
 
-# ================================================================== the main theme (leitmotif)
-# 8 bars in C major. Every track quotes it so the game has one recognisable tune.
-THEME = [
-    "C5:1/2 E5:1/2 G5:1 A5:1/2 G5:1/2 E5:1",
-    "F5:1/2 E5:1/2 D5:1/2 E5:1/2 C5:2",
-    "C5:1/2 E5:1/2 G5:1 A5:1/2 C6:1/2 B5:1",
-    "A5:1/2 G5:1/2 F5:1/2 D5:1/2 G5:2",
-    "A5:1 G5:1/2 E5:1/2 F5:1 E5:1/2 C5:1/2",
-    "D5:1/2 E5:1/2 F5:1/2 A5:1/2 G5:2",
-    "C6:1/2 B5:1/2 A5:1/2 G5:1/2 F5:1/2 E5:1/2 D5:1/2 E5:1/2",
-    "C5:3 r:1",
-]
-THEME_CHORDS = [["C"], ["F"], ["C"], ["G"], ["Am"], ["F"], ["Dm", "G"], ["C"]]
-
-B_MEL = [
-    "E5:3/2 A5:1/2 C6:1 B5:1",
-    "A5:1/2 G5:1/2 F5:1 C5:2",
-    "E5:1/2 G5:1/2 C6:1 B5:1/2 A5:1/2 G5:1",
-    "D5:1/2 G5:1/2 B5:1 A5:1 G5:1",
-    "E5:3/2 A5:1/2 C6:1 E6:1",
-    "D6:1/2 C6:1/2 A5:1 F5:2",
-    "F5:1/2 A5:1/2 D6:1 C6:1/2 A5:1/2 F5:1",
-    "G5:1/2 A5:1/2 B5:1/2 D6:1/2 G5:2",
-]
-B_CHORDS = [["Am"], ["F"], ["C"], ["G"], ["Am"], ["F"], ["Dm"], ["G"]]
-
-SHARP = {0: "C", 1: "C#", 2: "D", 3: "Eb", 4: "E", 5: "F", 6: "F#", 7: "G", 8: "Ab", 9: "A", 10: "Bb", 11: "B"}
+# ================================================================== music
+# The soundtrack (music loops and rarity cues) is arranged in tools/audio/soundtrack.py and rendered with
+# real instrument samples by tools/audio/score.py. This file packs it with the ambience and effects.
 
 
-def transpose_sym(sym: str, semis: int, minor_of: int | None = None) -> str:
-    """Transpose a chord symbol; with minor_of, turn the major key's I/IV/V into the parallel minor's i/iv/v."""
-    root = midi(sym[0] + ("#" if len(sym) > 1 and sym[1] == "#" else "") + "4") % 12
-    qual = sym[1:].lstrip("#b")
-    r = (root + semis) % 12
-    if minor_of is not None:
-        deg = (r - minor_of) % 12
-        if deg == 4:      # iii -> bIII  (major)
-            r, qual = (r - 1) % 12, ""
-        elif deg == 9:    # vi -> bVI (major)
-            r, qual = (r - 1) % 12, ""
-        elif deg == 11:   # vii -> bVII (major)
-            r, qual = (r - 1) % 12, ""
-        elif deg in (0, 5) and qual == "":  # I, IV -> i, iv
-            qual = "m"
-        elif deg == 7:    # V stays major (harmonic minor) for drive
-            qual = qual if qual in ("", "7") else ""
-        elif deg == 2 and qual == "m":  # ii -> ii dim, use sus for a friendlier sound
-            qual = "sus4"
-    return SHARP[r] + qual
-
-
-class Song:
-    def __init__(self, bpm: float, bars: int, tail: float = 3.0, loop: bool = True):
-        self.bpm = bpm
-        self.spb = 60.0 / bpm
-        self.bars = bars
-        self.mix = Mix(bars * 4 * self.spb, tail, loop)
-
-    def t(self, beat: float) -> float:
-        return beat * self.spb
-
-    def note(self, name: str, m: int, beat: float, beats: float, vel: float = 1.0, pan: float = 0.0, bus: str = "music",
-             human: float = 0.005):
-        sig = inst(name, m, beats * self.spb)
-        self.mix.add(bus, sig, self.t(beat) + rng().uniform(-human, human), pan, vel * rng().uniform(0.92, 1.0))
-
-    def hit(self, sig: np.ndarray, beat: float, vel: float = 1.0, pan: float = 0.0, bus: str = "drums", is_kick: bool = False):
-        self.mix.add(bus, sig, self.t(beat), pan, vel * rng().uniform(0.94, 1.0))
-        if is_kick:
-            self.mix.kicks.append(self.t(beat))
-
-    def melody(self, name: str, bars: list[str], start_bar: int, semis: int = 0, vel: float = 1.0, pan: float = 0.0,
-               bus: str = "lead", minor_tonic: int | None = None, octave: int = 0, legato: float = 0.95, only_first: bool = False):
-        for bi, bar in enumerate(bars):
-            beat = (start_bar + bi) * 4
-            for k, (m, d) in enumerate(parse(bar)):
-                if m is not None and (not only_first or k == 0):
-                    mm = m + semis
-                    if minor_tonic is not None:
-                        mm = to_minor(mm, minor_tonic)
-                    self.note(name, mm + 12 * octave, beat, (d if not only_first else min(d * 2, 2)) * legato, vel, pan, bus)
-                beat += d
-
-    def chords_of(self, progression: list[list[str]], start_bar: int):
-        """yields (beat, beats, symbol) for a list of bars, each bar 1 or 2 chords"""
-        for bi, bar in enumerate(progression):
-            each = 4 / len(bar)
-            for ci, sym in enumerate(bar):
-                yield (start_bar + bi) * 4 + ci * each, each, sym
-
-
-def map_prog(prog, semis=0, minor_of=None):
-    return [[transpose_sym(s, semis, minor_of) for s in bar] for bar in prog]
-
-
-# ================================================================== music tracks
-def track_lobby() -> np.ndarray:
-    s = Song(112, 32)
-    A = THEME_CHORDS
-    sections = [(0, A), (8, B_CHORDS), (16, A), (24, A)]
-    for start, prog in sections:
-        for beat, beats, sym in s.chords_of(prog, start):
-            root, notes = chord(sym, 55)
-            bass_root = 36 + root if root < 8 else 24 + root
-            sec = start // 8
-            # bass
-            if sec != 3 or beat >= 28 * 4:
-                s.note("bass", bass_root, beat, 0.9, 0.85, 0, "bass")
-                s.note("bass", bass_root + 7, beat + 2, 0.45, 0.6, 0, "bass")
-                s.note("bass", bass_root + 12, beat + 3, 0.4, 0.55, 0, "bass")
-                if beats == 4:
-                    s.note("bass", bass_root, beat + 3.5, 0.4, 0.5, 0, "bass")
-            # pad
-            if sec in (1, 2, 3):
-                for n in notes:
-                    s.note("pad", n, beat, beats, 0.22, (n % 5 - 2) * 0.2, "pad")
-            # marimba comp (broken chords, 8ths)
-            if sec in (0, 2):
-                pattern = [0, 2, 1, 2, 0, 2, 1, 2]
-                for i in range(int(beats * 2)):
-                    n = notes[pattern[i % 8] % len(notes)] + (12 if i % 4 == 3 else 0)
-                    s.note("marimba", n, beat + i * 0.5, 0.5, 0.42 if i % 2 else 0.55, -0.35, "music")
-            if sec == 3:
-                for i in range(int(beats)):
-                    s.note("kalimba", notes[i % len(notes)] + 12, beat + i, 1, 0.35, 0.3, "music")
-    # melodies
-    s.melody("flute", THEME, 0, vel=0.62, pan=0.1)
-    s.melody("marimba", B_MEL, 8, vel=0.75, pan=0.15)
-    s.melody("flute", THEME, 16, vel=0.62, pan=0.1)
-    s.melody("glock", THEME, 16, vel=0.22, pan=-0.2, octave=1)
-    s.melody("kalimba", THEME, 24, vel=0.55, pan=-0.1, only_first=True)
-    for b in range(8, 16, 2):
-        s.note("glock", midi("E6") if b % 4 == 0 else midi("G6"), b * 4, 1, 0.25, 0.4, "music")
-    # drums
-    for bar in range(32):
-        b0 = bar * 4
-        sec = bar // 8
-        if sec == 3 and bar < 28:
-            for e in range(8):
-                s.hit(shaker(), b0 + e * 0.5, 0.5 if e % 2 else 0.8, 0.3)
-            continue
-        s.hit(kick(), b0, 0.9, is_kick=True)
-        s.hit(kick(), b0 + 2, 0.8, is_kick=True)
-        if sec >= 1 and bar % 2 == 1:
-            s.hit(kick(), b0 + 2.5, 0.55, is_kick=True)
-        for beat in (1, 3):
-            s.hit(rim() if sec == 0 else clap(), b0 + beat, 0.6 if sec == 0 else 0.7, 0.05)
-        for e in range(8):
-            if sec == 0:
-                s.hit(shaker(), b0 + e * 0.5, 0.45 if e % 2 else 0.7, 0.3)
-            else:
-                s.hit(hat(sec == 2 and e % 2 == 1), b0 + e * 0.5, 0.35 if e % 2 else 0.5, 0.25)
-        if bar in (8, 16):
-            s.hit(crash(), b0, 0.5, -0.3)
-    # fill into the loop point
-    for i in range(8):
-        s.hit(snare(), 31 * 4 + 2 + i * 0.25, 0.3 + i * 0.07, 0.1)
-    return s.mix.render(sends={"lead": 0.28, "music": 0.25, "pad": 0.35, "drums": 0.08, "bass": 0.0},
-                        gains={"lead": 0.9, "music": 0.9, "pad": 0.8, "drums": 0.8, "bass": 0.9}, ir=make_ir(1.6))
-
-
-def track_gym() -> np.ndarray:
-    s = Song(124, 24)
-    loop_prog = [["Am"], ["F"], ["C"], ["G"]] * 2
-    theme_prog = map_prog(THEME_CHORDS, -3, 9)
-    sections = [(0, loop_prog), (8, theme_prog), (16, loop_prog)]
-    for start, prog in sections:
-        for beat, beats, sym in s.chords_of(prog, start):
-            root, notes = chord(sym, 57)
-            br = 33 + root if root < 9 else 21 + root
-            for i in range(int(beats * 2)):  # pumping octave bass
-                s.note("bass", br + (12 if i % 2 else 0), beat + i * 0.5, 0.42, 0.8, 0, "bass")
-            for n in notes:
-                s.note("pad", n, beat, beats, 0.16, 0, "pad")
-            sec = start // 8
-            if sec in (0, 2):  # brass stabs
-                for off in ((0, 0.5), (1.5, 0.4), (3, 0.4)) if beats == 4 else ((0, 0.5),):
-                    for n in notes:
-                        s.note("brass", n, beat + off[0], off[1], 0.32, (n % 3 - 1) * 0.3, "music")
-            if sec in (0, 2):  # pluck arpeggio 16ths
-                seq = notes + [notes[0] + 12]
-                for i in range(int(beats * 4)):
-                    s.note("pluck", seq[[0, 1, 2, 3, 2, 1][i % 6] % len(seq)] + 12, beat + i * 0.25, 0.25, 0.28, 0.4, "music")
-    s.melody("lead", THEME, 8, semis=-3, minor_tonic=9, vel=0.5, pan=0.0)
-    s.melody("brass", THEME, 8, semis=-15, minor_tonic=9, vel=0.22, pan=-0.2)
-    for bar in range(24):
-        b0 = bar * 4
-        for beat in range(4):
-            s.hit(kick(1.1), b0 + beat, 0.95, is_kick=True)
-            s.hit(hat(True), b0 + beat + 0.5, 0.32, 0.25)
-        s.hit(clap(), b0 + 1, 0.8)
-        s.hit(clap(), b0 + 3, 0.8)
-        if bar >= 8:
-            for e in range(16):
-                s.hit(hat(), b0 + e * 0.25, 0.22 if e % 2 else 0.32, -0.25)
-        if bar % 8 == 0:
-            s.hit(crash(), b0, 0.55)
-    # riser + fill at the end
-    r = fft_filter(noise(s.t(8)), lo=800) * np.linspace(0, 1, int(s.t(8) * SR)) ** 2 * 0.25
-    s.mix.add("fx", r, s.t(22 * 4))
-    for i in range(16):
-        s.hit(snare(), 23 * 4 + i * 0.25, 0.25 + i * 0.04)
-    return s.mix.render(sends={"lead": 0.2, "music": 0.15, "pad": 0.3, "drums": 0.05, "fx": 0.3},
-                        gains={"lead": 0.85, "music": 0.8, "pad": 0.7, "drums": 0.9, "bass": 0.95, "fx": 0.7},
-                        duck={"music": 0.5, "pad": 0.6, "bass": 0.55}, ir=make_ir(1.2), drive=1.35)
-
-
-def track_lab() -> np.ndarray:
-    s = Song(100, 24)
-    prog = [["Dm7"], ["G"], ["Bbmaj7"], ["C"]] * 6
-    for beat, beats, sym in s.chords_of(prog, 0):
-        root, notes = chord(sym, 50)
-        bar = int(beat // 4)
-        seq = notes + [n + 12 for n in notes] + [notes[0] + 24]
-        updown = seq + seq[-2:0:-1]
-        for i in range(16):
-            s.note("arp", updown[i % len(updown)] + 12, beat + i * 0.25, 0.25, 0.3 if i % 4 else 0.42, math.sin(i / 3) * 0.5, "music")
-        for n in notes:
-            s.note("pad", n + 12, beat, 4, 0.18, 0, "pad")
-        br = 26 + root if root < 10 else 14 + root
-        if bar >= 8:
-            for off, d in ((0, 1.4), (1.5, 0.4), (2.5, 1.2)):
-                s.note("bass", br, beat + off, d, 0.65, 0, "bass")
-    motif = ["D5:1/2 F5:1/2 A5:1 B5:1/2 A5:1/2 F5:1", "G5:1/2 F5:1/2 E5:1/2 F5:1/2 D5:2"]
-    for b in (8, 12, 16, 20):
-        s.melody("bell", motif, b, vel=0.45, pan=0.2)
-        s.melody("glock", motif, b + 2, vel=0.25, pan=-0.3, octave=1)
-    for bar in range(24):
-        b0 = bar * 4
-        if bar >= 4:
-            s.hit(kick(0.8), b0, 0.8, is_kick=True)
-            s.hit(kick(0.8), b0 + 2.5, 0.6, is_kick=True)
-            s.hit(rim(), b0 + 1, 0.5)
-            s.hit(rim(), b0 + 3, 0.5)
-            for e in range(8):
-                s.hit(hat(), b0 + e * 0.5, 0.25 if e % 2 else 0.35, 0.3)
-        if bar % 8 == 0:
-            s.hit(crash(2.5), b0, 0.3)
-    return s.mix.render(sends={"lead": 0.4, "music": 0.3, "pad": 0.45, "drums": 0.1},
-                        gains={"music": 0.75, "pad": 0.8, "drums": 0.8, "bass": 0.9, "lead": 0.9},
-                        duck={"pad": 0.3}, ir=make_ir(2.2))
-
-
-def track_sanctuary() -> np.ndarray:
-    s = Song(84, 16)
-    prog = map_prog(THEME_CHORDS, 5) * 2
-    for beat, beats, sym in s.chords_of(prog, 0):
-        root, notes = chord(sym, 53)
-        for i in range(int(beats * 2)):
-            n = (notes + [notes[0] + 12, notes[1] + 12])[[0, 1, 2, 3, 4, 3, 2, 1][i % 8] % 5]
-            s.note("kalimba", n + 12, beat + i * 0.5, 0.5, 0.4 if i % 2 else 0.5, math.sin(i) * 0.4, "music")
-        for n in notes:
-            s.note("pad", n, beat, beats, 0.2, 0, "pad")
-        br = 29 + root if root < 8 else 17 + root
-        s.note("sub", br, beat, beats * 0.9, 0.5, 0, "bass")
-    s.melody("flute", THEME, 8, semis=5, vel=0.55, pan=0.1, octave=-1)
-    for bar in range(16):
-        for e in range(8):
-            s.hit(shaker(), bar * 4 + e * 0.5, 0.2 if e % 2 else 0.32, 0.4)
-        if bar % 4 == 0:
-            for k, nn in enumerate(("C7", "A6", "F6", "D7")):
-                s.note("bell", midi(nn), bar * 4 + 2 + k * 0.17, 1, 0.12, 0.5 - k * 0.3, "music")
-    return s.mix.render(sends={"lead": 0.4, "music": 0.35, "pad": 0.5, "drums": 0.2},
-                        gains={"music": 0.85, "pad": 0.7, "drums": 0.6, "bass": 0.8, "lead": 0.9}, ir=make_ir(2.4), drive=1.0,
-                        target_rms=0.09)
-
-
-def track_flight() -> np.ndarray:
-    s = Song(144, 16)
-    prog = map_prog(THEME_CHORDS, 4, 4) * 2
-    for beat, beats, sym in s.chords_of(prog, 0):
-        root, notes = chord(sym, 52)
-        br = 28 + root if root < 8 else 16 + root
-        for i in range(int(beats * 4)):  # galloping 16th bass
-            if i % 4 != 1:
-                s.note("bass", br + (12 if i % 8 == 6 else 0), beat + i * 0.25, 0.22, 0.75, 0, "bass")
-        for n in notes:
-            s.note("strings", n, beat, beats, 0.3, (n % 3 - 1) * 0.4, "pad")
-        if beat < 32:
-            seq = notes + [notes[0] + 12]
-            for i in range(int(beats * 4)):
-                s.note("arp", seq[[0, 2, 1, 3][i % 4] % len(seq)] + 12, beat + i * 0.25, 0.25, 0.25, 0.35, "music")
-    s.melody("brass", THEME, 8, semis=4, minor_tonic=4, vel=0.45, pan=-0.1, octave=-1)
-    s.melody("lead", THEME, 8, semis=4, minor_tonic=4, vel=0.32, pan=0.15)
-    for bar in range(16):
-        b0 = bar * 4
-        for beat in (0, 0.75, 1.5, 2, 2.75, 3.5):
-            s.hit(kick(1.1), b0 + beat, 0.9 if beat in (0, 2) else 0.6, is_kick=True)
-        s.hit(snare(), b0 + 1, 0.8)
-        s.hit(snare(), b0 + 3, 0.8)
-        for e in range(8):
-            s.hit(hat(), b0 + e * 0.5, 0.3, -0.3)
-        if bar % 4 == 0:
-            s.hit(crash(), b0, 0.5)
-    for i, p in enumerate((180, 160, 140, 120, 100, 90, 80, 70)):
-        s.hit(tom(p), 15 * 4 + 2 + i * 0.25, 0.7)
-    return s.mix.render(sends={"lead": 0.22, "music": 0.15, "pad": 0.3, "drums": 0.06},
-                        gains={"lead": 0.85, "music": 0.75, "pad": 0.75, "drums": 0.9, "bass": 0.9},
-                        duck={"pad": 0.4, "music": 0.3}, ir=make_ir(1.5), drive=1.35)
-
-
-def track_reveal_build() -> np.ndarray:
-    """4 bars at 140 BPM; the game raises its PlaybackSpeed as the odds counter climbs."""
-    s = Song(140, 4)
-    chords = ["Em", "C", "Am", "B"]
-    for bar, sym in enumerate(chords):
-        root, notes = chord(sym, 52)
-        seq = notes + [notes[0] + 12]
-        for i in range(16):
-            s.note("arp", seq[i % len(seq)] + 12 + (12 if bar >= 2 and i % 4 == 3 else 0), bar * 4 + i * 0.25, 0.25,
-                   0.3 + 0.05 * bar, math.sin(i) * 0.4, "music")
-        s.note("sub", 28 + root if root < 8 else 16 + root, bar * 4, 3.8, 0.7, 0, "bass")
-        for n in notes:
-            s.note("strings", n, bar * 4, 4, 0.22, 0, "pad")
-        s.hit(kick(), bar * 4, 1.0, is_kick=True)
-        s.hit(kick(), bar * 4 + 0.5, 0.6, is_kick=True)  # heartbeat
-        s.hit(kick(), bar * 4 + 2, 0.9, is_kick=True)
-        s.hit(kick(), bar * 4 + 2.5, 0.5, is_kick=True)
-        for e in range(16):
-            s.hit(hat(), bar * 4 + e * 0.25, 0.18 + 0.02 * bar, 0.2)
-    return s.mix.render(sends={"music": 0.2, "pad": 0.3, "drums": 0.05}, gains={"music": 0.8, "pad": 0.6, "drums": 0.9},
-                        duck={"music": 0.4, "pad": 0.5}, ir=make_ir(1.4), drive=1.6)
-
-
-# ================================================================== rarity cues (one-shot, played while the music is ducked)
-def cue_legendary() -> np.ndarray:
-    s = Song(120, 4, tail=2.5, loop=False)  # 8 s window
-    # timpani roll crescendo into the hit
-    for i in range(14):
-        s.hit(timpani(73.4), i * 0.125, 0.15 + i * 0.05)
-    s.hit(crash(2.5), 2, 0.8)
-    s.hit(timpani(73.4), 2, 1.0)
-    head = ["D5:1/2 F#5:1/2 A5:1 B5:1/2 A5:1/2 F#5:1", "G5:1/2 F#5:1/2 E5:1/2 F#5:1/2 D5:4"]
-    for bi, bar in enumerate(head):
-        beat = 2 + bi * 4
-        for m, d in parse(bar):
-            for o in (0, -12):
-                s.note("brass", m + o, beat, d * 0.95, 0.5 if o == 0 else 0.35, -0.15 if o else 0.15, "lead")
-            beat += d
-    for beat, sym, d in ((2, "D", 2), (4, "G", 2), (6, "A", 1.5), (7.5, "A7", 0.5), (8, "D", 6)):
-        root, notes = chord(sym, 50)
-        for n in notes:
-            s.note("choir", n + 12, beat, d, 0.35, 0, "pad")
-            s.note("strings", n, beat, d, 0.3, (n % 3 - 1) * 0.4, "pad")
-        s.note("sub", 26 + root if root < 10 else 14 + root, beat, d, 0.6, 0, "bass")
-    for k in range(10):
-        s.note("bell", midi("D6") + [0, 4, 7, 12, 16][k % 5], 8 + k * 0.25, 1, 0.18, -0.6 + k * 0.13, "music")
-    s.hit(crash(3), 8, 0.6)
-    s.hit(timpani(73.4), 8, 0.9)
-    return s.mix.render(sends={"lead": 0.3, "pad": 0.4, "music": 0.5, "drums": 0.15}, ir=make_ir(2.4), drive=1.3, target_rms=0.14)
-
-
-def zap(f0: float, f1: float, dur: float) -> np.ndarray:
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    f = f0 * (f1 / f0) ** (t / dur)
-    s = np.sign(np.sin(TAU * np.cumsum(f) / SR)) * 0.5 + np.sin(TAU * np.cumsum(f * 1.01) / SR) * 0.5
-    return fft_filter(s, hi=6000) * np.exp(-t * 4) * 0.5
-
-
+# shared synth pieces used by several effects
 def boom(dur: float = 2.0, f: float = 50) -> np.ndarray:
     n = int(dur * SR)
     t = np.arange(n) / SR
@@ -397,111 +43,6 @@ def boom(dur: float = 2.0, f: float = 50) -> np.ndarray:
     rumble = fft_filter(noise(dur), hi=300) * np.exp(-t * 2.5) * 1.2
     crack = fft_filter(noise(dur), lo=1500) * np.exp(-t * 14) * 0.6
     return body + rumble + crack
-
-
-def cue_mythic() -> np.ndarray:
-    s = Song(100, 5, tail=2.5, loop=False)  # 12 s window
-    T = s.t
-    # eclipse drone
-    for n, v in ((24, 0.6), (31, 0.35), (36, 0.3), (39, 0.2)):
-        s.mix.add("pad", inst("strings", n + 12, 5.0), 0, 0, v)
-    s.mix.add("pad", inst("choir", 48, 4.6), 0.2, 0, 0.35)
-    # heartbeat, accelerating
-    for tt in (0.0, 0.95, 1.65, 2.2, 2.6, 2.9, 3.15, 3.35):
-        s.mix.add("drums", kick(1.3), tt, 0, 0.9)
-        s.mix.add("drums", kick(1.0), tt + 0.18, 0, 0.5)
-    # braam
-    br = np.zeros(int(3.0 * SR))
-    for m in (36, 43, 48, 51):
-        v = brass(freq(m), 2.3)
-        br[: len(v)] += v[: len(br)]
-    br = np.tanh(br * 2.5) * 0.5
-    s.mix.add("lead", br, 3.6, 0, 0.9)
-    s.mix.add("drums", boom(2.5, 45), 3.6, 0, 0.8)
-    s.mix.add("drums", crash(2.5), 3.6, 0, 0.6)
-    for i in range(6):  # lasers
-        s.mix.add("music", zap(2400 - i * 200, 300, 0.5), 4.0 + i * 0.22, (-1) ** i * 0.6, 0.35)
-    # silence, then the white-flash hit and the triumph
-    hit = 5.75
-    s.mix.add("drums", boom(3.0, 40), hit, 0, 1.0)
-    s.mix.add("drums", crash(3.5), hit, 0, 0.8)
-    s.mix.add("drums", timpani(65.4), hit, 0, 1.0)
-    beat0 = hit / s.spb
-    head = ["C5:1/2 E5:1/2 G5:1 A5:1/2 G5:1/2 E5:1", "F5:1/2 E5:1/2 D5:1/2 B4:1/2 C5:4"]
-    for bi, bar in enumerate(head):
-        beat = beat0 + bi * 4
-        for m, d in parse(bar):
-            for o in (0, -12):
-                s.note("brass", m + o, beat, d * 0.95, 0.45, 0, "lead", human=0)
-            s.note("bell", m + 12, beat, d, 0.2, 0.3, "music", human=0)
-            beat += d
-    for off, sym, d in ((0, "C", 2), (2, "Am", 2), (4, "F", 2), (6, "G", 2), (8, "C", 4)):
-        root, notes = chord(sym, 48)
-        for n in notes:
-            s.note("choir", n + 12, beat0 + off, d, 0.4, 0, "pad", human=0)
-            s.note("strings", n, beat0 + off, d, 0.3, (n % 3 - 1) * 0.5, "pad", human=0)
-    out = s.mix.render(sends={"lead": 0.35, "pad": 0.45, "music": 0.5, "drums": 0.2}, ir=make_ir(2.8), drive=1.4, target_rms=0.14)
-    # true silence before the hit (the contrast is part of the effect)
-    a, b = int((hit - 0.32) * SR), int((hit - 0.02) * SR)
-    out[:, a:b] *= np.linspace(1, 0, b - a) ** 3
-    return out
-
-
-def cue_anomaly() -> np.ndarray:
-    total = 11.5
-    out = np.zeros((2, int(total * SR)))
-    # 1) innocent music box quoting the theme
-    s = Song(112, 2, tail=1.0, loop=False)
-    s.melody("musicbox", THEME[:2], 0, vel=0.7, pan=0.0, bus="music")
-    s.melody("bell", THEME[:2], 0, vel=0.15, octave=1, bus="music")
-    box = s.mix.render(sends={"music": 0.4}, ir=make_ir(1.8), drive=1.0, target_rms=0.12)
-    cut = int(2.6 * SR)
-    out[:, :cut] += box[:, :cut]
-    # 2) stutter: repeat an 80 ms chunk, then a tape stop
-    chunk = box[:, cut - int(0.08 * SR): cut]
-    pos = cut
-    for k in range(7):
-        out[:, pos: pos + chunk.shape[1]] += chunk * (1 - k * 0.06)
-        pos += chunk.shape[1]
-    tape = box[:, cut: cut + int(1.0 * SR)]
-    idx = np.cumsum(np.linspace(1, 0.05, int(0.7 * SR)))
-    idx = idx[idx < tape.shape[1] - 1].astype(int)
-    stop = tape[:, idx] * np.linspace(1, 0, len(idx))
-    out[:, pos: pos + stop.shape[1]] += stop
-    pos += stop.shape[1]
-    # 3) dead air, then static bursts
-    pos += int(0.45 * SR)
-    for k in range(5):
-        d = rng().uniform(0.05, 0.18)
-        burst = fft_filter(noise(d), lo=800) * 0.35
-        burst = np.round(burst * 6) / 6  # bit-crush
-        st = pos + int(k * 0.21 * SR)
-        out[:, st: st + len(burst)] += to_stereo(burst, rng().uniform(-0.8, 0.8))
-    pos += int(1.1 * SR)
-    # 4) the theme again, wrong: whole-tone, detuned, slower, with a reversed choir swell
-    s2 = Song(76, 3, tail=2.0, loop=False)
-    wt = ["C5:1/2 E5:1/2 F#5:1 G#5:1/2 F#5:1/2 E5:1", "F#5:1/2 E5:1/2 D5:1/2 E5:1/2 C5:2", "C4:4"]
-    s2.melody("musicbox", wt, 0, vel=0.6, bus="music")
-    s2.melody("musicbox", wt, 0, vel=0.3, semis=0, bus="music2")
-    for n in (48, 52, 54, 58):
-        s2.note("choir", n, 0, 7, 0.3, 0, "pad")
-    eerie = s2.mix.render(sends={"music": 0.6, "music2": 0.6, "pad": 0.5}, gains={"music2": 0.6},
-                          ir=make_ir(3.0), drive=1.0, target_rms=0.12)
-    # detune: resample one copy slightly
-    n_e = min(eerie.shape[1], out.shape[1] - pos)
-    det_idx = np.clip((np.arange(n_e) * 0.985).astype(int), 0, eerie.shape[1] - 1)
-    out[:, pos: pos + n_e] += eerie[:, :n_e] * 0.8 + eerie[:, det_idx] * 0.35
-    rev = choir(freq(57), 2.5)[::-1] * 0.25
-    rs = pos + int(1.5 * SR)
-    out[:, rs: rs + len(rev)] += to_stereo(rev[: out.shape[1] - rs])
-    # 5) sub boom + glitch at the reveal
-    bt = int(9.0 * SR)
-    b = boom(2.4, 38)
-    out[:, bt: bt + len(b)] += to_stereo(b[: out.shape[1] - bt], 0) * 0.9
-    g = glitch_burst(0.35)
-    out[:, bt: bt + len(g)] += to_stereo(g, 0.0) * 0.6
-    out = master(out, drive=1.1, target_rms=0.12)
-    return fade(out, 0.002, 0.8)
 
 
 def glitch_burst(dur: float) -> np.ndarray:
@@ -538,33 +79,46 @@ def slow_lfo(seconds: float, rate: float, depth: float, base: float = 1.0, phase
     return base + depth * np.sin(TAU * rate * t + phase)
 
 
-def bird(seed: int) -> np.ndarray:
+def sampled_layer(total: float, events, program: int, lufs: float = -26.0, verb: float = 0.3, seed: int = 0) -> np.ndarray:
+    """Real instrument samples (MuseScore General SoundFont) as a stereo ambience layer of `total` seconds.
+    events: (seconds, midi_note, seconds_long, velocity, pan)."""
+    import score
+    song = score.Song(f"amb{program}-{seed}", 60, int(math.ceil(total / 4)) + 1, seed=seed)
+    song.lufs = lufs
+    song.reverb.update(room_size=0.7, level=0.8)
+    song.master_comp.update(ratio=1.2)
+    parts = {}
+    for t, note, dur, vel, pan in events:
+        key = round(pan, 1)
+        if key not in parts:
+            parts[key] = song.part(f"p{key}", program, pan=key, verb=verb, humanize=0)
+        parts[key].n(t, note, dur, vel)
+    x = song.render("oneshot", tail_sec=2.0, length_sec=total).astype(np.float64)
+    if x.shape[1] < int(total * SR):
+        x = np.pad(x, ((0, 0), (0, int(total * SR) - x.shape[1])))
+    return x[:, : int(total * SR)]
+
+
+def birds(total: float, count: int, seed: int, lufs: float = -27.0) -> np.ndarray:
     r = np.random.default_rng(seed)
-    out = []
-    for _ in range(r.integers(2, 5)):
-        d = r.uniform(0.05, 0.14)
-        n = int(d * SR)
-        t = np.arange(n) / SR
-        f0, f1 = r.uniform(2200, 3200), r.uniform(3000, 4800)
-        f = f0 + (f1 - f0) * np.sin(np.pi * t / d)
-        s = np.sin(TAU * np.cumsum(f) / SR) * np.sin(np.pi * t / d) ** 2
-        s *= 1 + 0.3 * np.sin(TAU * 60 * t)
-        out.append(s)
-        out.append(np.zeros(int(r.uniform(0.03, 0.09) * SR)))
-    return np.concatenate(out) * 0.25
+    ev = []
+    for _ in range(count):
+        t = r.uniform(0, total - 1.5)
+        pan = float(r.choice([-0.8, -0.4, 0.0, 0.4, 0.8]))
+        base = int(r.integers(84, 96))
+        for k in range(int(r.integers(1, 4))):  # little phrases of 1-3 calls
+            ev.append((t + k * r.uniform(0.18, 0.35), base + int(r.integers(-2, 3)), r.uniform(0.25, 0.6), int(r.integers(60, 100)), pan))
+    return sampled_layer(total, ev, 123, lufs, 0.3, seed)
 
 
 def amb_lobby() -> np.ndarray:
     L, X = 24.0, 1.5
     total = L + X
-    n = int(total * SR)
     wind = np.vstack([band(noise(total), 500, 0.8) * slow_lfo(total, 1 / 12.5, 0.45, 0.8, p) for p in (0, 1.7)]) * 0.35
     water = np.vstack([fft_filter(noise(total), lo=300, hi=2500) for _ in range(2)]) * 0.06
-    out = wind + water
-    for k in range(9):
-        t0 = int(rng().uniform(0, total - 1) * SR)
-        b = bird(100 + k)
-        out[:, t0: t0 + len(b)] += to_stereo(b[: n - t0], rng().uniform(-0.8, 0.8))
+    # sea waves on the beach (sampled), and real bird calls
+    waves = sampled_layer(total, [(t, 60 + k % 3, 9.0, 70 + 8 * (k % 2), (-0.5, 0.5)[k % 2]) for k, t in enumerate(np.arange(0, total, 4.5))], 122, -30, 0.2, 7)
+    out = wind * 0.7 + water * 0.5 + waves * 0.9 + birds(total, 9, 100) * 1.0
     return master(loopify(out, L, X), drive=1.0, target_rms=0.035)
 
 
@@ -584,10 +138,7 @@ def amb_sanctuary() -> np.ndarray:
         croak = np.sign(np.sin(TAU * 18 * tt)) * 0.5 + 0.5
         croak = band(croak * np.sin(TAU * rng().uniform(180, 260) * tt), 500, 1.5) * np.sin(np.pi * tt / d) * 0.6
         out[:, t0: t0 + len(croak)] += to_stereo(croak, rng().uniform(-0.9, 0.9))
-    for k in range(5):
-        t0 = int(rng().uniform(0, total - 1) * SR)
-        b = bird(300 + k)
-        out[:, t0: t0 + len(b)] += to_stereo(b[: n - t0], rng().uniform(-0.8, 0.8)) * 0.7
+    out = out + birds(total, 5, 300, -31)
     return master(loopify(out, L, X), drive=1.0, target_rms=0.035)
 
 
@@ -776,6 +327,98 @@ def build_sfx() -> dict[str, np.ndarray]:
     return S
 
 
+
+# ================================================================== musical effects with real instruments
+# (program, bank, drum, [(seconds, note, seconds_long, velocity)], volume, pan) per layer
+def sampled_sfx(layers, ref: np.ndarray | None = None, max_len: float = 2.5) -> np.ndarray:
+    """Renders a short effect with the SoundFont and matches the peak of the synth version it replaces."""
+    import score
+    dur = max(t + d for _, _, _, notes, _, _ in layers for t, _, d, _ in notes)
+    song = score.Song("sfx", 60, int(math.ceil((dur + 1) / 4)) + 1, seed=5)
+    song.reverb.update(room_size=0.45, level=0.6)
+    song.master_comp.update(ratio=1.3)
+    song.lufs = -14
+    for i, (prog, bank, drum, notes, vol, pan) in enumerate(layers):
+        part = song.part(f"l{i}", prog, bank=bank, drum=drum, vol=vol, pan=pan, verb=0.18, humanize=0)
+        for t, note, d, v in notes:
+            part.n(t, note, d, v)
+    x = song.render("oneshot", tail_sec=1.5).astype(np.float64).mean(axis=0)
+    peak = float(np.abs(x).max()) + 1e-9
+    # trim the quiet tail (-40 dB from the peak) with a short fade: effects stay short in the atlas
+    w = int(0.02 * SR)
+    env = np.array([np.abs(x[i:i + w]).max() for i in range(0, len(x) - w, w)])
+    loud = np.nonzero(env > peak * 0.01)[0]
+    end = min(len(x), (int(loud[-1]) + 2) * w) if len(loud) else len(x)
+    end = min(end, int(max_len * SR))
+    x = x[:end]
+    f = min(int(0.15 * SR), len(x))
+    x[-f:] *= np.linspace(1, 0, f) ** 2
+    target = float(np.abs(ref).max()) if ref is not None else 0.8
+    return x * (target / peak)
+
+
+def arpeggio(notes, step, dur, vel, t0=0.0, dv=0):
+    return [(t0 + i * step, n, dur, vel + i * dv) for i, n in enumerate(notes)]
+
+
+def musical_sfx(S: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    from score import CHINA, CRASH, CRASH2, SHAKER, SNARE, SPLASH, TRIANGLE, WOOD_HI, m
+    D = True
+    out = {}
+    lay = {
+        "notify": [(12, 0, False, arpeggio([m("G5"), m("C6")], .09, .5, 96), 1.0, 0), (9, 0, False, [(.09, m("C7"), .6, 70)], .5, .2)],
+        "quest_done": [(24, 8, False, [(0, n, .9, 92) for n in (m("C4"), m("E4"), m("G4"), m("C5"))], .9, -.2),
+                       (9, 0, False, arpeggio([m("C6"), m("E6"), m("G6"), m("C7")], .07, .8, 92), .8, .2),
+                       (0, 0, D, [(0, TRIANGLE, 1.2, 80)], .5, .3)],
+        "achievement": [(56, 0, False, arpeggio([m("G4"), m("C5"), m("E5")], .1, .14, 104) + [(.3, m("G5"), .9, 112)], 1.0, .1),
+                        (60, 0, False, arpeggio([m("E4"), m("G4"), m("C5")], .1, .14, 96) + [(.3, m("E5"), .9, 104)], .8, -.2),
+                        (47, 0, False, [(0, m("C2"), .5, 100), (.3, m("G1"), .8, 112)], .8, 0),
+                        (0, 0, D, [(.3, CRASH, 1.5, 104)], .6, 0),
+                        (9, 0, False, arpeggio([m("C6"), m("E6"), m("G6"), m("C7")], .06, .6, 84, .32), .5, .3)],
+        "record": [(55, 0, False, [(0, m("C4"), .6, 116)], .9, 0),
+                   (61, 0, False, [(0, n, 1.2, 110) for n in (m("C4"), m("E4"), m("G4"), m("C5"))], .9, 0),
+                   (56, 0, False, arpeggio([m("G5"), m("C6")], .12, .8, 110), .7, .2),
+                   (0, 0, D, [(0, CRASH, 1.6, 112), (0, CRASH2, 1.6, 100)], .7, 0)],
+        "key_unlock": [(8, 0, False, arpeggio([m("C5"), m("E5"), m("G5"), m("C6"), m("E6")], .07, .9, 90, 4), 1.0, .1),
+                       (46, 0, False, arpeggio([m("C4") + k for k in (0, 2, 4, 7, 9, 12, 14, 16)], .04, 1.2, 80), .7, -.3),
+                       (14, 0, False, [(.36, m("C5"), 2.0, 96)], .7, 0)],
+        "stamp_Common": [(12, 0, False, [(0, m("C5"), .4, 100)], 1.0, 0), (0, 0, D, [(0, WOOD_HI, .2, 100)], .6, 0)],
+        "stamp_Uncommon": [(12, 0, False, [(0, m("E5"), .5, 104), (0, m("A5"), .5, 96)], 1.0, -.1),
+                           (108, 0, False, [(.05, m("A5"), .8, 96)], .8, .2), (0, 0, D, [(0, SHAKER, .3, 90)], .5, .3)],
+        "stamp_Rare": [(11, 0, False, [(0, n, 1.2, 104) for n in (m("D5"), m("F#5"), m("A5"))], 1.0, 0),
+                       (46, 0, False, arpeggio([m("D4"), m("A4"), m("D5"), m("F#5")], .03, 1.2, 92), .7, -.2),
+                       (0, 0, D, [(0, TRIANGLE, 1.4, 90)], .5, .3)],
+        "stamp_Epic": [(61, 0, False, [(0, n, .5, 116) for n in (m("D4"), m("F4"), m("A4"), m("E5"))], 1.0, 0),
+                       (47, 0, False, [(0, m("D2"), .6, 116)], .9, 0), (0, 0, D, [(0, CRASH2, 1.2, 104)], .6, 0)],
+        "stamp_Legendary": [(61, 0, False, [(0, n, 1.4, 120) for n in (m("F3"), m("C4"), m("F4"), m("A4"), m("C5"))], 1.0, 0),
+                            (52, 0, False, [(0, n, 1.6, 110) for n in (m("F4"), m("A4"), m("C5"))], .8, 0),
+                            (47, 0, False, [(0, m("F2"), .8, 124)], 1.0, 0),
+                            (0, 0, D, [(0, CHINA, 2.0, 110), (0, CRASH, 2.0, 116)], .7, 0),
+                            (9, 0, False, arpeggio([m("F6"), m("A6"), m("C7"), m("F7")], .05, .6, 90), .4, .3)],
+        "stamp_Mythic": [(52, 0, False, [(0, n, 1.8, 116) for n in (m("D4"), m("F4"), m("A4"), m("D5"))], 1.0, 0),
+                         (61, 0, False, [(0, n, .5, 120) for n in (m("D3"), m("A3"), m("D4"))] + [(.5, n, 1.4, 120) for n in (m("D3"), m("F#3"), m("A3"), m("D4"))], .9, 0),
+                         (116, 0, False, [(0, m("C2"), 1, 127)], 1.0, 0),
+                         (0, 0, D, [(0, CHINA, 2.2, 120), (.5, CRASH2, 1.8, 110)], .7, 0)],
+        "combo_up": [(13, 0, False, arpeggio([m("C6"), m("E6"), m("G6")], .05, .25, 100), 1.0, 0)],
+        "frenzy": [(61, 0, False, arpeggio([m("C4"), m("E4"), m("G4")], .07, .1, 110) + [(.21, n, .9, 120) for n in (m("C4"), m("G4"), m("C5"), m("E5"))], 1.0, 0),
+                   (0, 0, D, [(k * .03, SNARE, .05, 60 + k * 6) for k in range(7)] + [(.21, CRASH, 1.5, 116)], .7, 0)],
+        "challenge": [(116, 0, False, [(0, m("C2"), .5, 120), (.18, m("C2"), .5, 110), (.36, m("C2"), .8, 127)], 1.0, 0),
+                      (61, 0, False, [(.36, n, .6, 118) for n in (m("D4"), m("A4"), m("D5"))], .9, 0)],
+        "tier_up": [(9, 0, False, arpeggio([m("G5"), m("C6"), m("E6"), m("G6")], .045, .5, 96, 5), 1.0, .2),
+                    (46, 0, False, arpeggio([m("C4") + k for k in (0, 4, 7, 12, 16, 19)], .03, .8, 84), .6, -.2),
+                    (0, 0, D, [(.14, SPLASH, .8, 90)], .4, 0)],
+        "perfect": [(11, 0, False, [(0, n, 1.0, 110) for n in (m("C6"), m("E6"), m("G6"))], 1.0, 0),
+                    (9, 0, False, [(0, m("C7"), .8, 100)], .6, .2), (0, 0, D, [(0, SPLASH, 1.0, 96)], .5, 0)],
+        "buy": [(9, 0, False, arpeggio([m("E6"), m("G6"), m("C7")], .06, .5, 100), 1.0, 0), (0, 0, D, [(.12, TRIANGLE, .8, 70)], .4, .2)],
+        "coin": [(9, 0, False, arpeggio([m("B6"), m("E7")], .07, .4, 100), 1.0, 0)],
+    }
+    max_len = {"tier_up": 1.1, "combo_up": 0.6, "coin": 1.0, "buy": 1.2, "notify": 0.9, "perfect": 1.3,
+               "stamp_Common": 0.7, "key_unlock": 2.4, "stamp_Rare": 1.8}
+    for name, layers in lay.items():
+        out[name] = sampled_sfx(layers, S.get(name), max_len.get(name, 2.5))
+    return out
+
+
 # ================================================================== packing
 def write_wav(path: str, x: np.ndarray):
     x = np.clip(x, -1, 1)
@@ -822,16 +465,19 @@ def lua_value(v):
 def main():
     os.makedirs(PREVIEW, exist_ok=True)
     tmp = os.path.join(OUT, "_tmp.wav")
+    def song(name):
+        return lambda: soundtrack.render(name).astype(np.float64)
+
     music = [
-        ("lobby", track_lobby, {"loop": True, "volume": 0.55}),
-        ("gym", track_gym, {"loop": True, "volume": 0.5}),
-        ("lab", track_lab, {"loop": True, "volume": 0.5}),
-        ("sanctuary", track_sanctuary, {"loop": True, "volume": 0.55}),
-        ("flight", track_flight, {"loop": True, "volume": 0.5}),
-        ("reveal_build", track_reveal_build, {"loop": True, "volume": 0.5}),
-        ("cue_legendary", cue_legendary, {"loop": False, "volume": 0.75}),
-        ("cue_mythic", cue_mythic, {"loop": False, "volume": 0.8}),
-        ("cue_anomaly", cue_anomaly, {"loop": False, "volume": 0.8}),
+        ("lobby", song("lobby"), {"loop": True, "volume": 0.5}),
+        ("gym", song("gym"), {"loop": True, "volume": 0.5}),
+        ("lab", song("lab"), {"loop": True, "volume": 0.5}),
+        ("sanctuary", song("sanctuary"), {"loop": True, "volume": 0.55}),
+        ("flight", song("flight"), {"loop": True, "volume": 0.5}),
+        ("reveal_build", song("reveal_build"), {"loop": True, "volume": 0.5}),
+        ("cue_legendary", song("cue_legendary"), {"loop": False, "volume": 0.75}),
+        ("cue_mythic", song("cue_mythic"), {"loop": False, "volume": 0.8}),
+        ("cue_anomaly", song("cue_anomaly"), {"loop": False, "volume": 0.8}),
         ("amb_lobby", amb_lobby, {"loop": True, "volume": 0.4, "group": "Ambience"}),
         ("amb_sanctuary", amb_sanctuary, {"loop": True, "volume": 0.4, "group": "Ambience"}),
         ("amb_portal", amb_portal, {"loop": True, "volume": 0.45, "group": "Ambience"}),
@@ -850,6 +496,7 @@ def main():
     print(f"TID_Music.ogg {allm.shape[1] / SR:.1f} s")
 
     sfx = build_sfx()
+    sfx.update(musical_sfx(sfx))  # same names, same order in the file: real instruments for the musical ones
     spieces = [(k, v, {}) for k, v in sfx.items()]
     alls, sregions = pack(spieces, 0.12, 1)
     write_wav(tmp, alls)
