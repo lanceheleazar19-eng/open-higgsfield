@@ -272,6 +272,9 @@ function ShopService.start()
 	Net.get("Shop").OnServerInvoke = onShop
 	Net.get("SetSetting").OnServerInvoke = onSetSetting
 	Net.get("Dev").OnServerInvoke = onDev
+	game:GetService("Players").PlayerRemoving:Connect(function(p)
+		lastCall[p] = nil -- rate-limit stamps would otherwise pile up for the server's lifetime
+	end)
 end
 
 return ShopService

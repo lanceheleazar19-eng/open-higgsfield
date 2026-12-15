@@ -62,6 +62,16 @@ Todo es **original**, hecho con herramientas gratuitas y sin recursos de pago. S
 >
 > Si sale un error rojo en *Output*, copia el texto tal cual (script y línea) y lo corrijo.
 
+## 0. Novedades de la rama `claude/post-v0.3-polish` (sin probar en Studio)
+
+La v0.3 aprobada sigue intacta en la rama `claude/kind-sagan-ixgiys`.
+
+- **Mapa optimizado:** de 45 600 a 37 800 piezas (−17 %). El terreno lejos de la línea de vuelo usa bloques más grandes; el lobby y el pasillo de vuelo conservan todo el detalle.
+- **Diana de precisión (reto de habilidad):** un disco rojo con un haz de luz marca una distancia en el recorrido. Si aterrizas dentro del margen, es **BULLSEYE**: Éter (multiplicado por la racha, hasta ×5) y racha de dianas. Obliga a dosificar la potencia en lugar de lanzar siempre al máximo. Incluye 1 misión diaria, 4 logros, el título *Marksman* y, en el panel DEV, el botón *New target* (pestaña LAUNCH).
+- **Pestaña RÉCORDS** en la ventana de misiones: 10 récords personales.
+- **Buccaneer Seas (sin integrar):** 10 criaturas vóxel (`tools/voxel/creatures_d2.py`), una vista previa en `previews/d2-buccaneer-criaturas.png` y la estructura del mapa (`tools/world/d2_buccaneer_layout.py`).
+- **Corrección:** una pequeña fuga de memoria en el servidor (el limitador de la tienda no se limpiaba al salir un jugador).
+
 ## 1. Abrirlo en Roblox Studio
 
 1. Descarga **`build/ThrowIntoDimensions.rbxl`** del repositorio.
@@ -275,7 +285,7 @@ previews/                        renders de Blender (NO son capturas de Roblox)
 
 ```
 lune run tests/compile.luau     # compila los 39 archivos .luau
-lune run tests/run.luau         # 2230 pruebas: probabilidades, garantía, misiones, logros, economía, 419 textos en/es
+lune run tests/run.luau         # 2343 pruebas: probabilidades, garantía, diana, misiones, logros, economía, 445 textos en/es
 selene src                      # linter: 0 errores, 0 avisos
 python3 tests/crossref.py       # cada Modulo.funcion, texto y nombre de sonido usado existe
 ```
