@@ -477,4 +477,11 @@ return {
 	["portal_locked"] = "Locked",
 	["btn_continue"] = "Continue",
 	["you"] = "You",
+	["style_plot"] = "Plot ground",
+	["plot_Meadow"] = "Meadow",
+	["plot_Blossom"] = "Blossom",
+	["plot_Dunes"] = "Dunes",
+	["plot_Frost"] = "Frost",
+	["plot_Lagoon"] = "Lagoon",
+	["plot_Ember"] = "Ember",
 }

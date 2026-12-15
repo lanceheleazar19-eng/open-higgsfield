@@ -477,4 +477,11 @@ return {
 	["portal_locked"] = "Bloqueada",
 	["btn_continue"] = "Continuar",
 	["you"] = "Tú",
+	["style_plot"] = "Suelo de la parcela",
+	["plot_Meadow"] = "Pradera",
+	["plot_Blossom"] = "Flor de cerezo",
+	["plot_Dunes"] = "Dunas",
+	["plot_Frost"] = "Escarcha",
+	["plot_Lagoon"] = "Laguna",
+	["plot_Ember"] = "Brasas",
 }

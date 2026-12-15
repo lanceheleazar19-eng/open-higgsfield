@@ -248,7 +248,7 @@ do
 		check("ach reward " .. a.id, a.ether > 0)
 		if a.unlock then
 			local k, id = a.unlock.kind, a.unlock.id
-			local exists = (k == "trail" and Progress.Trails[id] ~= nil) or (k == "color" and table.find(Progress.ColorOrder, id) ~= nil) or (k == "title" and table.find(Progress.Titles, id) ~= nil)
+			local exists = (k == "trail" and Progress.Trails[id] ~= nil) or (k == "color" and table.find(Progress.ColorOrder, id) ~= nil) or (k == "title" and table.find(Progress.Titles, id) ~= nil) or (k == "plot" and Progress.PlotThemes[id] ~= nil)
 			check("ach unlock exists " .. a.id, exists)
 			unlockSeen[k .. id] = true
 			both(k .. "_" .. id)
@@ -264,6 +264,9 @@ do
 	end
 	for _, id in Progress.Titles do
 		check("title earnable " .. id, id == "Rookie" or unlockSeen["title" .. id] == true)
+	end
+	for _, id in Progress.PlotOrder do
+		check("plot theme earnable " .. id, id == "Meadow" or unlockSeen["plot" .. id] == true)
 	end
 	-- dailies: deterministic per day/player, distinct, never a distance the player cannot reach
 	for day = 1, 40 do

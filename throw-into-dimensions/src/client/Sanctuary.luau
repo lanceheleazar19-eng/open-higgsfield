@@ -28,6 +28,8 @@ local LOD_RADIUS = 190
 local FAR_IN, FAR_OUT = 85, 72
 
 type Pet = {
+	intent: string?, -- what it will do when it reaches its target (drink, eat, nap)
+	facing: Vector3?, -- the place it turns to face there
 	model: Model, -- the copy on display (near or far)
 	near: Model,
 	farModel: Model?,
@@ -60,6 +62,36 @@ end
 local function randomSpot(plot: Plot): Vector3
 	local c = plot.center
 	return (c * CFrame.new(rng:NextNumber(-WANDER, WANDER), 0, rng:NextNumber(-WANDER, WANDER))).Position
+end
+
+-- Places on every plot (pond, food trough, straw nest): creatures walk there to drink, eat and nap.
+local PLACES = { { "Pond", "eat", 0.16 }, { "Feed", "eat", 0.18 }, { "Nest", "sleep", 0.08 } }
+local function placeSpot(plot: Plot, pet: any): (Vector3?, string?, Vector3?)
+	local def = Config.CreatureById[pet.data.s]
+	if pet.h > 8 or (def and def.archetype == "Floater") then
+		return nil -- the giants and the floating eye keep to the open lawn
+	end
+	local r = rng:NextNumber()
+	for _, pl in PLACES do
+		r -= pl[3]
+		if r <= 0 then
+			local m = WorldFx.marker("Plot" .. pl[1] .. plot.n)
+			if not m then
+				return nil
+			end
+			local at = m.Position
+			local away = Vector3.new(pet.pos.X - at.X, 0, pet.pos.Z - at.Z)
+			if away.Magnitude < 0.1 then
+				away = Vector3.new(plot.center.Position.X - at.X, 0, plot.center.Position.Z - at.Z)
+			end
+			local radius = (m:GetAttribute("r") :: number?) or 3
+			-- small sleepers curl up inside the nest; everyone else stands at the edge
+			local off = if pl[1] == "Nest" and pet.h < 3.5 then 0 else radius + pet.h * 0.35 + 0.5
+			local spot = at + away.Unit * off
+			return Vector3.new(spot.X, pet.pos.Y, spot.Z), pl[2], at
+		end
+	end
+	return nil
 end
 
 local function realSizeTag(model: Model, c, h: number)
@@ -106,7 +138,7 @@ local function etherPop(pet: Pet, amount: number)
 		lastTick = os.clock()
 		Audio.play("ether_tick", { pitch = 0.9 + math.random() * 0.4, volume = 0.35 })
 		if math.random() < 0.08 then
-			Audio.play(if pet.h > 4 then "creature_roar" elseif math.random() < 0.5 then "creature_chirp" else "creature_hop", { pitch = math.clamp(1.8 - pet.h * 0.12, 0.6, 1.6), volume = 0.3 })
+			Audio.play(if pet.h > 4 then "creature_roar" elseif math.random() < 0.5 then "creature_chirp" else "creature_hop", { pitch = math.clamp(1.8 - pet.h * 0.12, 0.6, 1.6) * Creatures.voice(pet.data.s), volume = 0.3 })
 		end
 	end
 	task.spawn(function()
@@ -337,9 +369,9 @@ local function onBehaviour(pet: Pet, mode: string, myRoot: BasePart?)
 	end
 	local dist = if myRoot then (myRoot.Position - pet.pos).Magnitude else math.huge
 	if mode == "roar" or (mode == "act" and pet.h >= 4) then
-		Audio.play("creature_roar", { at = root, volume = 0.6, pitch = math.clamp(1.3 - pet.h * 0.06, 0.55, 1.2) })
+		Audio.play("creature_roar", { at = root, volume = 0.6, pitch = math.clamp(1.3 - pet.h * 0.06, 0.55, 1.2) * Creatures.voice(pet.data.s) })
 	elseif mode == "act" or mode == "hop" then
-		Audio.play(if mode == "hop" then "creature_hop" else "creature_chirp", { at = root, volume = 0.5, pitch = 1.5 - math.min(pet.h, 8) * 0.08 })
+		Audio.play(if mode == "hop" then "creature_hop" else "creature_chirp", { at = root, volume = 0.5, pitch = (1.5 - math.min(pet.h, 8) * 0.08) * Creatures.voice(pet.data.s) })
 	end
 	local st = STOMP_AT[pet.data.s]
 	if mode == "act" and st and dist < 45 then
@@ -388,7 +420,7 @@ local function step(dt: number)
 					local mode = if pet.data.s == "Mossback" then "act" else "look"
 					setMode(pet, mode)
 					pet.wait = if mode == "act" then Creatures.actLength("Mossback") else 1.8
-					Audio.play("creature_chirp", { at = pet.model.PrimaryPart, volume = 0.45, pitch = 1.6 - math.min(pet.h, 8) * 0.08 })
+					Audio.play("creature_chirp", { at = pet.model.PrimaryPart, volume = 0.45, pitch = (1.6 - math.min(pet.h, 8) * 0.08) * Creatures.voice(pet.data.s) })
 				end
 			elseif near and myRoot then
 				Creatures.lookAt(pet.model, myRoot.Position)
@@ -399,6 +431,17 @@ local function step(dt: number)
 				if d < 0.6 then
 					pet.target = nil
 					local mode, len = nextBehaviour(pet)
+					if pet.intent then
+						-- arrived at a place: turn to face it, then drink, eat or nap there
+						mode = pet.intent
+						len = if mode == "sleep" then rng:NextNumber(8, 14) else rng:NextNumber(3, 5)
+						local look = pet.facing - pet.pos
+						if Vector3.new(look.X, 0, look.Z).Magnitude > 0.2 then
+							pet.yaw = math.atan2(-look.X, -look.Z)
+							pet.model:PivotTo(CFrame.new(pet.pos) * CFrame.Angles(0, pet.yaw + math.pi, 0))
+						end
+						pet.intent = nil
+					end
 					setMode(pet, mode)
 					pet.wait = len
 					onBehaviour(pet, mode, myRoot)
@@ -414,7 +457,10 @@ local function step(dt: number)
 			else
 				pet.wait -= dt
 				if pet.wait <= 0 then
-					pet.target = randomSpot(plot)
+					local spot, intent, facing = placeSpot(plot, pet)
+					pet.target = spot or randomSpot(plot)
+					pet.intent = intent
+					pet.facing = facing
 					-- big creatures never sprint; small ones sometimes dash across the plot
 					setMode(pet, if pet.h < 4 and rng:NextNumber() < 0.25 then "run" else "walk")
 				end

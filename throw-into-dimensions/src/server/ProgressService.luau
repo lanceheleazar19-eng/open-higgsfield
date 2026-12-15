@@ -32,6 +32,8 @@ function ProgressService.ensure(d, player: Player?)
 	d.pity = d.pity or { Epic = 0, Legendary = 0 }
 	d.boosts = d.boosts or { luckLaunches = 0 }
 	d.cosmetics = d.cosmetics or Progress.defaultCosmetics()
+	d.cosmetics.owned.plot = d.cosmetics.owned.plot or { Meadow = true }
+	d.cosmetics.equipped.plot = d.cosmetics.equipped.plot or "Meadow"
 	d.achievements = d.achievements or {} -- [id] = true once claimed
 	d.quests = d.quests or { step = 1, base = 0 }
 	local q = d.quests
@@ -245,7 +247,7 @@ local function onEquip(player: Player, slot: any, id: any)
 		return false
 	end
 	ProgressService.ensure(d, player)
-	if (slot == "trail" or slot == "color" or slot == "title") and type(id) == "string" and d.cosmetics.owned[slot][id] then
+	if (slot == "trail" or slot == "color" or slot == "title" or slot == "plot") and type(id) == "string" and d.cosmetics.owned[slot][id] then
 		d.cosmetics.equipped[slot] = id
 		ProgressService.attributes(player, d)
 		task.defer(Sync.push, player)
@@ -260,6 +262,7 @@ function ProgressService.attributes(player: Player, d)
 	player:SetAttribute("Trail", eq.trail)
 	player:SetAttribute("CapColor", eq.color)
 	player:SetAttribute("Title", eq.title)
+	player:SetAttribute("PlotTheme", eq.plot or "Meadow")
 end
 
 -- ---------------------------------------------------------------- friendly competition

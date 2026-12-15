@@ -290,10 +290,10 @@ Progress.Achievements = {
 	{ id = "a_bullseye25", metric = "bullseyes", target = 25, ether = 8000 },
 	{ id = "a_bullseye100", metric = "bullseyes", target = 100, ether = 40000 },
 	{ id = "a_bullseyeStreak3", metric = "bullseyeStreak", target = 3, ether = 6000, unlock = { kind = "title", id = "Marksman" } },
-	{ id = "a_disc5", metric = "discovered", target = 5, ether = 800 },
+	{ id = "a_disc5", metric = "discovered", target = 5, ether = 800, unlock = { kind = "plot", id = "Blossom" } },
 	{ id = "a_disc10", metric = "discovered", target = 10, ether = 20000, unlock = { kind = "title", id = "Naturalist" } },
-	{ id = "a_entries15", metric = "entries", target = 15, ether = 600 },
-	{ id = "a_entries25", metric = "entries", target = 25, ether = 2500 },
+	{ id = "a_entries15", metric = "entries", target = 15, ether = 600, unlock = { kind = "plot", id = "Dunes" } },
+	{ id = "a_entries25", metric = "entries", target = 25, ether = 2500, unlock = { kind = "plot", id = "Frost" } },
 	{ id = "a_entries35", metric = "entries", target = 35, ether = 10000, unlock = { kind = "title", id = "Collector" } },
 	{ id = "a_entries45", metric = "entries", target = 45, ether = 30000 },
 	{ id = "a_entries55", metric = "entries", target = 55, ether = 100000, unlock = { kind = "title", id = "Archivist" } },
@@ -302,7 +302,7 @@ Progress.Achievements = {
 	{ id = "a_legendary", metric = "foundLegendary", target = 1, ether = 5000, unlock = { kind = "trail", id = "Golden" } },
 	{ id = "a_mythic", metric = "foundMythic", target = 1, ether = 50000, unlock = { kind = "trail", id = "Aurora" } },
 	{ id = "a_anomaly", metric = "foundAnomaly", target = 1, ether = 200000, unlock = { kind = "trail", id = "Glitch" } },
-	{ id = "a_sizeHuge", metric = "sizeHuge", target = 1, ether = 1500 },
+	{ id = "a_sizeHuge", metric = "sizeHuge", target = 1, ether = 1500, unlock = { kind = "plot", id = "Ember" } },
 	{ id = "a_sizeColossal", metric = "sizeColossal", target = 1, ether = 15000, unlock = { kind = "title", id = "GiantTamer" } },
 	{ id = "a_mutAureate", metric = "mutAureate", target = 1, ether = 1500, unlock = { kind = "color", id = "Gold" } },
 	{ id = "a_mutEcho", metric = "mutEcho", target = 1, ether = 3000, unlock = { kind = "color", id = "Ghost" } },
@@ -313,7 +313,7 @@ Progress.Achievements = {
 	{ id = "a_reps500", metric = "reps", target = 500, ether = 2500 },
 	{ id = "a_combo30", metric = "bestCombo", target = 30, ether = 4000, unlock = { kind = "trail", id = "Spark" } },
 	{ id = "a_frenzy10", metric = "frenzies", target = 10, ether = 8000, unlock = { kind = "title", id = "Frenzied" } },
-	{ id = "a_income100", metric = "perSec", target = 100, ether = 3000 },
+	{ id = "a_income100", metric = "perSec", target = 100, ether = 3000, unlock = { kind = "plot", id = "Lagoon" } },
 	{ id = "a_income1000", metric = "perSec", target = 1000, ether = 25000, unlock = { kind = "color", id = "Void" } },
 	{ id = "a_slots12", metric = "slots", target = 12, ether = 10000, unlock = { kind = "title", id = "Keeper" } },
 }
@@ -350,10 +350,21 @@ Progress.ColorOrder = { "Default", "Jungle", "Lava", "Gold", "Ghost", "Negative"
 
 Progress.Titles = { "Rookie", "Sharpshooter", "Ace", "Marksman", "Collector", "Naturalist", "GiantTamer", "Titan", "Frenzied", "Keeper", "Archivist", "BarrierBreaker" }
 
+-- plot ground themes: two lawn stripes and the glowing rim
+Progress.PlotThemes = {
+	Meadow = { a = { 114, 226, 74 }, b = { 92, 214, 58 }, rim = { 57, 230, 255 } },
+	Blossom = { a = { 255, 182, 208 }, b = { 246, 160, 192 }, rim = { 255, 90, 160 } },
+	Dunes = { a = { 242, 214, 146 }, b = { 230, 198, 126 }, rim = { 255, 150, 50 } },
+	Frost = { a = { 232, 246, 255 }, b = { 212, 234, 252 }, rim = { 120, 200, 255 } },
+	Lagoon = { a = { 96, 216, 192 }, b = { 76, 200, 176 }, rim = { 40, 140, 255 } },
+	Ember = { a = { 96, 76, 74 }, b = { 80, 62, 60 }, rim = { 255, 110, 30 } },
+}
+Progress.PlotOrder = { "Meadow", "Blossom", "Dunes", "Frost", "Lagoon", "Ember" }
+
 function Progress.defaultCosmetics()
 	return {
-		owned = { trail = { Default = true }, color = { Default = true }, title = { Rookie = true } },
-		equipped = { trail = "Default", color = "Default", title = "Rookie" },
+		owned = { trail = { Default = true }, color = { Default = true }, title = { Rookie = true }, plot = { Meadow = true } },
+		equipped = { trail = "Default", color = "Default", title = "Rookie", plot = "Meadow" },
 	}
 end
 

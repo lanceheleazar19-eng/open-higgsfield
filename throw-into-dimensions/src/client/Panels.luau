@@ -685,32 +685,40 @@ end
 
 -- ---------------------------------------------------------------- Odds
 local function odds()
-	local _, body = openWindow("odds", "odds_title", Vector2.new(880, 600))
+	local _, body = openWindow("odds", "odds_title", Vector2.new(1000, 660))
 	local p = profile()
 	local tracks = p.tracks or { Power = 1 }
 	local base = Formulas.powerLuck(tracks.Power or 1) * Formulas.streakMult(p.streak or 0)
-	label(body, T("odds_rule"), UDim2.new(1, 0, 0, 30), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 24, color = UI.GOLD })
-	label(body, T("odds_luck", { v = Loc.decimal(base, 2) }), UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, 32), { alignX = Enum.TextXAlignment.Left, max = 18 })
-	local pity = (p.progress and p.progress.pity) or {}
-	label(body, T("pity_line", { e = Config.Pity.Epic - (pity.Epic or 0), l = Config.Pity.Legendary - (pity.Legendary or 0) }), UDim2.new(1, 0, 0, 28), UDim2.new(0, 0, 1, -28), { alignX = Enum.TextXAlignment.Left, max = 20, color = Color3.fromRGB(150, 255, 170) })
-	local cols = { "" }
-	for _, z in Config.Dimension.zones do
-		table.insert(cols, T("zone_" .. z.id))
+	-- your luck, big, on a gold card; the rule underneath in plain words
+	local luckCard = UI.frame(body, { size = UDim2.new(0, 250, 0, 66), pos = UDim2.fromOffset(0, 0), color = UI.GOLD, radius = 16, strokeSize = 4, z = 12 })
+	UI.icon(luckCard, "luck", { size = UDim2.fromOffset(50, 50), pos = UDim2.new(0, 8, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 13 })
+	label(luckCard, "×" .. Loc.decimal(base, 2), UDim2.new(1, -70, 1, -8), UDim2.fromOffset(64, 4), { font = UI.TITLE, max = 44, alignX = Enum.TextXAlignment.Left, z = 13 })
+	label(body, T("odds_rule"), UDim2.new(1, -270, 0, 30), UDim2.fromOffset(266, 0), { alignX = Enum.TextXAlignment.Left, max = 24, color = UI.GOLD })
+	label(body, T("odds_luck", { v = Loc.decimal(base, 2) }), UDim2.new(1, -270, 0, 34), UDim2.fromOffset(266, 32), { alignX = Enum.TextXAlignment.Left, max = 18, wrap = true })
+	-- zone headers: one coloured chip per zone of the course
+	local NAME_W = 0.2
+	local zones = Config.Dimension.zones
+	local colW = (1 - NAME_W) / #zones
+	for zi, z in zones do
+		local chip = UI.frame(body, { size = UDim2.new(colW, -8, 0, 46), pos = UDim2.new(NAME_W + (zi - 1) * colW, 4, 0, 80), color = UI.rgb(z.color):Lerp(Color3.new(0, 0, 0), 0.25), radius = 12, strokeSize = 3, z = 12 })
+		label(chip, T("zone_" .. z.id), UDim2.new(1, -10, 1, -8), UDim2.fromOffset(5, 4), { max = 20, wrap = true, z = 13 })
 	end
-	local colW = 1 / #cols
-	for ci, txt in cols do
-		label(body, txt, UDim2.new(colW, -4, 0, 44), UDim2.new((ci - 1) * colW, 0, 0, 80), { max = 18 })
-	end
+	-- one card per rarity, rarest on top, tinted with its colour
 	for ri = #Config.Rarities, 1, -1 do
 		local r = Config.Rarities[ri]
-		local y = 128 + (#Config.Rarities - ri) * 44
-		label(body, T("rarity_" .. r.id), UDim2.new(colW, -4, 0, 40), UDim2.new(0, 0, 0, y), { color = UI.rgb(r.color), alignX = Enum.TextXAlignment.Left, max = 22 })
-		for zi, z in Config.Dimension.zones do
+		local col = UI.rgb(r.color)
+		local y = 136 + (#Config.Rarities - ri) * 56
+		local row = UI.frame(body, { size = UDim2.new(1, 0, 0, 50), pos = UDim2.fromOffset(0, y), color = col:Lerp(Color3.fromRGB(20, 16, 40), 0.62), radius = 14, strokeSize = 3, z = 12 })
+		local badge = UI.frame(row, { size = UDim2.new(NAME_W, -8, 1, -10), pos = UDim2.fromOffset(5, 5), color = col, radius = 10, strokeSize = 3, z = 13 })
+		label(badge, T("rarity_" .. r.id), UDim2.new(1, -10, 1, -4), UDim2.fromOffset(5, 2), { font = UI.TITLE, max = 24, z = 14 })
+		for zi, z in zones do
 			local luck = math.min(base * z.luck, Config.Launch.luckCap)
 			local pr = Odds.rarityTable(luck)[r.id]
-			label(body, T("one_in", { n = Loc.group(math.max(1, math.floor(1 / pr + 0.5))) }), UDim2.new(colW, -4, 0, 40), UDim2.new(zi * colW, 0, 0, y), { max = 20 })
+			label(row, T("one_in", { n = Loc.group(math.max(1, math.floor(1 / pr + 0.5))) }), UDim2.new(colW, -8, 1, -6), UDim2.new(NAME_W + (zi - 1) * colW, 4, 0, 3), { max = 24, z = 13 })
 		end
 	end
+	local pity = (p.progress and p.progress.pity) or {}
+	label(body, T("pity_line", { e = Config.Pity.Epic - (pity.Epic or 0), l = Config.Pity.Legendary - (pity.Legendary or 0) }), UDim2.new(1, 0, 0, 30), UDim2.new(0, 0, 1, -30), { alignX = Enum.TextXAlignment.Left, max = 22, color = Color3.fromRGB(150, 255, 170) })
 end
 
 -- ---------------------------------------------------------------- Settings
@@ -1656,6 +1664,15 @@ local function stylePreview(area: GuiObject, kind: string, id: string)
 		-- a soft glow in the paint colour behind it
 		local glow = UI.frame(area, { size = UDim2.fromOffset(92, 92), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), color = if type(c) == "table" then UI.rgb(c) else Color3.fromRGB(200, 200, 255), transparency = 0.6, radius = 46, stroke = false, z = 15 })
 		glow.Name = "Glow"
+	elseif kind == "plot" then
+		-- a little plot seen from above: lawn stripes, the glowing rim and a creature icon
+		local th = Progress.PlotThemes[id] or Progress.PlotThemes.Meadow
+		local lawn = UI.frame(area, { size = UDim2.new(0.8, 0, 0, 74), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), color = UI.rgb(th.a), radius = 10, strokeSize = 4, strokeColor = UI.rgb(th.rim), z = 15 })
+		lawn.ClipsDescendants = true
+		for k = 0, 4 do
+			UI.frame(lawn, { size = UDim2.new(0.1, 0, 1, 0), pos = UDim2.fromScale(0.1 + k * 0.2, 0), color = UI.rgb(th.b), round = false, stroke = false, z = 16 })
+		end
+		UI.icon(lawn, "plot", { size = UDim2.fromOffset(48, 48), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 17 })
 	else
 		local plate = UI.frame(area, { size = UDim2.new(0.86, 0, 0, 44), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), color = Color3.fromRGB(30, 24, 54), radius = 22, strokeSize = 3, z = 15 })
 		label(plate, T("title_" .. id), UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), { max = 26, font = UI.TITLE, color = UI.GOLD, z = 16 })
@@ -1731,6 +1748,7 @@ local function style()
 	section("trail", "style_trail", Progress.TrailOrder)
 	section("color", "style_color", Progress.ColorOrder)
 	section("title", "style_title_slot", Progress.Titles)
+	section("plot", "style_plot", Progress.PlotOrder)
 end
 
 -- ---------------------------------------------------------------- language

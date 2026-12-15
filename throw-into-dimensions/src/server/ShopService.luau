@@ -261,6 +261,9 @@ local function onDev(player: Player, action: any, arg: any)
 		for _, id in Progress.Titles do
 			d.cosmetics.owned.title[id] = true
 		end
+		for _, id in Progress.PlotOrder do
+			d.cosmetics.owned.plot[id] = true
+		end
 	end
 	if d then
 		ProgressService.ensure(d, player)

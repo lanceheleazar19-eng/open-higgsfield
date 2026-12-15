@@ -143,6 +143,11 @@ PAL = {
     "wood": ("#A0703F", "Plastic", 0),
     "woodd": ("#7A5230", "Plastic", 0),
     "water": ("#5FD3F0", "Glass", 0.35),
+    "pondbed": ("#2F7FA8", "Plastic", 0),
+    "straw": ("#F2C14E", "Plastic", 0),
+    "straw2": ("#DDA83A", "Plastic", 0),
+    "leafy": ("#3FBF3F", "Plastic", 0),
+    "berry": ("#E8384F", "Plastic", 0),
     "fall": ("#BFF3FF", "Glass", 0.25),
     "fallfoam": ("#F2FCFF", "Neon", 0.35),
     "invis": ("#FFFFFF", "SmoothPlastic", 1),
@@ -1018,6 +1023,31 @@ def dress_lobby():
         SC.marker(f"Pad{k + 1}", lx, top + 3, ZZ0 + 8, 0, index=k + 1)
         SC.marker(f"PadStand{k + 1}", lx, Y + 3.5, ZZ1 + 9, 0, index=k + 1)
     # ---- 8 plots (Creature Sanctuary)
+    def plot_corners(cx, z, side, half, n, P):
+        """Places the creatures use: a pond to drink from, a food trough and a straw nest."""
+        # pond (far corner): blue bed, water surface and a ring of stones
+        px, pz = cx + side * (half - 9), z - (half - 9)
+        SC.box(px - 6, px + 6, Y + 0.5, Y + 0.55, pz - 4.5, pz + 4.5, "pondbed", P)
+        SC.box(px - 6, px + 6, Y + 0.55, Y + 0.8, pz - 4.5, pz + 4.5, "water", P, collide=False)
+        for (x0, x1, z0, z1) in ((-7, 7, -5.5, -4.5), (-7, 7, 4.5, 5.5), (-7, -6, -4.5, 4.5), (6, 7, -4.5, 4.5)):
+            SC.box(px + x0, px + x1, Y + 0.5, Y + 1.3, pz + z0, pz + z1, "stone", P)
+        SC.marker(f"PlotPond{n}", px, Y + 0.5, pz, 0, index=n, r=7.5)
+        # food trough (other far corner): timber box full of leaves and berries
+        fx, fz = cx + side * (half - 6), z + (half - 10)
+        SC.box(fx - 1.4, fx + 1.4, Y + 0.5, Y + 2.1, fz - 3.6, fz + 3.6, "woodd", P)
+        SC.box(fx - 1.1, fx + 1.1, Y + 2.1, Y + 2.4, fz - 3.3, fz + 3.3, "leafy", P)
+        for k, dz in enumerate((-2.4, -0.6, 1.4, 2.6)):
+            SC.box(fx - 0.5 + (k % 2) * 0.5, fx + (k % 2) * 0.5, Y + 2.4, Y + 2.9, fz + dz - 0.25, fz + dz + 0.25, "berry", P)
+        SC.marker(f"PlotFeed{n}", fx, Y + 0.5, fz, 0, index=n, r=3)
+        # straw nest (back middle): a low straw floor ringed by bundles
+        nx, nz = cx + side * (half - 8), z + 3
+        SC.box(nx - 3.5, nx + 3.5, Y + 0.5, Y + 0.7, nz - 3.5, nz + 3.5, "straw", P)
+        for k in range(8):
+            a = k * math.pi / 4
+            bx, bz = nx + math.cos(a) * 3.6, nz + math.sin(a) * 3.6
+            SC.box(bx - 0.9, bx + 0.9, Y + 0.5, Y + 1.5, bz - 0.9, bz + 0.9, "straw2" if k % 2 else "straw", P)
+        SC.marker(f"PlotNest{n}", nx, Y + 0.5, nz, 0, index=n, r=4.5)
+
     n = 0
     for side in (-1, 1):
         for z in PLOT_Z:
@@ -1062,6 +1092,7 @@ def dress_lobby():
             SC.marker(f"PlotCollector{n}", gate_x + side * 5, Y + 0.6, z + 12, 0, index=n)
             SC.prop("Lantern", gate_x - side * 2, Y + 0.4, z + 10, group=P)
             SC.prop("Lantern", gate_x - side * 2, Y + 0.4, z - 10, group=P)
+            plot_corners(cx, z, side, half, n, P)
     # ---- Training Zone (west)
     T = G + "/TrainingZone"
     tx0, tx1, tz0, tz1 = -84, -40, 160, 244

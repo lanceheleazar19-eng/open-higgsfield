@@ -231,6 +231,42 @@ local function plotSigns()
 	end
 end
 
+-- Plot themes (earned in Style): each plot's lawn stripes and glowing rim take its owner's theme.
+local PLOT_KEYS = { ["72E24A"] = "a", ["5CD63A"] = "b", ["39E6FF"] = "rim" }
+local function plotThemes()
+	local lobby = WorldFx.folder and WorldFx.folder:FindFirstChild("Lobby")
+	local plotsF = lobby and lobby:FindFirstChild("Plots")
+	if not plotsF then
+		return
+	end
+	local themes = {}
+	for _, p in Players:GetPlayers() do
+		local n = p:GetAttribute("Plot")
+		if n and n > 0 then
+			themes[n] = Progress.PlotThemes[p:GetAttribute("PlotTheme") or "Meadow"]
+		end
+	end
+	for n = 1, 8 do
+		local f = plotsF:FindFirstChild("Plot" .. n)
+		if f then
+			local th = themes[n] or Progress.PlotThemes.Meadow
+			for _, d in f:GetDescendants() do
+				if d:IsA("BasePart") then
+					local key = d:GetAttribute("PlotKey")
+					if key == nil then
+						key = PLOT_KEYS[d.Color:ToHex():upper()] or false
+						d:SetAttribute("PlotKey", key)
+					end
+					if key then
+						local c = th[key]
+						d.Color = Color3.fromRGB(c[1], c[2], c[3])
+					end
+				end
+			end
+		end
+	end
+end
+
 -- ---------------------------------------------------------------- capsules on pads (other players) and in the Lab
 local function rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
@@ -502,12 +538,17 @@ function WorldFx.start()
 	boardTitles()
 	localizeSigns()
 	plotSigns()
+	plotThemes()
 	Loc.onChanged(function()
 		localizeSigns()
 		plotSigns()
 	end)
 	local function watch(p: Player)
-		p:GetAttributeChangedSignal("Plot"):Connect(plotSigns)
+		p:GetAttributeChangedSignal("Plot"):Connect(function()
+			plotSigns()
+			plotThemes()
+		end)
+		p:GetAttributeChangedSignal("PlotTheme"):Connect(plotThemes)
 		p:GetAttributeChangedSignal("Capsule"):Connect(refreshPads)
 		p:GetAttributeChangedSignal("Pad"):Connect(refreshPads)
 		p:GetAttributeChangedSignal("Pose"):Connect(refreshPads)
@@ -524,6 +565,7 @@ function WorldFx.start()
 	end)
 	Players.PlayerRemoving:Connect(function()
 		task.defer(plotSigns)
+		task.defer(plotThemes)
 		task.defer(refreshPads)
 	end)
 	refreshPads()
