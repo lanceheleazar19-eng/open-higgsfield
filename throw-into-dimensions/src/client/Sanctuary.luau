@@ -152,7 +152,7 @@ local function spawnPet(plot: Plot, c): Pet?
 		uid = c.u,
 		pos = pos,
 		target = nil,
-		speed = math.clamp(2 + h * 0.5, 2.5, 7) * (if def and def.archetype == "Flyer" then 1.4 else 1),
+		speed = math.clamp(2 + h * 0.5, 2.5, 9) * (if def and def.archetype == "Flyer" then 1.4 else 1),
 		wait = rng:NextNumber(0.5, 4),
 		yaw = yaw,
 		h = h,

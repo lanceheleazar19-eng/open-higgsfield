@@ -26,6 +26,28 @@ type Entry = {
 
 local live: { [Model]: Entry } = {}
 
+-- Cinematic and Audio are loaded lazily (offline pose tools load this module without them)
+local mods: any = nil
+local function fx(): any
+	if mods == nil then
+		local okC, C = pcall(require, script.Parent.Cinematic)
+		local okA, A = pcall(require, script.Parent.Audio)
+		mods = { C = if okC then C else nil, A = if okA then A else nil }
+	end
+	return mods
+end
+
+-- height in studs as it is shown right now (models are rescaled in the reveal)
+local function shownHeight(model: Model): number
+	local h = (model:GetAttribute("Height") :: number?) or 3
+	local ok, sc = pcall(function()
+		return model:GetScale()
+	end)
+	return h * (if ok and type(sc) == "number" then sc else 1)
+end
+
+local DUST = Color3.fromRGB(196, 182, 156)
+
 local function motorsOf(model: Model)
 	local m = {}
 	for _, d in model:GetDescendants() do
@@ -98,8 +120,23 @@ end
 function Creatures.setMode(model: Model, mode: string)
 	local e = live[model]
 	if e then
+		local was = e.mode
 		e.mode = mode
 		e.modeStart = os.clock()
+		-- a big creature's roar shakes the camera and lifts dust around its feet
+		if mode == "roar" and was ~= "roar" then
+			local hw = shownHeight(model)
+			local f = fx()
+			if hw >= 8 and f.C then
+				local at = model:GetPivot().Position
+				task.delay(0.3, function() -- after the wind-up
+					if model.Parent then
+						f.C.rumble(at, math.min(1.4, hw * 0.06), 0.8)
+						f.C.dust(at, DUST, math.floor(10 + hw), hw * 0.14)
+					end
+				end)
+			end
+		end
 	end
 end
 
@@ -476,33 +513,42 @@ end
 local function bipedGait(e: any, m, tt: number, h: number, mode: string)
 	local run = mode == "run"
 	local walk = mode == "walk" or run
-	local f = if run then 13 else 8
-	local amp = if run then 42 else 26
+	local wf, heavy = e.wf or 1, e.heavy or 0
+	local f = (if run then 13 else 8) * wf
+	local amp = (if run then 42 else 26) * (1 - heavy * 0.25)
 	local cyc = tt * f
-	local bob = if walk then math.abs(math.sin(cyc)) * (if run then 0.07 else 0.04) * h else math.sin(tt * 2.2) * 0.012 * h
+	e.cyc = if walk then cyc else nil
+	-- big bodies drop onto each step and sway more; small ones bounce
+	local plant = (1 - math.abs(math.sin(cyc))) ^ 4
+	local bob = if walk then math.abs(math.sin(cyc)) * (if run then 0.07 else 0.04) * h - plant * heavy * 0.03 * h else math.sin(tt * 2.2 * math.sqrt(wf)) * 0.012 * h
 	local lean = if run then -12 else 0
-	local roll = if walk then math.sin(cyc) * 3 else 0
-	set(m, "body", CFrame.new(0, bob, 0) * rot(lean, 0, roll))
+	local roll = if walk then math.sin(cyc) * (3 + heavy * 4) else 0
+	set(m, "body", CFrame.new(0, bob, 0) * rot(lean + plant * heavy * 3, 0, roll))
 	for _, side in { "R", "L" } do
 		local ph = if side == "R" then 0 else math.pi
 		local swing = if walk then math.sin(cyc + ph) * amp else 0
 		set(m, "leg" .. side, rot(swing, 0, 0), 0.6)
 		set(m, "arm" .. side, rot(if walk then -swing * 0.7 else math.sin(tt * 2) * 8, 0, 0), 0.6)
 	end
-	set(m, "tail", rot(math.sin(tt * 1.5) * 4, (if walk then -math.sin(cyc) * 14 else math.sin(tt * 2.2) * 12), 0))
-	set(m, "head", rot(if walk then math.sin(cyc * 2) * 3 else math.sin(tt * 1.3) * 5, lookYaw(e) + math.sin(tt * 0.9) * (if e.lookAt then 3 else 10), 0))
+	-- head and tail follow the body a beat late (secondary motion)
+	set(m, "tail", rot(math.sin(tt * 1.5) * 4 + plant * heavy * 6, (if walk then -math.sin(cyc - 0.8) * (14 + heavy * 6) else math.sin(tt * 2.2 * wf) * 12), 0))
+	set(m, "head", rot(if walk then math.sin(cyc * 2 - 0.6) * (3 + heavy * 3) else math.sin(tt * 1.3) * 5, lookYaw(e) + math.sin(tt * 0.9) * (if e.lookAt then 3 else 10), 0))
 	set(m, "jaw", rot(-math.max(0, math.sin(tt * 1.7)) * 6, 0, 0))
 end
 
 local function quadGait(e: any, m, tt: number, h: number, mode: string)
 	local run = mode == "run"
 	local walk = mode == "walk" or run
-	local f = if run then 12 else 7
-	local amp = if run then 36 else 22
+	local wf, heavy = e.wf or 1, e.heavy or 0
+	local f = (if run then 12 else 7) * wf
+	local amp = (if run then 36 else 22) * (1 - heavy * 0.2)
 	local cyc = tt * f
-	local bob = if walk then math.abs(math.sin(cyc)) * (if run then 0.06 else 0.025) * h else math.sin(tt * 2) * 0.01 * h
+	e.cyc = if walk then cyc else nil
+	local plant = (1 - math.abs(math.sin(cyc))) ^ 4
+	local bob = if walk then math.abs(math.sin(cyc)) * (if run then 0.06 else 0.025) * h - plant * heavy * 0.025 * h else math.sin(tt * 2 * math.sqrt(wf)) * 0.01 * h
 	local pitch = if run then math.sin(cyc) * 5 else 0
-	set(m, "body", CFrame.new(0, bob, 0) * rot(pitch, 0, 0))
+	local roll = if walk and not run then math.sin(cyc) * heavy * 4 else 0
+	set(m, "body", CFrame.new(0, bob, 0) * rot(pitch, 0, roll))
 	for _, side in { "R", "L" } do
 		local diag = if side == "R" then 0 else math.pi
 		local fr, br
@@ -520,9 +566,9 @@ local function quadGait(e: any, m, tt: number, h: number, mode: string)
 		set(m, "legF" .. side, rot(fr, 0, 0), 0.6)
 		set(m, "legB" .. side, rot(br, 0, 0), 0.6)
 	end
-	set(m, "tail", rot(math.sin(tt * 1.5) * 4, math.sin(tt * (if walk then f * 0.5 else 2.2)) * 12, 0))
-	set(m, "neck", rot(if walk then math.sin(cyc * 2) * 3 else math.sin(tt * 1.1) * 4, math.sin(tt * 0.7) * 6 + lookYaw(e) * 0.4, 0))
-	set(m, "head", rot(if walk then math.sin(cyc * 2) * 3 else math.sin(tt * 1.3) * 5, lookYaw(e) * (if m.neck then 0.6 else 1) + math.sin(tt * 0.9) * (if e.lookAt then 3 else 10), 0))
+	set(m, "tail", rot(math.sin(tt * 1.5) * 4 + plant * heavy * 6, math.sin(if walk then cyc * 0.5 - 0.8 else tt * 2.2 * wf) * (12 + heavy * 6), 0))
+	set(m, "neck", rot(if walk then math.sin(cyc * 2 - 0.4) * (3 + heavy * 3) else math.sin(tt * 1.1 * math.sqrt(wf)) * 4, math.sin(tt * 0.7) * 6 + lookYaw(e) * 0.4, 0))
+	set(m, "head", rot(if walk then math.sin(cyc * 2 - 0.8) * 3 else math.sin(tt * 1.3) * 5, lookYaw(e) * (if m.neck then 0.6 else 1) + math.sin(tt * 0.9) * (if e.lookAt then 3 else 10), 0))
 	set(m, "jaw", rot(-math.max(0, math.sin(tt * 1.7)) * 6, 0, 0))
 end
 
@@ -598,10 +644,12 @@ local function restPose(e: any, m, tt: number, s: number, h: number, mode: strin
 			set(m, "legB" .. side, rot(air * 25, 0, 0), 0.7)
 		end
 	elseif mode == "roar" then
-		set(m, "body", rot(-6, 0, 0), 0.4)
-		set(m, "head", rot(22 + math.sin(tt * 18) * 3, 0, 0), 0.5)
-		set(m, "neck", rot(12, 0, 0), 0.5)
-		set(m, "jaw", rot(-26, 0, 0), 0.6)
+		-- wind-up: head drops and the body crouches, then it throws its head up and opens wide
+		local wind = 1 - ease(s / 0.3)
+		set(m, "body", CFrame.new(0, -wind * 0.05 * h, 0) * rot(-6 + wind * 10, 0, 0), 0.4)
+		set(m, "head", rot(22 + math.sin(tt * 18) * 3 - wind * 36, 0, 0), 0.5)
+		set(m, "neck", rot(12 - wind * 20, 0, 0), 0.5)
+		set(m, "jaw", rot(-26 * (1 - wind), 0, 0), 0.6)
 		set(m, "tail", rot(0, math.sin(tt * 9) * 18, 0), 0.6)
 		for _, side in { "R", "L" } do
 			set(m, "arm" .. side, rot(-30, 0, 0), 0.5)
@@ -886,10 +934,104 @@ ACT_FN["The Watcher"] = function(_e, m, tt, s, h)
 	end
 end
 
+-- ---------------------------------------------------------------- eyes and footsteps
+-- Eyes are the dark voxels of the head; a blink paints them with the head's own colour for a moment.
+local EYE = Color3.fromRGB(27, 27, 34)
+local function findEyes(e: any)
+	e.eyeScan = true
+	local eyes, counts, best, bestN = {}, {}, nil, 0
+	for _, p in Voxel.parts(e.model) do
+		if p:GetAttribute("Group") == "head" then
+			local c = (p:GetAttribute("C") :: Color3?) or p.Color
+			if math.abs(c.R - EYE.R) + math.abs(c.G - EYE.G) + math.abs(c.B - EYE.B) < 0.06 then
+				table.insert(eyes, p)
+			else
+				local k = c:ToHex()
+				counts[k] = (counts[k] or 0) + 1
+				if counts[k] > bestN then
+					best, bestN = p, counts[k]
+				end
+			end
+		end
+	end
+	if #eyes > 0 and #eyes <= 16 and best then
+		e.eyes = eyes
+		e.skin = best
+	end
+end
+
+local function setEyes(e: any, closed: boolean)
+	if e.eyesClosed == closed then
+		return
+	end
+	e.eyesClosed = closed
+	if closed then
+		e.eyeColors = {}
+		for i, p in e.eyes do
+			e.eyeColors[i] = p.Color
+			p.Color = e.skin.Color:Lerp(Color3.new(0, 0, 0), 0.15)
+		end
+	elseif e.eyeColors then
+		for i, p in e.eyes do
+			p.Color = e.eyeColors[i] or p.Color
+		end
+	end
+end
+
+local function blink(e: any, t: number)
+	if not e.eyeScan then
+		findEyes(e)
+	end
+	if not e.eyes then
+		return
+	end
+	local closed = e.mode == "sleep"
+	if not closed then
+		e.nextBlink = e.nextBlink or (t + 1 + math.random() * 3)
+		if t >= e.nextBlink then
+			e.blinkEnd = t + 0.12 + (e.heavy or 0) * 0.12 -- big creatures blink slowly
+			e.nextBlink = t + (if math.random() < 0.2 then 0.35 else 2 + math.random() * 3.5)
+		end
+		closed = e.blinkEnd ~= nil and t < e.blinkEnd
+	end
+	setEyes(e, closed)
+end
+
+-- one foot lands: dust under it, and for the big ones a thud and a camera tremor that fade with distance
+local function footfall(e: any, hw: number, left: boolean, t: number)
+	if hw < 4.5 or (e.lastStep and t - e.lastStep < 0.12) then
+		return
+	end
+	e.lastStep = t
+	local f = fx()
+	local pv = e.model:GetPivot()
+	local pos = (pv * CFrame.new((if left then -1 else 1) * hw * 0.16, 0.1, 0)).Position
+	local d = (workspace.CurrentCamera.CFrame.Position - pos).Magnitude
+	local reach = 40 + hw * 6
+	if d > reach then
+		return
+	end
+	if f.C then
+		f.C.dust(pos, DUST, math.floor(3 + hw * 0.5), hw * 0.1)
+		if hw >= 10 then
+			f.C.rumble(pos, math.min(0.9, (hw - 8) * 0.07), 0.22)
+		end
+	end
+	if f.A and hw >= 7 then
+		f.A.play("land_ground", { pitch = math.clamp(1.5 - hw * 0.045, 0.45, 1.1), volume = math.clamp((1 - d / reach) * hw / 18, 0.05, 0.55) })
+	end
+end
+
 local function animate(e: Entry, t: number)
 	local m = e.motors
 	local tt = t + e.phase
 	local h = (e.model:GetAttribute("Height") :: number?) or 3
+	local hw = shownHeight(e.model)
+	local ea = e :: any
+	-- weight: the taller it stands, the slower and heavier it moves
+	ea.wf = math.clamp((4 / math.max(hw, 0.5)) ^ 0.45, 0.4, 1.25)
+	ea.heavy = math.clamp((hw - 5) / 15, 0, 1)
+	ea.cyc = nil
 	local mode = e.mode
 	local s = os.clock() - (e.modeStart or 0)
 	local arch = e.archetype
@@ -935,6 +1077,18 @@ local function animate(e: Entry, t: number)
 		if mode == "idle" or mode == "walk" or mode == "roar" then
 			personality(e, m, tt, mode == "roar", mode == "walk")
 		end
+	end
+	if ea.cyc then
+		local up = math.sin(ea.cyc) >= 0
+		if ea.stepSign ~= nil and up ~= ea.stepSign then
+			footfall(ea, hw, up, t)
+		end
+		ea.stepSign = up
+	else
+		ea.stepSign = nil
+	end
+	if arch ~= "Floater" and arch ~= "Capsule" then
+		blink(ea, t)
 	end
 	if m.core then
 		m.core.Transform = CFrame.Angles(0, tt * 2.5, 0)
