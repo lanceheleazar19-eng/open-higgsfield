@@ -1,448 +1,419 @@
 -- Avatar poses for EVERY character in the server, driven by replicated attributes on the Player:
---   Training = "pullup" | "kettlebell" | "squat" | "press"  (+ TrainT0, RepAt)
+--   Training = "pullup" | "kettlebell" | "squat" | "press"  (+ TrainStation, RepAt, Plates)
 --   Pose     = "ready" | "charge" | "throw" | "flex"        (+ PoseT, local ChargeP)
--- Each client writes Motor6D.Transform in PreSimulation, blended over what the Animator produced
--- this frame, so the default walk/idle animations come back smoothly when a pose ends.
--- R15 is fully posed; R6 gets the same poses on its four limbs.
+-- The body is solved by shared/BodyPose (forward kinematics + two-bone IK, R15 and R6): hands
+-- really hold the bar or the kettlebell handle, feet stay planted or hang free. Each client writes
+-- the joints' Transform in PreSimulation, after the Animator's step. While a full-body pose plays,
+-- the local character's default Animate script is paused and its tracks stopped, so Roblox's
+-- idle/fall/jump animations never fight the pose; they come back when the pose ends.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local BodyPose = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BodyPose"))
+
 local Poses = {}
 
-type Angles = { number }
-type Pose = { [string]: any }
+local player = Players.LocalPlayer
 
-local function rad3(a: Angles?): CFrame
-	if not a then
-		return CFrame.identity
-	end
-	return CFrame.Angles(math.rad(a[1] or 0), math.rad(a[2] or 0), math.rad(a[3] or 0))
-end
-
-local function lerp(a: number, b: number, u: number): number
-	return a + (b - a) * u
-end
-
--- 0..1..0 lift for a rep that happened `s` seconds ago (v0.3: explosive up, a held top with a small
--- overshoot so the effort reads, then a controlled way down)
-local function repLift(s: number): number
-	if s < 0 then
-		return 0
-	elseif s < 0.16 then
-		local u = s / 0.16
-		return 1 - (1 - u) ^ 3
-	elseif s < 0.3 then
-		return 1 + math.sin((s - 0.16) / 0.14 * math.pi) * 0.06
-	elseif s < 0.75 then
-		local u = (s - 0.3) / 0.45
-		return 1 - u * u * (3 - 2 * u)
-	end
-	return 0
-end
-
--- Each pose returns joint angles in degrees: rs/ls shoulders, re/le elbows, rh/lh hips, rk/lk knees,
--- waist, neck, and lift (studs the body rises above the root).
-local POSES = {}
-
-function POSES.pullup(lift: number, t: number): Pose
-	-- dead hang breathes and swings a little; the pull tucks the knees (a small kip), the chin clears
-	-- the bar at the top, the legs extend again on the way down
-	local hang = math.clamp(1 - lift * 3, 0, 1)
-	local swing = math.sin(t * 1.6) * 6 * hang
-	local kip = math.sin(math.pi * math.clamp(lift, 0, 1)) * 22
-	local breathe = math.sin(t * 2.4) * 2 * hang
-	return {
-		rs = { lerp(176, 146, lift), 0, lerp(-6, -26, lift) },
-		ls = { lerp(176, 146, lift), 0, lerp(6, 26, lift) },
-		re = { lerp(-3, -110, lift), 0, 0 },
-		le = { lerp(-3, -110, lift), 0, 0 },
-		rh = { lerp(-4, 30, lift) + kip * 0.6 + swing, 0, 0 },
-		lh = { lerp(-4, 30, lift) + kip * 0.6 + swing, 0, 0 },
-		rk = { lerp(-10, -55, lift) - kip, 0, 0 },
-		lk = { lerp(-14, -65, lift) - kip, 0, 0 },
-		waist = { breathe - swing * 0.4 + lift * 6, 0, 0 },
-		neck = { lerp(-10, 18, lift), 0, 0 },
-		lift = lift * 2.1,
-	}
-end
-
-function POSES.kettlebell(lift: number, t: number): Pose
-	-- swing: hinge at the bottom, arms forward at the top
-	local hinge = 1 - lift
-	return {
-		rs = { lerp(-10, 85, lift), 0, -6 },
-		ls = { lerp(-10, 85, lift), 0, 6 },
-		re = { -8, 0, 0 },
-		le = { -8, 0, 0 },
-		rh = { lerp(-55, -5, lift), 0, 6 },
-		lh = { lerp(-55, -5, lift), 0, -6 },
-		rk = { lerp(-40, -4, lift), 0, 0 },
-		lk = { lerp(-40, -4, lift), 0, 0 },
-		waist = { lerp(38, 0, lift) + math.sin(t * 2) * 1.5, 0, 0 },
-		neck = { lerp(-25, 0, lift), 0, 0 },
-		lift = -hinge * 0.9,
-	}
-end
-
-function POSES.squat(lift: number, t: number): Pose
-	local down = 1 - lift
-	return {
-		rs = { 150, 0, -25 },
-		ls = { 150, 0, 25 },
-		re = { -110, 0, 0 },
-		le = { -110, 0, 0 },
-		rh = { lerp(-85, -5, lift), 0, 8 },
-		lh = { lerp(-85, -5, lift), 0, -8 },
-		rk = { lerp(-100, -5, lift), 0, 0 },
-		lk = { lerp(-100, -5, lift), 0, 0 },
-		waist = { lerp(18, 0, lift) + math.sin(t * 2) * 1, 0, 0 },
-		lift = -down * 1.6,
-	}
-end
-
-function POSES.press(lift: number, _t: number): Pose
-	return {
-		rs = { lerp(95, 170, lift), 0, lerp(-55, -10, lift) },
-		ls = { lerp(95, 170, lift), 0, lerp(55, 10, lift) },
-		re = { lerp(-120, -5, lift), 0, 0 },
-		le = { lerp(-120, -5, lift), 0, 0 },
-		rh = { -8, 0, 10 },
-		lh = { -8, 0, -10 },
-		rk = { -14, 0, 0 },
-		lk = { -14, 0, 0 },
-		neck = { -10, 0, 0 },
-		lift = 0,
-	}
-end
-
--- v0.4.1: standing in the Throw Zone, the capsule held at the chest with both hands, breathing
-function POSES.ready(_u: number, t: number): Pose
-	local breathe = math.sin(t * 2.2)
-	return {
-		rs = { 62 + breathe * 3, 0, 22 },
-		ls = { 62 + breathe * 3, 0, -22 },
-		re = { -62, 0, 0 },
-		le = { -62, 0, 0 },
-		rh = { 4, 0, 6 },
-		lh = { -4, 0, -6 },
-		rk = { -6, 0, 0 },
-		lk = { -6, 0, 0 },
-		waist = { 2 + breathe, 0, 0 },
-		neck = { -4, 0, 0 },
-		lift = -0.05 + breathe * 0.03,
-	}
-end
-
--- wind-up that deepens with the power (u = power 0..1): the throwing arm goes back, the torso
--- coils, the back leg loads and the body sinks; at high power everything trembles with effort
-function POSES.charge(u: number, t: number): Pose
-	local p = math.clamp(u, 0, 1)
-	local shake = math.sin(t * 40) * (0.5 + p * 2.5)
-	return {
-		rs = { lerp(30, -95, p) + shake, 0, lerp(10, -30, p) },
-		ls = { lerp(55, 75, p), 0, lerp(-10, 30, p) },
-		re = { lerp(-70, -55, p), 0, 0 },
-		le = { lerp(-50, -15, p), 0, 0 },
-		rh = { lerp(0, 24, p), 0, lerp(6, 16, p) },
-		lh = { lerp(0, -34, p), 0, lerp(-6, -16, p) },
-		rk = { lerp(-8, -42, p), 0, 0 },
-		lk = { lerp(-8, -22, p), 0, 0 },
-		waist = { lerp(0, -10, p), lerp(6, 40, p) + shake * 0.4, 0 },
-		neck = { 0, lerp(-6, -34, p), 0 },
-		lift = -0.1 - p * 0.55,
-	}
-end
-
-function POSES.throw(u: number, _t: number): Pose
-	-- u: 0 -> 1 over the throw: an explosive forward swing driven from the legs and hips, the back
-	-- foot pushes, the torso uncoils past the target, then a follow-through and recovery
-	local swing = math.min(u / 0.24, 1)
-	local e = 1 - (1 - swing) ^ 3
-	local rec = math.clamp((u - 0.55) / 0.45, 0, 1)
-	local k = e * (1 - rec * 0.6)
-	return {
-		rs = { lerp(-95, 135, k), 0, lerp(-30, -6, k) },
-		ls = { lerp(75, -40, k), 0, lerp(30, 12, k) },
-		re = { lerp(-55, -8, k), 0, 0 },
-		le = { lerp(-15, -40, k), 0, 0 },
-		rh = { lerp(24, -36, k), 0, lerp(16, 6, k) },
-		lh = { lerp(-34, 30, k), 0, lerp(-16, -6, k) },
-		rk = { lerp(-42, -10, k), 0, 0 },
-		lk = { lerp(-22, -40, k), 0, 0 },
-		waist = { lerp(-10, 22, k), lerp(40, -32, k), 0 },
-		neck = { lerp(0, -8, k), lerp(-34, 14, k), 0 },
-		lift = lerp(-0.65, -0.2, k),
-	}
-end
-
-function POSES.flex(_u: number, t: number): Pose
-	local pump = math.sin(t * 6) * 4
-	return {
-		rs = { 0, 0, 95 + pump },
-		ls = { 0, 0, -95 - pump },
-		re = { 0, 0, 100 + pump },
-		le = { 0, 0, -100 - pump },
-		rh = { 0, 0, 10 },
-		lh = { 0, 0, -10 },
-		waist = { -6, 0, 0 },
-		neck = { -12, 0, 0 },
-		lift = 0,
-	}
-end
-
--- ---------------------------------------------------------------- rigs
-type Rig = {
-	r15: boolean,
-	motors: { [string]: Motor6D },
+type Rig = BodyPose.Rig
+type State = {
+	rig: Rig,
+	char: Model,
 	weight: number,
-	held: Model?,
-	heldPlates: number?,
-	belt: Model?,
-	beltN: number?,
+	last: { [string]: CFrame },
+	name: string?,
+	spec: any,
+	setup: any,
+	setupKey: string?,
+	repLast: number?,
+	repPrev: number?,
+	repSeen: number?,
+	props: Folder?,
+	propsKey: string?,
+	sig: string,
+	checkAt: number,
 }
 
-local rigs: { [Model]: Rig } = {}
+local states: { [Model]: State } = {}
 
-local R15 = {
-	rs = "RightShoulder",
-	ls = "LeftShoulder",
-	re = "RightElbow",
-	le = "LeftElbow",
-	rh = "RightHip",
-	lh = "LeftHip",
-	rk = "RightKnee",
-	lk = "LeftKnee",
-	waist = "Waist",
-	neck = "Neck",
-	root = "Root",
-}
-local R6 = {
-	rs = "Right Shoulder",
-	ls = "Left Shoulder",
-	rh = "Right Hip",
-	lh = "Left Hip",
-	neck = "Neck",
-	root = "RootJoint",
-}
+-- a local folder for the props the avatars hold (rebuilt per character, never replicated)
+local propRoot = Instance.new("Folder")
+propRoot.Name = "PoseProps"
+propRoot.Parent = workspace
 
-local function rigOf(char: Model): Rig?
-	local r = rigs[char]
-	if r then
-		return r
+local ensureProps: (State, string?, number) -> Folder?
+
+-- the joints' offsets as the character has them now (they change if the avatar is rescaled)
+local function signature(rig: Rig): string
+	local parts = {}
+	for _, key in rig.order do
+		local inst = rig.joints[key].inst
+		local c0 = if inst:IsA("Motor6D") then inst.C0 elseif inst.Attachment0 then inst.Attachment0.CFrame else CFrame.identity
+		table.insert(parts, string.format("%.3f,%.3f,%.3f", c0.X, c0.Y, c0.Z))
+	end
+	return table.concat(parts, ";")
+end
+
+local function stateOf(char: Model): State?
+	local s = states[char]
+	if s and os.clock() >= s.checkAt then
+		s.checkAt = os.clock() + 1
+		if signature(s.rig) ~= s.sig then
+			-- rescaled (or rebuilt) avatar: read the rig again
+			local rig = BodyPose.fromCharacter(char)
+			if rig then
+				s.rig, s.sig, s.setupKey = rig, signature(rig), nil
+				table.clear(s.last)
+				ensureProps(s, nil, 0)
+			end
+		end
+	end
+	if s then
+		return s
+	end
+	local rig = BodyPose.fromCharacter(char)
+	if not rig then
+		return nil
+	end
+	s = { rig = rig, char = char, weight = 0, last = {}, sig = signature(rig), checkAt = os.clock() + 1 }
+	states[char] = s
+	char.Destroying:Connect(function()
+		local st = states[char]
+		if st and st.props then
+			st.props:Destroy()
+		end
+		states[char] = nil
+	end)
+	return s
+end
+
+-- ---------------------------------------------------------------- local rep prediction
+
+-- the local player's reps start on the press (the server's RepAt arrives a round trip later)
+local localReps: { number } = {}
+function Poses.localRep(at: number?)
+	table.insert(localReps, 1, at or workspace:GetServerTimeNow())
+	localReps[3] = nil
+end
+function Poses.clearLocal()
+	table.clear(localReps)
+end
+
+-- ---------------------------------------------------------------- props held by the avatar
+
+local PLATE_COLORS = { Color3.fromRGB(220, 60, 50), Color3.fromRGB(50, 110, 220), Color3.fromRGB(240, 190, 40), Color3.fromRGB(60, 170, 80) }
+
+local function newPart(parent: Instance, size: Vector3, color: Color3, mat: Enum.Material?, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	p.Size = size
+	p.Color = color
+	p.Material = mat or Enum.Material.SmoothPlastic
+	if shape then
+		p.Shape = shape
+	end
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	p.Parent = parent
+	return p
+end
+
+ensureProps = function(s: State, kind: string?, plates: number): Folder?
+	local key = if kind then kind .. ":" .. plates else nil
+	if s.propsKey == key then
+		return s.props
+	end
+	if s.props then
+		s.props:Destroy()
+		s.props = nil
+	end
+	s.propsKey = key
+	if not kind then
+		return nil
+	end
+	local f = Instance.new("Folder")
+	f.Name = s.char.Name
+	local k = s.rig.scale
+	if kind == "plates" then
+		-- dip belt: a chain from the hips and one disc per plate (max 8)
+		newPart(f, Vector3.new(0.12, 1, 0.12) * k, Color3.fromRGB(60, 60, 66), Enum.Material.Metal).Name = "Chain"
+		for i = 1, math.min(plates, 8) do
+			local d = (1.6 - (i - 1) * 0.06) * k
+			newPart(f, Vector3.new(0.22 * k, d, d), PLATE_COLORS[(i - 1) % 4 + 1], nil, Enum.PartType.Cylinder).Name = "Disc" .. i
+		end
+	else
+		-- bone kettlebell, bigger with every plate
+		local d = (1.5 + math.min(plates, 12) * 0.13) * k
+		newPart(f, Vector3.new(d, d, d), Color3.fromRGB(70, 62, 58), nil, Enum.PartType.Ball).Name = "Bell"
+		newPart(f, Vector3.new(0.9, 0.28, 0.28) * k, Color3.fromRGB(235, 225, 200)).Name = "Handle"
+		f:SetAttribute("D", d)
+	end
+	f.Parent = propRoot
+	s.props = f
+	return f
+end
+
+-- place the props from the pose just written (the root is anchored while training, so the solved
+-- part CFrames are exactly where the engine draws the body this frame)
+local function placeProps(s: State, rootCF: CFrame, cf: { [string]: CFrame }, t: number)
+	local f = s.props
+	if not f then
+		return
+	end
+	local rig = s.rig
+	local k = rig.scale
+	if s.propsKey and string.sub(s.propsKey, 1, 6) == "plates" then
+		local pelvisName = rig.joints.rh.p0
+		local size = rig.sizes[pelvisName] or Vector3.new(2, 0.4, 1)
+		local pelvis = rootCF * cf[pelvisName]
+		local hook = pelvis * Vector3.new(0, -size.Y / 2 - 0.05 * k, -size.Z / 2 - 0.12 * k)
+		-- the load hangs straight down and swings a little behind the body's motion
+		local look = rootCF.LookVector
+		local sway = math.sin(t * 2.3) * 0.06 * k
+		local bottom = hook - Vector3.new(0, 1.0 * k, 0) + look * sway
+		local chain = f:FindFirstChild("Chain") :: BasePart?
+		if chain then
+			chain.CFrame = CFrame.lookAt((hook + bottom) / 2, bottom) * CFrame.Angles(math.pi / 2, 0, 0)
+		end
+		local face = CFrame.lookAt(bottom, bottom + look) * CFrame.Angles(0, math.pi / 2, 0)
+		for _, d in f:GetChildren() do
+			local i = tonumber(string.match(d.Name, "^Disc(%d+)$"))
+			if i and d:IsA("BasePart") then
+				d.CFrame = face * CFrame.new((i - 1 - (math.min(#f:GetChildren() - 1, 8) - 1) / 2) * 0.24 * k, -d.Size.Y * 0.35, 0)
+			end
+		end
+	else
+		local rh = if rig.r15 then rig.joints.rw.p1 else rig.joints.rs.p1
+		local lh = if rig.r15 then rig.joints.lw.p1 else rig.joints.ls.p1
+		local gr = rootCF * (cf[rh] * rig.grip.R)
+		local gl = rootCF * (cf[lh] * rig.grip.L)
+		local handle = (gr + gl) / 2
+		local sR = rootCF * (cf[rig.joints.rs.p0] * rig.joints.rs.c0).Position
+		local sL = rootCF * (cf[rig.joints.ls.p0] * rig.joints.ls.c0).Position
+		local along = handle - (sR + sL) / 2
+		along = if along.Magnitude > 1e-3 then along.Unit else -rootCF.UpVector
+		local d = (f:GetAttribute("D") :: number?) or 1.5
+		local h = f:FindFirstChild("Handle") :: BasePart?
+		local b = f:FindFirstChild("Bell") :: BasePart?
+		local side = (gr - gl)
+		side = if side.Magnitude > 1e-3 then side.Unit else rootCF.RightVector
+		if h then
+			h.CFrame = CFrame.fromMatrix(handle, side, -along)
+		end
+		if b then
+			b.CFrame = CFrame.new(handle + along * (0.2 * k + d / 2))
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- default animation conflicts
+
+local suppressed: Model? = nil
+local function suppress(char: Model?, on: boolean)
+	if on and suppressed ~= char then
+		suppress(suppressed, false)
+	end
+	if not char then
+		return
 	end
 	local hum = char:FindFirstChildOfClass("Humanoid")
-	if not hum then
+	local animate = char:FindFirstChild("Animate")
+	if on then
+		suppressed = char
+		if animate and animate:IsA("BaseScript") and animate.Enabled then
+			animate.Enabled = false
+			animate:SetAttribute("PausedByPose", true)
+		end
+		local animator = hum and hum:FindFirstChildOfClass("Animator")
+		if animator then
+			for _, track in animator:GetPlayingAnimationTracks() do
+				track:Stop(0.1)
+			end
+		end
+	elseif suppressed == char then
+		suppressed = nil
+		if animate and animate:IsA("BaseScript") and animate:GetAttribute("PausedByPose") then
+			animate:SetAttribute("PausedByPose", nil)
+			animate.Enabled = true -- restarts: idle plays again and blends under the fading pose
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- which pose
+
+local function repTimes(s: State, p: Player): (number?, number?)
+	if p == player and localReps[1] then
+		return localReps[1], localReps[2]
+	end
+	local at = p:GetAttribute("RepAt") :: number?
+	if at and at ~= s.repSeen then
+		s.repSeen = at
+		s.repPrev = s.repLast
+		s.repLast = at
+	end
+	return s.repLast, s.repPrev
+end
+
+local function pullSetup(s: State, p: Player, rootCF: CFrame): any
+	local markers = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Markers")
+	local station = markers and markers:FindFirstChild(p:GetAttribute("TrainStation") or "")
+	if not station or not station:IsA("BasePart") then
 		return nil
 	end
-	local r15 = hum.RigType == Enum.HumanoidRigType.R15
-	local map = if r15 then R15 else R6
-	local motors = {}
-	for key, name in map do
-		local m = char:FindFirstChild(name, true)
-		if m and m:IsA("Motor6D") then
-			motors[key] = m
-		end
+	local pos = rootCF.Position
+	local key = station.Name .. string.format(":%.1f:%.1f:%.1f", pos.X, pos.Y, pos.Z)
+	if s.setupKey ~= key then
+		local bar, w = BodyPose.barOf(station)
+		s.setup = BodyPose.pullupSetup(s.rig, rootCF, bar, w, BodyPose.floorOf(station))
+		s.setupKey = key
 	end
-	if not motors.rs then
-		return nil
-	end
-	r = { r15 = r15, motors = motors, weight = 0 }
-	rigs[char] = r
-	char.Destroying:Connect(function()
-		rigs[char] = nil
-	end)
-	return r
+	return s.setup
 end
 
--- a small bone kettlebell welded to the hands while training on the kettlebell station
-local function holdKettlebell(char: Model, rig: Rig, on: boolean, plates: number)
-	if on and rig.held and rig.heldPlates ~= plates then
-		rig.held:Destroy()
-		rig.held = nil
-	end
-	if on and not rig.held then
-		local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
-		if not hand then
-			return
+-- returns the pose spec for this frame (nil = no pose) and the prop it holds
+local function specFor(s: State, p: Player, now: number, t: number, rootCF: CFrame): (any, string?)
+	local rig = s.rig
+	local pose = p:GetAttribute("Pose")
+	local poseT = (p:GetAttribute("PoseT") :: number?) or 0
+	local flexing = pose == "flex" and now - poseT < 1.5
+	local training = p:GetAttribute("Training")
+	if training == "pullup" then
+		local g = pullSetup(s, p, rootCF)
+		if not g then
+			return nil
 		end
-		local m = Instance.new("Model")
-		m.Name = "HeldKettlebell"
-		local ball = Instance.new("Part")
-		ball.Shape = Enum.PartType.Ball
-		local d = 1.5 + math.min(plates, 12) * 0.13 -- the bell grows with your plates
-		ball.Size = Vector3.new(d, d, d)
-		ball.Color = Color3.fromRGB(70, 62, 58)
-		ball.Material = Enum.Material.SmoothPlastic
-		ball.CanCollide = false
-		ball.CanQuery = false
-		ball.Massless = true
-		ball.Parent = m
-		local handle = Instance.new("Part")
-		handle.Size = Vector3.new(1.1, 0.3, 0.3)
-		handle.Color = Color3.fromRGB(235, 225, 200)
-		handle.Material = Enum.Material.SmoothPlastic
-		handle.CanCollide = false
-		handle.CanQuery = false
-		handle.Massless = true
-		handle.Parent = m
-		local hcf = (hand :: BasePart).CFrame * CFrame.new(0, -0.9, 0)
-		handle.CFrame = hcf
-		ball.CFrame = hcf * CFrame.new(0, -0.1 - d / 2, 0)
-		for _, p in { ball, handle } do
-			local w = Instance.new("WeldConstraint")
-			w.Part0 = hand :: BasePart
-			w.Part1 = p
-			w.Parent = p
+		if flexing then
+			-- on the bar the celebration is a held chin-over-bar with a little leg kick
+			return BodyPose.pullup(rig, g, 1, t, true), "plates"
 		end
-		m.Parent = char
-		rig.held = m
-		rig.heldPlates = plates
-	elseif not on and rig.held then
-		rig.held:Destroy()
-		rig.held = nil
-	end
-end
-
--- weight progression on the pull-up bar: plates hang from a dip belt, one disc per plate (max 8)
-local PLATE_COLORS = { Color3.fromRGB(220, 60, 50), Color3.fromRGB(50, 110, 220), Color3.fromRGB(240, 190, 40), Color3.fromRGB(60, 170, 80) }
-local function holdPlates(char: Model, rig: Rig, plates: number)
-	local n = math.min(plates, 8)
-	if rig.belt and rig.beltN ~= n then
-		rig.belt:Destroy()
-		rig.belt = nil
-	end
-	if n <= 0 or rig.belt then
-		return
-	end
-	local torso = (char:FindFirstChild("LowerTorso") or char:FindFirstChild("Torso")) :: BasePart?
-	if not torso then
-		return
-	end
-	local m = Instance.new("Model")
-	m.Name = "DipBelt"
-	local base = torso.CFrame * CFrame.new(0, -1.9, -0.7)
-	local function piece(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?, mat: Enum.Material?)
-		local p = Instance.new("Part")
-		p.Size = size
-		p.CFrame = cf
-		p.Color = color
-		p.Material = mat or Enum.Material.SmoothPlastic
-		if shape then
-			p.Shape = shape
+		local last, prev = repTimes(s, p)
+		return BodyPose.pullup(rig, g, BodyPose.blendReps(BodyPose.pullCurve, now, last, prev), t), "plates"
+	elseif training == "kettlebell" or training == "squat" or training == "press" then
+		if flexing then
+			return BodyPose.flex(rig, t), nil
 		end
-		p.CanCollide, p.CanQuery, p.CanTouch, p.Massless, p.CastShadow = false, false, false, true, false
-		local w = Instance.new("WeldConstraint")
-		w.Part0 = torso
-		w.Part1 = p
-		w.Parent = p
-		p.Parent = m
-	end
-	piece(Vector3.new(0.12, 1.2, 0.12), torso.CFrame * CFrame.new(0, -1.3, -0.65), Color3.fromRGB(60, 60, 66), nil, Enum.Material.Metal) -- chain
-	for i = 1, n do
-		local dsz = 1.6 - (i - 1) * 0.06
-		piece(Vector3.new(0.22, dsz, dsz), base * CFrame.new(0, 0, -0.05 + (i - 1) * 0.24) * CFrame.Angles(0, math.rad(90), 0), PLATE_COLORS[(i - 1) % 4 + 1], Enum.PartType.Cylinder)
-	end
-	m.Parent = char
-	rig.belt, rig.beltN = m, n
-end
-
-local function setJoint(rig: Rig, key: string, a: Angles?, w: number)
-	local m = rig.motors[key]
-	if not m or not a then
-		return
-	end
-	local cf
-	if rig.r15 then
-		cf = rad3(a)
-	else
-		-- R6 shoulders/hips swing forward around their local Z axis; outward around local X
-		local fwd, side = a[1] or 0, a[3] or 0
-		if key == "rs" or key == "rh" then
-			cf = CFrame.Angles(math.rad(-side * 0.6), 0, math.rad(fwd))
-		elseif key == "ls" or key == "lh" then
-			cf = CFrame.Angles(math.rad(side * 0.6), 0, math.rad(-fwd))
-		else
-			cf = rad3(a)
+		local last, prev = repTimes(s, p)
+		if training == "kettlebell" then
+			local spec = BodyPose.kettlebell(rig, BodyPose.blendReps(BodyPose.swingCurve, now, last, prev), t)
+			return spec, "bell"
+		elseif training == "squat" then
+			return BodyPose.squat(rig, BodyPose.blendReps(BodyPose.liftCurve, now, last, prev), t), nil
 		end
+		return BodyPose.press(rig, BodyPose.blendReps(BodyPose.liftCurve, now, last, prev), t), nil
 	end
-	m.Transform = m.Transform:Lerp(cf, w)
-end
-
-local function apply(rig: Rig, pose: Pose, w: number)
-	for _, key in { "rs", "ls", "re", "le", "rh", "lh", "rk", "lk", "waist", "neck" } do
-		setJoint(rig, key, pose[key], w)
-	end
-	local root = rig.motors.root
-	if root and pose.lift and pose.lift ~= 0 then
-		local off = if rig.r15 then CFrame.new(0, pose.lift, 0) else CFrame.new(0, 0, pose.lift)
-		root.Transform = root.Transform:Lerp(root.Transform * off, w)
-	end
-end
-
--- Which pose a player shows right now, and its progress value.
-local function poseFor(player: Player, now: number): (string?, number)
-	local pose = player:GetAttribute("Pose")
-	local poseT = (player:GetAttribute("PoseT") :: number?) or 0
-	if pose == "flex" and now - poseT < 1.5 then
-		return "flex", (now - poseT) / 1.5
-	end
-	local training = player:GetAttribute("Training")
-	if training and POSES[training] then
-		local repAt = (player:GetAttribute("RepAt") :: number?) or 0
-		return training, repLift(now - repAt)
+	if flexing then
+		return BodyPose.flex(rig, t), nil
 	end
 	if pose == "throw" and now - poseT < 0.9 then
-		return "throw", (now - poseT) / 0.9
+		return BodyPose.throw(rig, (now - poseT) / 0.9, t), nil
 	end
 	if pose == "charge" then
 		-- the local player knows its exact power; everyone else sees a full wind-up
-		local p = player:GetAttribute("ChargeP")
-		return "charge", if type(p) == "number" then p else 0.85
+		local cp = p:GetAttribute("ChargeP")
+		return BodyPose.charge(rig, if type(cp) == "number" then cp else 0.85, t), nil
 	end
 	if pose == "ready" then
-		return "ready", 0
+		return BodyPose.ready(rig, t), nil
 	end
-	return nil, 0
+	return nil
 end
 
-local active: { [Model]: string } = {}
+-- ---------------------------------------------------------------- the frame
 
+local function same(a: CFrame, b: CFrame): boolean
+	return (a.Position - b.Position).Magnitude < 1e-3 and a.LookVector:Dot(b.LookVector) > 0.99999 and a.UpVector:Dot(b.UpVector) > 0.99999
+end
+
+local function step(s: State, p: Player, now: number, t: number, dt: number)
+	local root = s.char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local rootCF = root.CFrame
+	local spec, prop = specFor(s, p, now, t, rootCF)
+	if spec then
+		s.spec = spec
+	end
+	s.weight += ((if spec then 1 else 0) - s.weight) * math.min(1, dt * 10)
+	local full = spec ~= nil and not spec.upper
+	if p == player then
+		suppress(s.char, full)
+	end
+	local plates = (p:GetAttribute("Plates") :: number?) or 0
+	ensureProps(s, if prop == "plates" and plates <= 0 then nil else prop, plates)
+	if s.weight < 0.01 and not spec then
+		-- hand the joints back: whatever the Animator is not driving returns to the rest pose
+		for key, last in s.last do
+			local j = s.rig.joints[key]
+			if j and same(j.inst.Transform, last) then
+				j.inst.Transform = CFrame.identity
+			end
+		end
+		s.spec = nil
+		table.clear(s.last)
+		return
+	end
+	local rig = s.rig
+	-- what the Animator produced this frame: a joint we wrote last frame and nobody touched since
+	-- has no animation on it (Animate paused), so its base is the rest pose
+	local cur: { [string]: CFrame } = {}
+	for key, j in rig.joints do
+		local tf = j.inst.Transform
+		local last = s.last[key]
+		cur[key] = if last and same(tf, last) then CFrame.identity else tf
+	end
+	local target = BodyPose.solve(rig, s.spec, cur)
+	local smooth = 1 - math.exp(-dt * 28)
+	local final: { [string]: CFrame } = {}
+	local upperOnly = s.spec.upper == true
+	for key, j in rig.joints do
+		if upperOnly and not BodyPose.UPPER[key] then
+			-- the walk animation keeps the legs and hips, untouched
+			final[key] = cur[key]
+			s.last[key] = nil
+			continue
+		end
+		local want = cur[key]:Lerp(target[key], s.weight)
+		local last = s.last[key]
+		local v = if last then last:Lerp(want, smooth) else want
+		j.inst.Transform = v
+		s.last[key] = v
+		final[key] = v
+	end
+	if s.props then
+		placeProps(s, rootCF, BodyPose.fk(rig, final), t)
+	end
+end
+
+local warned: { [string]: boolean } = {}
 function Poses.start()
 	RunService.PreSimulation:Connect(function(dt)
 		local now = workspace:GetServerTimeNow()
 		local t = os.clock()
-		for _, player in Players:GetPlayers() do
-			local char = player.Character
-			if not char or not char.Parent then
-				continue
-			end
-			local name, u = poseFor(player, now)
-			local rig = rigOf(char)
-			if not rig then
-				continue
-			end
-			local target = if name then 1 else 0
-			rig.weight += (target - rig.weight) * math.min(1, dt * 12)
-			if name then
-				active[char] = name
-			end
-			local plates = (player:GetAttribute("Plates") :: number?) or 0
-			holdKettlebell(char, rig, name == "kettlebell", plates)
-			holdPlates(char, rig, if name == "pullup" then plates else 0)
-			if rig.weight > 0.01 then
-				local last = active[char]
-				if last and POSES[last] then
-					apply(rig, POSES[last](u, t), rig.weight)
+		for _, p in Players:GetPlayers() do
+			local char = p.Character
+			if char and char.Parent then
+				local s = stateOf(char)
+				if s then
+					local ok, err = pcall(step, s, p, now, t, dt)
+					if not ok and not warned[tostring(err)] then
+						warned[tostring(err)] = true
+						warn("Poses: " .. tostring(err))
+					end
 				end
-			else
-				active[char] = nil
 			end
 		end
 	end)
 end
 
--- Used by the training UI for the local "pump" camera nudge.
-Poses.repLift = repLift
+-- rep timing for the training UI (feedback lands when the chin clears the bar / the bell floats)
+function Poses.repTop(pose: string?): number
+	if pose == "pullup" then
+		return BodyPose.PULL_TOP
+	elseif pose == "kettlebell" then
+		return BodyPose.SWING_TOP
+	end
+	return 0.3
+end
 
 return Poses

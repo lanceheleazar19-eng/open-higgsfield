@@ -13,13 +13,15 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Loc = require(Shared.Localization)
 local Net = require(Shared.Net)
+local BodyPose = require(Shared.BodyPose)
 
 local UI = require(script.Parent.UI)
 local Hud = require(script.Parent.Hud)
 local Audio = require(script.Parent.Audio)
 local State = require(script.Parent.State)
 local CameraRig = require(script.Parent.CameraRig)
-local trainingCamera: (BasePart) -> CFrame
+local Poses = require(script.Parent.Poses)
+local trainingCamera: (BasePart, CFrame, string) -> CFrame
 local WorldFx = require(script.Parent.WorldFx)
 
 local T = Loc.T
@@ -45,6 +47,7 @@ local canvas: Frame
 local session: any = nil
 local gui: any = {}
 local prompts: { ProximityPrompt } = {}
+local setBody: (boolean, CFrame?) -> ()
 
 local QUALITY_COLOR = {
 	perfect = Color3.fromRGB(255, 214, 60),
@@ -387,6 +390,10 @@ function Training.rep(auto: boolean?)
 	if session.challenge then
 		-- every press counts during the Power Challenge
 		session.challenge.taps += 1
+		if os.clock() - (session.lastTapAnim or 0) > 0.3 then
+			session.lastTapAnim = os.clock()
+			Poses.localRep() -- frantic short reps on the bar
+		end
 		gui.chCount.Text = tostring(session.challenge.taps)
 		UI.punch(gui.chCount, 0.15)
 		Audio.play("rep_good", { pitch = 1 + math.min(session.challenge.taps, 30) * 0.02, volume = 0.5 })
@@ -395,18 +402,45 @@ function Training.rep(auto: boolean?)
 	if session.waiting then
 		return
 	end
+	-- the server accepts at most maxRepsPerSecond (auto: one per autoPeriod); a press it would refuse
+	-- does nothing here either, so every rep the body plays is a rep that counts
+	local gap = if auto then TR.autoPeriod - 0.1 else 1 / TR.maxRepsPerSecond + 0.05
+	if os.clock() - (session.lastSent or -math.huge) < gap then
+		return
+	end
+	session.lastSent = os.clock()
 	if not auto then
 		session.lastManual = os.clock()
 	end
 	session.waiting = true
 	local pressAt = workspace:GetServerTimeNow()
+	-- the body starts the rep on the press (manual and AUTO alike); the judgement, the Strength gain
+	-- and its sound land when the chin clears the bar (or the bell floats at the top)
+	Poses.localRep(pressAt)
+	local topAt = os.clock() + Poses.repTop(session.pose)
+	local s0 = session
 	task.spawn(function()
 		local r = Net.get("Train"):InvokeServer(if auto then "auto" else "rep", pressAt)
 		if session then
 			session.waiting = false
 		end
-		if not r or not session then
+		if not r or session ~= s0 then
 			return
+		end
+		local wait = topAt - os.clock()
+		if wait > 0 then
+			task.wait(wait)
+		end
+		if session ~= s0 then
+			return
+		end
+		if (session.plates or 0) > 0 and session.pose == "pullup" then
+			-- the plates knock together as the body settles back into the hang
+			task.delay(0.45, function()
+				if session == s0 then
+					Audio.play("plate_on", { volume = 0.2, pitch = 1.45 })
+				end
+			end)
 		end
 		session.pump = r.pump
 		Hud.setPump(r.pump)
@@ -480,6 +514,51 @@ function Training.rep(auto: boolean?)
 	end)
 end
 
+-- While training: the station prompts are hidden, movement and jumping are off (Space is the rep
+-- key), the Humanoid stops balancing (the root is anchored on the bar or the mat) and Poses plays
+-- the body. Leaving restores everything.
+local controls: any = nil
+local function getControls(): any
+	if controls == nil then
+		local ok, c = pcall(function()
+			local pm = player:WaitForChild("PlayerScripts"):FindFirstChild("PlayerModule")
+			return pm and (require(pm) :: any):GetControls()
+		end)
+		controls = if ok and c then c else false
+	end
+	return controls or nil
+end
+
+setBody = function(on: boolean, hold: CFrame?)
+	for _, pr in prompts do
+		pr.Enabled = not on
+	end
+	local c = getControls()
+	if c then
+		pcall(function()
+			if on then
+				c:Disable()
+			else
+				c:Enable()
+			end
+		end)
+	end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.PlatformStand = on
+		hum.AutoRotate = not on
+	end
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if on and root and hold then
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.CFrame = hold -- the server placed it there too: no pop while that replicates
+	end
+	if not on then
+		Poses.clearLocal()
+	end
+end
+
 function Training.stop()
 	if not session then
 		return
@@ -491,40 +570,68 @@ function Training.stop()
 	gui.root.Visible = false
 	Hud.setTrainingMode(false)
 	CameraRig.reset()
+	setBody(false)
 	task.spawn(function()
 		Net.get("Train"):InvokeServer("stop")
+		-- the server has put you back on your feet in front of the station
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum and not session then
+			hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
 	end)
 end
 
-trainingCamera = function(station: BasePart): CFrame
-	local cf = station.CFrame
-	local char = Players.LocalPlayer.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local focus = if root then root.Position - Vector3.new(0, 0.4, 0) else cf.Position + Vector3.new(0, 3, 0)
+-- Full-body front 3/4 camera: the frame fits the whole body (hands on the bar to the feet) and the
+-- first diagonal with a clear view of head, hands, waist and feet wins, so posts, columns and props
+-- never hide the workout.
+trainingCamera = function(station: BasePart, hold: CFrame, pose: string): CFrame
+	local char = player.Character
+	local top, bottom
+	if pose == "pullup" then
+		local bar = BodyPose.barOf(station)
+		top = bar.Position.Y + 1.1
+		bottom = math.max(BodyPose.floorOf(station), hold.Position.Y - 3.6)
+	else
+		top = hold.Position.Y + (if pose == "press" then 4.8 else 3.2)
+		bottom = BodyPose.floorOf(station)
+	end
+	local focus = Vector3.new(hold.Position.X, (top + bottom) / 2, hold.Position.Z)
+	local half = (top - bottom) / 2 + 1.1
+	local dist = math.clamp(half / math.tan(math.rad(28)), 10, 24)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { char, station }
-	local candidates = {
-		{ 0.55, 0.85 }, { -0.55, 0.85 }, { 0, 1 }, { 0.95, 0.3 }, { -0.95, 0.3 }, -- (right, front) mix
+	params.FilterDescendantsInstances = { char, station, workspace:FindFirstChild("PoseProps") }
+	local right, front = hold.RightVector, hold.LookVector
+	local targets = {
+		Vector3.new(focus.X, top - 0.4, focus.Z),
+		focus,
+		Vector3.new(focus.X, bottom + 0.5, focus.Z),
+		Vector3.new(focus.X, top - 0.9, focus.Z) + right * 1.8,
+		Vector3.new(focus.X, top - 0.9, focus.Z) - right * 1.8,
 	}
+	local function blocked(from: Vector3, to: Vector3): boolean
+		local hit = workspace:Raycast(from, to - from, params)
+		-- what the hands hold (the bar right at the target) does not count as blocking
+		return hit ~= nil and hit.Instance.Transparency < 0.6 and (hit.Position - to).Magnitude > 1.3
+	end
 	local best: CFrame? = nil
-	for _, k in candidates do
-		local dir = (cf.RightVector * k[1] + cf.LookVector * k[2]).Unit
-		local pos = focus + dir * 15 + Vector3.new(0, 4.5, 0)
-		local clear = true
-		for _, h in { 2.6, 0, -2.6 } do -- head, waist, feet
-			local target = focus + Vector3.new(0, h, 0)
-			local hit = workspace:Raycast(pos, target - pos, params)
-			if hit and hit.Instance.Transparency < 0.6 then
-				clear = false
-				break
+	for _, k in { { 0.62, 0.78 }, { -0.62, 0.78 }, { 0.35, 0.94 }, { -0.35, 0.94 }, { 0.9, 0.42 }, { -0.9, 0.42 }, { 0, 1 } } do
+		local dir = (right * k[1] + front * k[2]).Unit
+		local pos = focus + dir * dist + Vector3.new(0, dist * 0.16, 0)
+		local camCF = CFrame.lookAt(pos, focus)
+		best = best or camCF
+		local clear = not blocked(focus, pos)
+		if clear then
+			for _, tgt in targets do
+				if blocked(pos, tgt) then
+					clear = false
+					break
+				end
 			end
 		end
-		local camCF = CFrame.lookAt(pos, focus + Vector3.new(0, 0.6, 0))
 		if clear then
 			return camCF
 		end
-		best = best or camCF
 	end
 	return best :: CFrame
 end
@@ -549,8 +656,11 @@ local function begin(stationName: string, station: BasePart)
 		end
 		return
 	end
-	session = { t0 = r.t0, equipment = r.equipment, plates = r.plates, pump = r.pump, station = station, combo = 0, lastManual = os.clock(), auto = false }
+	session = { t0 = r.t0, equipment = r.equipment, pose = r.pose or "pullup", plates = r.plates, pump = r.pump, station = station, combo = 0, lastManual = os.clock(), auto = false }
 	Training.active = true
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local hold = r.hold or (root and root.CFrame) or station.CFrame
+	setBody(true, hold)
 	Hud.setTrainingMode(true)
 	gui.root.Visible = true
 	gui.combo.Text = ""
@@ -565,7 +675,7 @@ local function begin(stationName: string, station: BasePart)
 	refreshTexts()
 	-- full-body 3/4 camera: try a few angles and keep the first one with a clear view of the
 	-- avatar (head and feet), so columns and props never hide the workout
-	CameraRig.fixed(trainingCamera(station))
+	CameraRig.fixed(trainingCamera(station, hold, session.pose))
 	CameraRig.setFov(56)
 end
 
@@ -664,6 +774,8 @@ function Training.init(parent: Frame)
 			gui.ch.Visible = false
 			gui.root.Visible = false
 			Hud.setTrainingMode(false)
+			CameraRig.reset()
+			setBody(false)
 		end
 	end)
 end

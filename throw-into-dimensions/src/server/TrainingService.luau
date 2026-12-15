@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
+local BodyPose = require(Shared.BodyPose)
 local Net = require(Shared.Net)
 
 local DataService = require(script.Parent.DataService)
@@ -29,13 +30,33 @@ local function rootOf(player: Player): BasePart?
 	return char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
--- Where the avatar is held during the set (pull-up: hanging under the bar; kettlebell: on the mat).
-local function holdCFrame(station: BasePart, pose: string): CFrame
-	local cf = station.CFrame
+-- Where the avatar is held during the set, measured on its own rig (R15 or R6, any scale):
+-- pull-up stations hang it under the bar at arm's length; the others stand it on the floor.
+local function holdCFrame(player: Player, station: BasePart, pose: string): CFrame
+	local char = player.Character
+	local rig = char and BodyPose.fromCharacter(char)
 	if pose == "pullup" then
-		return cf * CFrame.new(0, 4.6, 0)
+		local bar, w = BodyPose.barOf(station)
+		if rig then
+			return BodyPose.hangCFrame(rig, bar, w)
+		end
+		return bar * CFrame.new(0, -3.4, 0.45)
 	end
-	return cf * CFrame.new(0, 3.1, 0)
+	if rig then
+		return BodyPose.standCFrame(rig, station.CFrame, BodyPose.floorOf(station))
+	end
+	return station.CFrame * CFrame.new(0, 3 + (station:GetAttribute("floorH") or 0), 0)
+end
+
+-- back on your feet in front of the station, facing away from it
+local function exitCFrame(player: Player, station: BasePart): CFrame
+	local at = station.CFrame * CFrame.new(0, 0, -5)
+	local char = player.Character
+	local rig = char and BodyPose.fromCharacter(char)
+	if rig then
+		return BodyPose.standCFrame(rig, at, station.Position.Y)
+	end
+	return at * CFrame.new(0, 3, 0)
 end
 
 local function stop(player: Player)
@@ -50,10 +71,12 @@ local function stop(player: Player)
 	player:SetAttribute("TrainT0", nil)
 	player:SetAttribute("RepAt", nil)
 	player:SetAttribute("Combo", nil)
+	player:SetAttribute("TrainStation", nil)
 	local root = rootOf(player)
 	if root then
+		root.CFrame = exitCFrame(player, s.station)
+		root.AssemblyLinearVelocity = Vector3.zero
 		root.Anchored = false
-		root.CFrame = s.station.CFrame * CFrame.new(0, 3.2, -5)
 	end
 end
 TrainingService.stop = stop
@@ -85,12 +108,15 @@ local function start(player: Player, stationName: any)
 	occupied[station] = player
 	local t0 = now()
 	sessions[player] = { station = station, equipment = eq.id, t0 = t0, lastRep = 0, combo = 0, reps = 0, challengeAt = nil }
+	local hold = holdCFrame(player, station, eq.pose)
 	root.Anchored = true
-	root.CFrame = holdCFrame(station, eq.pose)
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.CFrame = hold
+	player:SetAttribute("TrainStation", station.Name)
 	player:SetAttribute("Training", eq.pose)
 	player:SetAttribute("Plates", d.equipment[eq.id] or 0) -- everyone sees the weight you lift
 	player:SetAttribute("TrainT0", t0)
-	return { t0 = t0, equipment = eq.id, plates = d.equipment[eq.id], pump = Sync.pump(d), strength = d.strength }
+	return { t0 = t0, equipment = eq.id, pose = eq.pose, hold = hold, plates = d.equipment[eq.id], pump = Sync.pump(d), strength = d.strength }
 end
 
 function TrainingService.comboMult(combo: number): number
@@ -252,6 +278,18 @@ end
 
 function TrainingService.start()
 	Net.get("Train").OnServerInvoke = onTrain
+	-- a respawn ends the set (the new character starts free, the station is released)
+	local function watch(p: Player)
+		p.CharacterAdded:Connect(function()
+			if sessions[p] then
+				stop(p)
+			end
+		end)
+	end
+	for _, p in Players:GetPlayers() do
+		watch(p)
+	end
+	Players.PlayerAdded:Connect(watch)
 	Players.PlayerRemoving:Connect(function(p)
 		local s = sessions[p]
 		if s then

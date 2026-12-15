@@ -1121,15 +1121,16 @@ def dress_lobby():
     for k in range(4):
         z = 172 + k * 10
         SC.prop("PullupBar", -74, Y + 0.5, z, yaw=90, group=T)
-        SC.marker(f"PullUp{k + 1}", -74, Y + 0.5, z, -90, equipment="PullupBar", index=k + 1)
+        SC.marker(f"PullUp{k + 1}", -74, Y + 0.5, z, -90, equipment="PullupBar", index=k + 1, barH=7.75, barF=0.5, barW=2.75)
         SC.prop("KettlebellStation", -52, Y + 0.5, z, yaw=-90, group=T)
-        SC.marker(f"Kettlebell{k + 1}", -52, Y + 0.5, z, 90, equipment="BoneKettlebell", index=k + 1)
+        SC.marker(f"Kettlebell{k + 1}", -52, Y + 0.5, z, 90, equipment="BoneKettlebell", index=k + 1, floorH=0.5)
     locked = [("StationAnchor", "AnchorHoist"), ("StationEgg", "DragonEggSquat"), ("StationObelisk", "ObeliskPull"),
               ("StationColumn", "TitanColumnPress"), ("StationRing", "MeteorGravityRing")]
     for k, (prop, eq) in enumerate(locked):
         x = -80 + k * 9
         SC.prop(prop, x, Y + 0.5, 232, yaw=180, group=T)
-        SC.marker(f"Station{eq}", x, Y + 0.5, 232, 180, equipment=eq)
+        bar = dict(barH=9.5, barF=0, barW=2.5) if eq in ("AnchorHoist", "ObeliskPull") else {}
+        SC.marker(f"Station{eq}", x, Y + 0.5, 232, 180, equipment=eq, floorH=1, **bar)
     SC.marker("TrainingBoard", -62, Y + 12, 246, 180)
     # training-yard dressing outside the border (does not touch the stations)
     for z in (188, 212):

@@ -373,5 +373,76 @@ check("fromLocaleId es-mx", Loc.fromLocaleId("es-mx") == "es")
 check("fromLocaleId fr-fr", Loc.fromLocaleId("fr-fr") == "en")
 Loc.set("en")
 
+-- ------------------------------------------------------------ BodyPose: full-body training poses
+do
+	local roblox = require("@lune/roblox")
+	local CF = roblox.CFrame
+	local BodyPose = Loader.require("src/shared/BodyPose")
+	local Rigs = require("./rigs")
+	local marker = CF.new(-74, 40.5, 182) * CF.Angles(0, math.rad(-90), 0)
+	local barCF = marker * CF.new(0, 7.75, -0.5)
+	local floorY = marker.Position.Y
+	for _, case in { { "R15", Rigs.r15(BodyPose) }, { "R15 x1.4", Rigs.r15(BodyPose, 1.4) }, { "R15 x0.75", Rigs.r15(BodyPose, 0.75) }, { "R6", Rigs.r6(BodyPose) } } do
+		local name, rig = case[1], case[2]
+		local root = BodyPose.hangCFrame(rig, barCF, 2.75)
+		local g = BodyPose.pullupSetup(rig, root, barCF, 2.75, floorY)
+		local nj = rig.joints.neck
+		local chin0, chin1
+		for _, p in { 0, 0.3, 0.6, 1 } do
+			local spec = BodyPose.pullup(rig, g, p, 1.7)
+			local _, cf = BodyPose.solve(rig, spec)
+			for _, side in { "R", "L" } do
+				local hand = if rig.r15 then rig.joints[string.lower(side) .. "w"].p1 else rig.joints[string.lower(side) .. "s"].p1
+				local onBar = barCF:PointToObjectSpace(root * (cf[hand] * rig.grip[side]))
+				check(name .. " pull-up hand on the bar p=" .. p .. " " .. side, math.abs(onBar.Y) < 0.02 and math.abs(onBar.Z) < 0.02 and math.abs(onBar.X) < 2.6, onBar)
+			end
+			local feet = BodyPose.footBottom(rig, cf) + root.Position.Y
+			check(name .. " pull-up feet off the floor p=" .. p, feet > floorY + 0.3, feet - floorY)
+			local chin = barCF:PointToObjectSpace(root * (cf[nj.p0] * nj.c0).Position)
+			chin0 = chin0 or chin
+			chin1 = chin
+		end
+		check(name .. " dead hang: chin below the bar", chin0.Y < -0.6, chin0.Y)
+		check(name .. " top: chin clears the bar", chin1.Y > 0.25, chin1.Y)
+		local head = rig.sizes[nj.p1]
+		check(name .. " top: face behind the bar", chin1.Z - head.Z / 2 > 0.25, chin1.Z - head.Z / 2)
+		-- standing lifts keep the feet planted; the kettlebell is held with both hands
+		local rest = BodyPose.footBottom(rig, rig.rest)
+		for _, w in { -1, -0.4, 0, 0.5, 1 } do
+			local spec = BodyPose.kettlebell(rig, w, 0.3)
+			local _, cf = BodyPose.solve(rig, spec)
+			check(name .. " kettlebell feet planted w=" .. w, math.abs(BodyPose.footBottom(rig, cf) - rest) < 0.06)
+			if rig.r15 then
+				local err = (cf[rig.joints.rw.p1] * rig.grip.R - spec.arms.R.target).Magnitude + (cf[rig.joints.lw.p1] * rig.grip.L - spec.arms.L.target).Magnitude
+				check(name .. " kettlebell both hands on the handle w=" .. w, err < 0.01, err)
+			end
+		end
+		for _, pose in { "charge", "throw", "flex", "squat", "press" } do
+			local _, cf = BodyPose.solve(rig, BodyPose[pose](rig, 0.7, 0.2))
+			check(name .. " " .. pose .. " feet planted", math.abs(BodyPose.footBottom(rig, cf) - rest) < 0.06, BodyPose.footBottom(rig, cf) - rest)
+		end
+		local stand = BodyPose.standCFrame(rig, marker, floorY + 0.5)
+		check(name .. " stands on the mat", math.abs(stand.Position.Y + rest - (floorY + 0.5)) < 1e-3)
+	end
+	-- overlapping reps never jump
+	local maxJump = 0
+	for _, curve in { BodyPose.pullCurve, BodyPose.swingCurve, BodyPose.liftCurve } do
+		local prevV = nil
+		for i = 0, 300 do
+			local now = i / 120
+			local last, prev = 0.7, 0
+			if now < 0.7 then
+				last, prev = 0, nil
+			end
+			local v = BodyPose.blendReps(curve, now, last, prev)
+			if prevV then
+				maxJump = math.max(maxJump, math.abs(v - prevV))
+			end
+			prevV = v
+		end
+	end
+	check("rep curves stay smooth when reps overlap", maxJump < 0.15, maxJump)
+end
+
 print(string.format("%d passed, %d failed", passed, failed))
 process.exit(if failed > 0 then 1 else 0)

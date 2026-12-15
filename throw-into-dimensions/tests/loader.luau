@@ -3,6 +3,7 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local task = require("@lune/task")
+local roblox = require("@lune/roblox")
 
 local Loader = {}
 local cache = {}
@@ -35,6 +36,8 @@ local function load(n)
 			script = node(path),
 			require = load,
 			task = task,
+			CFrame = roblox.CFrame,
+			Vector3 = roblox.Vector3,
 		},
 	})
 	local result = chunk()

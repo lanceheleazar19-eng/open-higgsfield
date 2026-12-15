@@ -519,6 +519,9 @@ end
 function methods.GetTags()
 	return {}
 end
+function methods.GetServerTimeNow()
+	return os.clock()
+end
 function methods.GetPlayers()
 	return { Env.player }
 end

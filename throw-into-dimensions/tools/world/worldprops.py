@@ -418,11 +418,13 @@ def pullup_frame() -> Model:
     m.paint("bar", "#EFE3C4", mat="Marble")
     m.paint("pad", "#FF9F1C", mat="Fabric")
     m.paint("base", "#9C7E57", mat="Sandstone")
+    # the bar (y 7.5-8 studs) sits where BodyPose hangs the avatar: marker attrs barH/barF/barW
     for side in (-1, 1):
-        m.box(side * 6, side * 7, 0, 18, -1, 0, "post")
+        m.box(side * 6, side * 7, 0, 15, -1, 0, "post")
         m.box(side * 5, side * 8, 0, 0, -3, 2, "base")
         m.box(side * 6, side * 7, 8, 9, -1, 0, "pad")
-    m.box(-6, 6, 17, 17, -1, -1, "bar")
+        m.box(side * 6, side * 7, 16, 16, -1, 0, "pad")
+    m.box(-5, 5, 15, 15, -1, -1, "bar")
     return m
 
 
@@ -471,21 +473,25 @@ def locked_station(kind: str) -> Model:
     m.cylinder(0, 0, 4.5, 0, 0, "base")
     m.cylinder(0, 0, 4.5, 1, 1, "glow", hollow_r=3.6)
     if kind == "Anchor":
+        # hoist gantry: you hang from the beam (barH 9.5), the anchor rests on the deck in front
         m.box(-3, 3, 9, 9, 0, 0, "base")
         m.box(-3, -3, 1, 9, 0, 0, "base")
         m.box(3, 3, 1, 9, 0, 0, "base")
-        m.box(0, 0, 3, 8, 0, 0, "rope")
-        m.box(0, 0, 1, 3, 0, 0, "stone")
-        m.box(-2, 2, 1, 1, 0, 0, "stone")
-        m.box(-2, -2, 2, 2, 0, 0, "stone")
-        m.box(2, 2, 2, 2, 0, 0, "stone")
+        m.box(-3, -3, 7, 8, 1, 1, "rope")
+        m.box(3, 3, 7, 8, 1, 1, "rope")
+        m.box(0, 0, 1, 3, 3, 3, "stone")
+        m.box(-1, 1, 1, 1, 3, 3, "stone")
+        m.box(0, 0, 4, 4, 3, 3, "rope")
     elif kind == "Egg":
         m.ellipsoid(0, 5, 0, 3, 4, 3, "egg")
         m.recolor(-4, 4, 4, 5, -4, 4, "egg2")
     elif kind == "Obelisk":
-        m.box(-1, 1, 1, 10, -1, 1, "stone")
-        m.box(0, 0, 11, 11, 0, 0, "stone")
-        m.box(0, 0, 3, 8, -2, -2, "rune")
+        # twin obelisks joined by a rune beam you hang from (barH 9.5)
+        for side in (-1, 1):
+            m.box(side * 3, side * 4, 1, 10, -1, 0, "stone")
+            m.box(side * 3, side * 4, 11, 11, -1, -1, "stone")
+            m.box(side * 4, side * 4, 3, 8, -1, -1, "rune")
+        m.box(-2, 2, 9, 9, 0, 0, "rune")
     elif kind == "Column":
         m.box(-2, 2, 1, 1, -2, 2, "marble")
         m.box(-1, 1, 2, 9, -1, 1, "marble")
