@@ -89,7 +89,7 @@ local function overhead(player: Player, char: Model)
 	gui.Parent = head
 	local function refresh()
 		local s = player:GetAttribute("Strength") or 0
-		t.Text = "💪 " .. LobbyService.short(s)
+		t.Text = LobbyService.short(s)
 	end
 	refresh()
 	player:GetAttributeChangedSignal("Strength"):Connect(refresh)
@@ -148,10 +148,10 @@ end
 
 -- ---------------------------------------------------------------- leaderboards (this server)
 local BOARDS = {
-	{ marker = "BoardStrength", attr = "Strength", icon = "💪" },
-	{ marker = "BoardDistance", attr = "BestDistance", icon = "📏", suffix = " m" },
-	{ marker = "BoardMarksman", attr = "BullseyeBest", icon = "🎯", suffix = "x" },
-	{ marker = "BoardIncome", attr = "PerSec", icon = "✦", suffix = "/s" },
+	{ marker = "BoardStrength", attr = "Strength" },
+	{ marker = "BoardDistance", attr = "BestDistance", suffix = " m" },
+	{ marker = "BoardMarksman", attr = "BullseyeBest", suffix = "x" },
+	{ marker = "BoardIncome", attr = "PerSec", suffix = "/s" },
 }
 
 local function boardGui(name: string): SurfaceGui?
@@ -208,7 +208,7 @@ local function updateBoards()
 				local row = gui.Rows:FindFirstChild("Row" .. i) :: TextLabel
 				local p = players[i]
 				if p then
-					row.Text = ("#%d  %s   %s %s%s"):format(i, p.DisplayName, b.icon, LobbyService.short(p:GetAttribute(b.attr) or 0), b.suffix or "")
+					row.Text = ("#%d  %s   %s%s"):format(i, p.DisplayName, LobbyService.short(p:GetAttribute(b.attr) or 0), b.suffix or "")
 				else
 					row.Text = ("#%d  ---"):format(i)
 				end

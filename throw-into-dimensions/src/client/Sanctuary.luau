@@ -76,7 +76,7 @@ local function realSizeTag(model: Model, c, h: number)
 	l.TextScaled = true
 	l.TextColor3 = Color3.fromRGB(255, 230, 140)
 	l.TextStrokeTransparency = 0.2
-	l.Text = "📏 " .. T("real_size", { v = Loc.decimal(c.h or 0, 1), size = T("size_" .. (c.sz or "Normal")) })
+	l.Text = T("real_size", { v = Loc.decimal(c.h or 0, 1), size = T("size_" .. (c.sz or "Normal")) })
 	l.Parent = bb
 end
 
@@ -98,7 +98,7 @@ local function etherPop(pet: Pet, amount: number)
 	l.TextScaled = true
 	l.TextColor3 = Color3.fromRGB(190, 150, 255)
 	l.TextStrokeTransparency = 0
-	l.Text = "+" .. Loc.short(amount) .. " 💎"
+	l.Text = T("reward_ether", { v = Loc.short(amount) })
 	l.Parent = bb
 	local me = game:GetService("Players").LocalPlayer.Character
 	local hrp = me and me:FindFirstChild("HumanoidRootPart") :: BasePart?

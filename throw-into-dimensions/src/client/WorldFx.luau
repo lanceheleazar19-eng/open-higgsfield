@@ -470,7 +470,7 @@ local function setTarget(m: number?, tol: number?)
 	lbl.TextScaled = true
 	lbl.TextColor3 = Color3.new(1, 1, 1)
 	lbl.TextStrokeTransparency = 0
-	lbl.Text = "🎯 " .. Loc.group(m) .. " m"
+	lbl.Text = Loc.group(m) .. " m"
 	lbl.Parent = bb
 	bb.Parent = beam
 	mdl.Parent = WorldFx.fxFolder

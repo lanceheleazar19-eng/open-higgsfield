@@ -548,6 +548,148 @@ function UI.pattern(parent: GuiObject, props)
 	return holder
 end
 
+-- Checker band (store look): alternating squares over a coloured area. Cheap enough for
+-- windows (a few hundred tiny frames at most); `cell` is the square size in design pixels.
+function UI.checker(parent: GuiObject, props)
+	props = props or {}
+	local holder = Instance.new("Frame")
+	holder.Name = "Checker"
+	holder.BackgroundTransparency = 1
+	holder.ClipsDescendants = true
+	holder.Size = props.size or UDim2.fromScale(1, 1)
+	holder.Position = props.pos or UDim2.new()
+	holder.ZIndex = props.z or parent.ZIndex
+	holder.Parent = parent
+	local cell = props.cell or 26
+	local w, h = props.w or 1100, props.h or 80
+	local col = props.color or Color3.new(1, 1, 1)
+	local tr = props.transparency or 0.84
+	for row = 0, math.ceil(h / cell) - 1 do
+		for c = 0, math.ceil(w / cell) - 1 do
+			if (row + c) % 2 == 0 then
+				local q = Instance.new("Frame")
+				q.BorderSizePixel = 0
+				q.BackgroundColor3 = col
+				q.BackgroundTransparency = tr
+				q.Size = UDim2.fromOffset(cell, cell)
+				q.Position = UDim2.fromOffset(c * cell, row * cell)
+				q.ZIndex = holder.ZIndex
+				q.Parent = holder
+			end
+		end
+	end
+	return holder
+end
+
+-- Price pill: Ether icon + amount, the way the store shows prices (no glyphs that a font may lack).
+function UI.price(parent: GuiObject, amount: string, props)
+	props = props or {}
+	local z = props.z or (parent.ZIndex + 1)
+	local h = props.height or 40
+	local pill = UI.frame(parent, {
+		size = props.size or UDim2.fromOffset(150, h),
+		pos = props.pos,
+		anchor = props.anchor,
+		color = props.color or Color3.fromRGB(28, 22, 52),
+		radius = h // 2,
+		strokeSize = 3,
+		z = z,
+		name = "Price",
+	})
+	UI.icon(pill, "ether", { size = UDim2.fromOffset(h + 6, h + 6), pos = UDim2.new(0, -6, 0.5, 0), anchor = Vector2.new(0, 0.5), z = z + 1 })
+	UI.text(pill, {
+		text = amount,
+		font = UI.TITLE,
+		size = UDim2.new(1, -(h + 4), 0.84, 0),
+		pos = UDim2.new(0, h + 2, 0.5, 0),
+		anchor = Vector2.new(0, 0.5),
+		alignX = Enum.TextXAlignment.Left,
+		color = props.textColor or Color3.new(1, 1, 1),
+		max = props.max or 30,
+		z = z + 1,
+		name = "Amount",
+	})
+	return pill
+end
+
+-- Product card (store look): vivid gradient in the item's colour, a checker art panel with a
+-- soft glow for the illustration, big outlined name, a small subtitle, an optional ribbon tag.
+-- Returns card, art panel. Buttons and prices are added by the caller at the bottom.
+function UI.productCard(parent: GuiObject, props)
+	local color = props.color or UI.BRAND
+	local z = props.z or 12
+	local card = UI.frame(parent, {
+		size = props.size or UDim2.fromOffset(230, 420),
+		pos = props.pos,
+		color = color,
+		radius = 22,
+		strokeSize = if props.highlight then 5 else 4,
+		strokeColor = if props.highlight then UI.GOLD else nil,
+		z = z,
+		name = props.name or "Card",
+	})
+	UI.gradient(card, UI.shade(color, 0.18), UI.shade(color, -0.42))
+	local artH = props.artHeight or 190
+	local art = UI.frame(card, {
+		size = UDim2.new(1, -16, 0, artH),
+		pos = UDim2.fromOffset(8, 8),
+		color = UI.shade(color, -0.25),
+		radius = 16,
+		strokeSize = 3,
+		z = z + 1,
+		name = "Art",
+	})
+	art.ClipsDescendants = true
+	UI.checker(art, { cell = 22, w = 400, h = artH, z = z + 1, transparency = 0.86, pos = UDim2.fromOffset(6, 6), size = UDim2.new(1, -12, 1, -12) })
+	UI.frame(art, {
+		size = UDim2.fromOffset(artH * 0.8, artH * 0.8),
+		pos = UDim2.fromScale(0.5, 0.52),
+		anchor = Vector2.new(0.5, 0.5),
+		color = UI.shade(color, 0.55),
+		transparency = 0.55,
+		radius = artH,
+		stroke = false,
+		z = z + 1,
+		name = "Glow",
+	})
+	if props.title then
+		UI.text(card, {
+			text = props.title,
+			font = UI.TITLE,
+			size = UDim2.new(1, -16, 0, 38),
+			pos = UDim2.fromOffset(8, artH + 14),
+			max = UI.TYPE.h3,
+			z = z + 2,
+			name = "Title",
+		})
+	end
+	if props.sub then
+		UI.text(card, {
+			text = props.sub,
+			size = UDim2.new(1, -16, 0, 24),
+			pos = UDim2.fromOffset(8, artH + 52),
+			color = props.subColor or Color3.fromRGB(255, 244, 210),
+			max = UI.TYPE.small,
+			z = z + 2,
+			name = "Sub",
+		})
+	end
+	if props.tag then
+		local tag = UI.frame(card, {
+			size = UDim2.fromOffset(props.tagWidth or 128, 36),
+			pos = UDim2.fromOffset(-8, -10),
+			color = props.tagColor or UI.GOLD,
+			radius = 12,
+			strokeSize = 3,
+			z = z + 4,
+			name = "Tag",
+		})
+		tag.Rotation = -6
+		UI.text(tag, { text = props.tag, font = UI.TITLE, size = UDim2.new(1, -12, 1, -6), pos = UDim2.fromOffset(6, 3), max = 22, z = z + 5 })
+	end
+	return card, art
+end
+
 -- Window: thick black outline, white rim, vivid themed body with the brand pattern, ribbon
 -- header with a big icon bubble and a round close button. Opens with a pop and blurs the scene.
 -- Returns window, body frame, title label.
@@ -593,6 +735,7 @@ function UI.window(parent, titleText: string, size: Vector2, onClose, theme: str
 		name = "Head",
 	})
 	UI.gradient(head, UI.shade(color, 0.35), UI.shade(color, -0.15))
+	UI.checker(head, { cell = 24, w = w0, h = 70, z = 11, transparency = 0.88, pos = UDim2.fromOffset(8, 6), size = UDim2.new(1, -16, 1, -12) })
 	local hg = UI.frame(head, { size = UDim2.new(1, -16, 0.42, 0), pos = UDim2.fromOffset(8, 4), color = Color3.new(1, 1, 1), transparency = 0.75, radius = 10, stroke = false, z = 11 })
 	hg.Name = "Gloss"
 	local x0 = 24

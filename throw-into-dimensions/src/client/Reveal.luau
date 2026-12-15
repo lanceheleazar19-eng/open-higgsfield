@@ -681,7 +681,7 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	nameL.TextColor3 = rarityColor:Lerp(Color3.new(1, 1, 1), 0.25)
 	UI.punch(nameL, 0.35)
 	-- rarity stamp
-	local stamp = slam(rdef.shape .. " " .. T("rarity_" .. c.rarity) .. "!", rarityColor, 0.3, if tier >= 5 then 110 else 84, true, 1.2)
+	local stamp = slam(T("rarity_" .. c.rarity) .. "!", rarityColor, 0.3, if tier >= 5 then 110 else 84, true, 1.2)
 	stamp.ZIndex = 72
 	if result.creature.pity then
 		slam(T("pity_hit"), UI.GOLD, 0.42, 48, false, 1.2)

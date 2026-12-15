@@ -220,7 +220,7 @@ end)
 -- Studio-only test panel button
 if RunService:IsStudio() then
 	UI.button(canvas, {
-		text = "🧪 DEV",
+		text = "DEV",
 		size = UDim2.fromOffset(110, 44),
 		pos = UDim2.new(0, 18, 1, -60),
 		color = Color3.fromRGB(60, 60, 70),

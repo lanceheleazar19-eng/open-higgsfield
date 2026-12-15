@@ -32,13 +32,13 @@ Training.frenzy = false
 
 -- identity per equipment: button colour, burst colour, rep pitch
 local EQ_STYLE = {
-	PullupBar = { color = Color3.fromRGB(255, 120, 40), burst = Color3.fromRGB(255, 190, 90), pitch = 1, icon = "💪" },
-	BoneKettlebell = { color = Color3.fromRGB(230, 220, 190), burst = Color3.fromRGB(160, 255, 120), pitch = 0.85, icon = "🦴" },
-	AnchorHoist = { color = Color3.fromRGB(60, 150, 230), burst = Color3.fromRGB(120, 220, 255), pitch = 0.9, icon = "⚓" },
-	DragonEggSquat = { color = Color3.fromRGB(200, 50, 50), burst = Color3.fromRGB(255, 120, 60), pitch = 0.75, icon = "🥚" },
-	ObeliskPull = { color = Color3.fromRGB(230, 190, 70), burst = Color3.fromRGB(255, 230, 120), pitch = 0.8, icon = "🔺" },
-	TitanColumnPress = { color = Color3.fromRGB(235, 235, 245), burst = Color3.fromRGB(200, 230, 255), pitch = 0.7, icon = "🏛" },
-	MeteorGravityRing = { color = Color3.fromRGB(150, 70, 255), burst = Color3.fromRGB(220, 140, 255), pitch = 0.65, icon = "☄" },
+	PullupBar = { color = Color3.fromRGB(255, 120, 40), burst = Color3.fromRGB(255, 190, 90), pitch = 1 },
+	BoneKettlebell = { color = Color3.fromRGB(230, 220, 190), burst = Color3.fromRGB(160, 255, 120), pitch = 0.85 },
+	AnchorHoist = { color = Color3.fromRGB(60, 150, 230), burst = Color3.fromRGB(120, 220, 255), pitch = 0.9 },
+	DragonEggSquat = { color = Color3.fromRGB(200, 50, 50), burst = Color3.fromRGB(255, 120, 60), pitch = 0.75 },
+	ObeliskPull = { color = Color3.fromRGB(230, 190, 70), burst = Color3.fromRGB(255, 230, 120), pitch = 0.8 },
+	TitanColumnPress = { color = Color3.fromRGB(235, 235, 245), burst = Color3.fromRGB(200, 230, 255), pitch = 0.7 },
+	MeteorGravityRing = { color = Color3.fromRGB(150, 70, 255), burst = Color3.fromRGB(220, 140, 255), pitch = 0.65 },
 }
 
 local canvas: Frame
@@ -86,7 +86,7 @@ local function buildUI()
 	gui.target, gui.targetStroke = ring(110, 10, Color3.fromRGB(255, 214, 60), 3)
 	gui.closing, gui.closingStroke = ring(200, 6, Color3.new(1, 1, 1), 4)
 	local core = UI.button(ringBox, {
-		text = "💪",
+		text = "",
 		size = UDim2.fromOffset(86, 86),
 		pos = UDim2.fromScale(0.5, 0.5),
 		anchor = Vector2.new(0.5, 0.5),
@@ -95,6 +95,7 @@ local function buildUI()
 		max = 48,
 		z = 5,
 	})
+	UI.icon(UI.face(core), "strength", { size = UDim2.fromOffset(62, 62), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 9 })
 	core.Activated:Connect(function()
 		Training.rep()
 	end)
@@ -367,7 +368,7 @@ local function startChallenge()
 			Hud.banner(T("challenge_result", { n = r.taps, v = Loc.short(r.gain) }), Color3.fromRGB(255, 160, 60), 1.6)
 			Audio.play("flex")
 			local c = canvas.AbsoluteSize / math.max(UI.scale, 0.01)
-			UI.fly(canvas, "+" .. Loc.short(r.gain) .. " 💪", Vector2.new(c.X / 2, c.Y * 0.45), Hud.strengthTarget(), UI.ORANGE, 56)
+			UI.fly(canvas, T("reward_strength", { v = Loc.short(r.gain) }), Vector2.new(c.X / 2, c.Y * 0.45), Hud.strengthTarget(), UI.ORANGE, 56)
 			avatarBurst(Color3.fromRGB(255, 140, 50), 30)
 			local prof = State.profile
 			if prof then
@@ -413,7 +414,7 @@ function Training.rep(auto: boolean?)
 		local color = QUALITY_COLOR[r.quality] or Color3.new(1, 1, 1)
 		local prevCombo = session.combo or 0
 		session.combo = if r.auto then prevCombo else r.combo
-		local text = "+" .. Loc.short(r.gain) .. " 💪"
+		local text = T("reward_strength", { v = Loc.short(r.gain) })
 		if r.auto then
 			popGain(text, Color3.fromRGB(200, 200, 220))
 			Audio.play("rep_good", { pitch = style.pitch * 0.9, volume = 0.35 })
@@ -555,10 +556,6 @@ local function begin(stationName: string, station: BasePart)
 	gui.combo.Text = ""
 	local style = EQ_STYLE[r.equipment] or EQ_STYLE.PullupBar
 	UI.setButtonColor(gui.core, style.color)
-	local coreLabel = UI.face(gui.core):FindFirstChild("Label") :: TextLabel?
-	if coreLabel then
-		coreLabel.Text = style.icon
-	end
 	gui.autoLabel.Text = T("train_auto")
 	UI.setButtonColor(gui.auto, Color3.fromRGB(80, 80, 110))
 	showMult(0)
