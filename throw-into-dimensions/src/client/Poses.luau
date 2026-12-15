@@ -273,7 +273,7 @@ local function holdKettlebell(char: Model, rig: Rig, on: boolean, plates: number
 		local d = 1.5 + math.min(plates, 12) * 0.13 -- the bell grows with your plates
 		ball.Size = Vector3.new(d, d, d)
 		ball.Color = Color3.fromRGB(70, 62, 58)
-		ball.Material = Enum.Material.Basalt
+		ball.Material = Enum.Material.SmoothPlastic
 		ball.CanCollide = false
 		ball.CanQuery = false
 		ball.Massless = true
@@ -281,7 +281,7 @@ local function holdKettlebell(char: Model, rig: Rig, on: boolean, plates: number
 		local handle = Instance.new("Part")
 		handle.Size = Vector3.new(1.1, 0.3, 0.3)
 		handle.Color = Color3.fromRGB(235, 225, 200)
-		handle.Material = Enum.Material.Marble
+		handle.Material = Enum.Material.SmoothPlastic
 		handle.CanCollide = false
 		handle.CanQuery = false
 		handle.Massless = true

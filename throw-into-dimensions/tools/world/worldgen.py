@@ -117,7 +117,7 @@ PAL = {
     "redrock": ("#8E3B2A", "Plastic", 0),
     "lava": ("#FF6A12", "Neon", 0),
     "lava2": ("#FFB02E", "Neon", 0),
-    "crust": ("#3A2A26", "CrackedLava", 0),
+    "crust": ("#3A2A26", "Plastic", 0),
     "cfloor": ("#4E3F6E", "Plastic", 0),
     "cfloor2": ("#5C4A80", "Plastic", 0),
     "ccrack": ("#C77DFF", "Neon", 0),
@@ -140,8 +140,8 @@ PAL = {
     "lawn": ("#72E24A", "Plastic", 0),
     "lawn2": ("#5CD63A", "Plastic", 0),
     "gymline": ("#FF9F1C", "Neon", 0),
-    "wood": ("#7A5230", "WoodPlanks", 0),
-    "woodd": ("#5E3B1C", "Wood", 0),
+    "wood": ("#A0703F", "Plastic", 0),
+    "woodd": ("#7A5230", "Plastic", 0),
     "water": ("#5FD3F0", "Glass", 0.35),
     "fall": ("#BFF3FF", "Glass", 0.25),
     "fallfoam": ("#F2FCFF", "Neon", 0.35),
@@ -1262,6 +1262,16 @@ def make_prop(name):
     return worldprops.PROPS[name]()
 
 
+# v0.4.1 art direction: no realistic textures (wood grain, slate, cobbles, grass, marble...).
+# Props keep their colours on smooth plastic; only Neon, Glass and Metal keep their look.
+STYLISED = {"Wood", "WoodPlanks", "Slate", "Cobblestone", "Marble", "Sandstone", "Grass", "LeafyGrass", "Ground",
+            "Basalt", "Sand", "Pebble", "Fabric", "Granite", "Rock", "Brick", "Concrete", "Limestone", "Mud"}
+
+
+def stylise(mat):
+    return "SmoothPlastic" if mat in STYLISED else mat
+
+
 def export(prop_models):
     models = {}
     for name in prop_models:
@@ -1272,7 +1282,7 @@ def export(prop_models):
         pal = []
         for k in keys:
             rgb, paint = mdl.color_of(k)
-            pal.append([rgb[0], rgb[1], rgb[2], paint.mat, paint.transparency])
+            pal.append([rgb[0], rgb[1], rgb[2], stylise(paint.mat), paint.transparency])
         bl = []
         for b in boxes:
             (x0, y0, z0), (x1, y1, z1) = b["min"], b["max"]

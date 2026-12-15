@@ -642,7 +642,7 @@ end
 -- Pebblebeak: tosses its favourite pebble, catches it, then gives it a kick and trots after it
 function ACT_FN.Pebblebeak(e, m, _tt, s, h)
 	local stone = prop(e, "stone", function()
-		local b = ball("Pebble", math.max(0.18 * h, 0.25), Color3.fromRGB(150, 158, 172), Enum.Material.Slate)
+		local b = ball("Pebble", math.max(0.18 * h, 0.25), Color3.fromRGB(150, 158, 172))
 		b.Parent = e.model
 		return b
 	end)
