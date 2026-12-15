@@ -4,7 +4,7 @@ Son **3 archivos** y unos **10 minutos**. Todo es gratis.
 
 | Archivo | Qué es | Dónde se pega su ID |
 |---|---|---|
-| `assets/audio/TID_Music.ogg` | Toda la música, las secuencias y los ambientes (6 min 11 s, 5,7 MB) | `AudioIds` → `Music` |
+| `assets/audio/TID_Music.ogg` | Toda la música, las secuencias y los ambientes (7 min 18 s, 6,5 MB) | `AudioIds` → `Music` |
 | `assets/audio/TID_Sfx.ogg` | Los 54 efectos de sonido (65 s) | `AudioIds` → `Sfx` |
 | `assets/icons/TID_Icons.png` | **Los 34 iconos en una sola imagen** (768×768) | `IconAtlas` → `image` |
 

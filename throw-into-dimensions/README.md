@@ -66,8 +66,29 @@ Todo es **original**, hecho con herramientas gratuitas y sin recursos de pago. S
 
 La v0.3 aprobada sigue intacta en la rama `claude/kind-sagan-ixgiys`.
 
-- **Mapa optimizado:** de 45 600 a 37 800 piezas (−17 %). El terreno lejos de la línea de vuelo usa bloques más grandes; el lobby y el pasillo de vuelo conservan todo el detalle.
-- **Diana de precisión (reto de habilidad):** un disco rojo con un haz de luz marca una distancia en el recorrido. Si aterrizas dentro del margen, es **BULLSEYE**: Éter (multiplicado por la racha, hasta ×5) y racha de dianas. Obliga a dosificar la potencia en lugar de lanzar siempre al máximo. Incluye 1 misión diaria, 4 logros, el título *Marksman* y, en el panel DEV, el botón *New target* (pestaña LAUNCH).
+- **Mapa optimizado:** de 45 600 a unas 36 700 piezas (−20 %), con el lobby nuevo incluido.
+  - El terreno lejos de la línea de vuelo usa bloques más grandes.
+  - Los árboles y rocas a más de 60 studs de la línea usan una copia simplificada.
+  - El lobby y el pasillo de vuelo conservan todo el detalle.
+- **Criaturas en las parcelas lejanas:** a más de 85 studs de la cámara se cambian por una copia ligera (una quinta parte de las piezas). Conservan la mutación, pero no el aura.
+- **Instalaciones del lobby rediseñadas** según la referencia de ChatGPT: arenisca, madera, musgo y una runa luminosa por zona.
+  - Training Zone: braseros, mancuerna de hueso, suelo de arena y muñecos.
+  - Capsule Lab: taller con tejado de teja violeta, chimenea de cristal y pedestales redondos.
+  - Arcos de piedra del Sanctuary.
+  - Caminos con bordillo, farolas nuevas y plataformas de piedra y latón.
+  - Vistas previas en `previews/v04-*.jpg`.
+- **Criaturas épicas, legendarias y míticas** con silueta y personalidad propias:
+  - Thunderhorn: gran gorguera eléctrica; baja la cabeza en guardia.
+  - Prismaback: espalda arqueada y placas de cristal; es tímido y se esconde.
+  - Volcanorex: orgulloso; saca pecho, sacude la cabeza y pisotea.
+  - Brontowhisper: colosal, con cuello en S y velas de aurora; se balancea con calma.
+  - Vista previa en `previews/criaturas-raras-v2.png`.
+- **Cuarto marcador: MEJOR PUNTERÍA** (mejor racha de dianas), junto a fuerza, distancia e ingresos.
+- **Música del lobby:** el bucle pasa de 66 s a 2 min 12 s.
+  - Nueva sección C con una segunda melodía (ocarina y kalimba, después steel drums).
+  - Luego vuelve la banda poco a poco y un final con trompeta y flauta en octavas.
+  - Hay que **volver a subir `TID_Music.ogg`** (ver `IMPORTAR.md`).
+- **Diana de precisión (reto de habilidad):** un disco rojo con un haz de luz marca una distancia en el recorrido. Si aterrizas dentro del margen, es **BULLSEYE**: Éter (12 s de ingresos como mínimo, multiplicado por la racha, hasta ×3) y racha de dianas. La franja roja de la barra de potencia indica la potencia necesaria. Obliga a dosificar la potencia en lugar de lanzar siempre al máximo. Incluye 1 misión diaria, 4 logros, el título *Marksman* y, en el panel DEV, el botón *New target* (pestaña LAUNCH).
 - **Pestaña RÉCORDS** en la ventana de misiones: 10 récords personales.
 - **Buccaneer Seas (sin integrar):** 10 criaturas vóxel (`tools/voxel/creatures_d2.py`), una vista previa en `previews/d2-buccaneer-criaturas.png` y la estructura del mapa (`tools/world/d2_buccaneer_layout.py`).
 - **Corrección:** una pequeña fuga de memoria en el servidor (el limitador de la tienda no se limpiaba al salir un jugador).
@@ -91,7 +112,7 @@ La v0.3 aprobada sigue intacta en la rama `claude/kind-sagan-ixgiys`.
 
 Sigue la guía paso a paso de **[`IMPORTAR.md`](IMPORTAR.md)**. Son 3 archivos:
 
-- `assets/audio/TID_Music.ogg`: toda la música, las secuencias y los ambientes (6 min 11 s);
+- `assets/audio/TID_Music.ogg`: toda la música, las secuencias y los ambientes (7 min 18 s);
 - `assets/audio/TID_Sfx.ogg`: los 54 efectos (65 s);
 - `assets/icons/TID_Icons.png`: los 34 iconos en una sola imagen.
 

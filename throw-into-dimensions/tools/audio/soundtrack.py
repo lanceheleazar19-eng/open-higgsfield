@@ -3,7 +3,8 @@
 One original main theme ("the Throw": a rising leap, like a capsule thrown into the sky) is quoted by
 every piece, each in its own colour:
 
-  lobby        Primordial Plaza      116 BPM  F major   ukulele, marimba, pan flute, steel drums, trumpet
+  lobby        Primordial Plaza      116 BPM  F major   ukulele, marimba, pan flute, steel drums, trumpet,
+                                                       ocarina and kalimba in the C section (2-minute loop)
   gym          Training Zone         128 BPM  D minor   power drums, slap bass, brass stabs, guitars
   lab          Capsule Lab           104 BPM  A minor   synth arpeggios, FM piano, vibraphone, pads
   sanctuary    Creature Sanctuary     80 BPM  F major   kalimba, nylon guitar, harp, ocarina, strings
@@ -156,13 +157,29 @@ def fill(part, beat, kind="tom", vel=96):
 
 
 # ================================================================== LOBBY: Primordial Plaza
+# A second lobby tune: the "sunset" melody of the C section (stepwise and warm, the theme's opposite)
+THEME_C = [
+    [(4, 1.5), (5, .5), (6, 1), (4, 1)],
+    [(5, 2), (3, 1), (2, 1)],
+    [(3, 1.5), (2, .5), (3, 1), (5, 1)],
+    [(6, 3), (None, 1)],
+    [(2, 1.5), (4, .5), (6, 1), (5, 1)],
+    [(5, 1.5), (4, .5), (3, 1), (2, 1)],
+    [(3, 1), (5, 1), (8, 2)],
+    [(5, 2), (None, 2)],
+]
+
+
 def lobby() -> Song:
-    s = Song("lobby", 116, 32, seed=11)
+    """Two-minute loop so the place where players spend most time repeats less:
+    A A B A (the theme) - C C (sunset breakdown, then the band comes back) - B A (finale)."""
+    s = Song("lobby", 116, 64, seed=11)
     s.reverb.update(room_size=0.5, level=0.8)
     T = m("F4")
     A = ["F", "C/E", "Dm", "Bb", "F/A", "Bb", ("Gm7", "C"), "F"]
     B = ["Dm", "Bb", "F", "C", "Dm", "Bb", "Gm7", ("Csus4", "C")]
-    form = [A, A, B, A]
+    C = ["Bb", "C", "Am", "Dm", "Gm7", "C7", "F", ("Csus4", "C")]
+    form = [(A, "light"), (A, "a"), (B, "b"), (A, "full"), (C, "break"), (C, "build"), (B, "b2"), (A, "full")]
 
     uke = s.part("ukulele", 24, bank=8, vol=0.5, pan=-0.35, verb=0.12, hp=120)
     mar = s.part("marimba", 12, vol=0.8, pan=0.35, verb=0.18)
@@ -178,24 +195,49 @@ def lobby() -> Song:
     tpt = s.part("trumpet", 56, vol=1.0, pan=0.1, verb=0.25)
     horn = s.part("horns", 60, vol=0.6, pan=-0.2, verb=0.3)
     glock = s.part("glock", 9, vol=0.9, pan=0.2, verb=0.3)
+    kal = s.part("kalimba", 108, vol=0.85, pan=0.3, verb=0.3)
+    oca = s.part("ocarina", 79, vol=0.9, pan=-0.05, verb=0.4)
+    lead2 = s.part("steellead", 114, vol=1.1, pan=0.1, verb=0.25)
 
     ISLAND = [(0, "D"), (1, "D"), (1.5, "U"), (2.5, "U"), (3, "D"), (3.5, "U")]
-    for sec, ch in enumerate(form):
+    SOFT = [(0, "L"), (2.5, "U")]
+    for sec, (ch, kind) in enumerate(form):
         b0 = sec * 8
         s.harmony += [(b, d, sym) for b, d, sym, _ in each(ch, b0)]
-        light = sec == 0
-        strum(uke, ch, b0, "G3", "A4", ISLAND, vel=66 if light else 76)
-        # marimba 3-3-2 figure on chord tones
-        for b, d, sym, _ in each(ch, b0):
-            v = voicing(sym, m("F4"), m("F5"))
-            for k, t in enumerate([0, .75, 1.5, 2, 2.75, 3.5]):
-                if t < d - 1e-6:
-                    mar.n(b + t, v[[0, 2, 1, 3, 2, 1][k] % len(v)], .3, (72 if sec == 2 else 84) - (8 if light else 0))
-        bass_island(bass, ch, b0, vel=88 if light else 98)
+        light = kind == "light"
+        brk = kind == "break"
+        strum(uke, ch, b0, "G3", "A4", SOFT if brk else ISLAND, vel=60 if brk else (66 if light else 76))
+        if brk:  # breakdown: kalimba ripples and long bass notes instead of the marimba groove
+            arp(kal, ch, b0, "F4", "C6", .5, (0, 2, 4, 3, 5, 4, 2, 1), vel=66, dur=.8, accent=8)
+            for b, d, sym, _ in each(ch, b0):
+                bass.n(b, bass_note(sym), d * .9, 80)
+        else:
+            for b, d, sym, _ in each(ch, b0):  # marimba 3-3-2 figure on chord tones
+                v = voicing(sym, m("F4"), m("F5"))
+                for k, t in enumerate([0, .75, 1.5, 2, 2.75, 3.5]):
+                    if t < d - 1e-6:
+                        mar.n(b + t, v[[0, 2, 1, 3, 2, 1][k] % len(v)], .3, (72 if kind in ("b", "b2") else 84) - (8 if light else 0))
+            bass_island(bass, ch, b0, vel=88 if light else 98)
         for bar in range(8):
             bb = (b0 + bar) * 4
             last = bar == 7
-            if sec == 2:  # B: hand percussion groove, lighter kit
+            if brk:
+                pattern(perc, bb, SHAKER, "x.x.x.x.x.x.x.x.", 44, 10)
+                pattern(perc, bb, CONGA_LO, "x.......x..x....", 56)
+                if bar % 2 == 1:
+                    pattern(perc, bb, CONGA_HI, "....x.x.....x...", 50)
+                if bar % 4 == 0:
+                    perc.n(bb, TRIANGLE, 2, 50)
+            elif kind == "build":  # the band comes back, bar by bar
+                pattern(dr, bb, KICK, "x...x...x...x...", 70 + bar * 3)
+                pattern(dr, bb, SHAKER, "xoxoxoxoxoxoxoxo", 52, 8)
+                if bar >= 2:
+                    pattern(dr, bb, HAT, "..x...x...x...x.", 58 + bar * 2, 10)
+                if bar >= 4:
+                    pattern(dr, bb, STICK, "....x.......x...", 76)
+                if last:
+                    fill(dr, bb, "roll", 96)
+            elif kind in ("b", "b2"):  # B: hand percussion groove, lighter kit
                 pattern(perc, bb, CONGA_MUTE, "x.....x.....x...", 70)
                 pattern(perc, bb, CONGA_HI, "...x.....x.x....", 74)
                 pattern(perc, bb, CONGA_LO, ".......x.......x", 80)
@@ -206,7 +248,7 @@ def lobby() -> Song:
             else:
                 pattern(dr, bb, KICK, "x.....x...x.....", 92 if not light else 84)
                 pattern(dr, bb, SHAKER, "xoxoxoxoxoxoxoxo", 52, 8)
-                if sec == 3:
+                if kind == "full":
                     pattern(dr, bb, SNARE, "....x.......x...", 92)
                     pattern(dr, bb, HAT, "x.x.x.x.x.x.x.x.", 66, 14)
                     if bar % 2 == 1 and not last:
@@ -214,17 +256,19 @@ def lobby() -> Song:
                 else:
                     pattern(dr, bb, STICK, "....x.......x...", 82)
                     pattern(dr, bb, HAT, "x.o.x.o.x.o.x.o.", 60 if light else 66, 12)
-                if sec == 1:
+                if kind == "a":
                     pattern(perc, bb, TAMB, "....x.......x...", 64)
                     pattern(perc, bb, BONGO_HI, "..x...x...x..x..", 56)
-            if last and sec < 3:
+            if last and kind in ("light", "a", "b", "b2"):
                 fill(dr, bb + 3, "snare", 90)
-        if sec in (1, 2, 3):
-            pad(strings, ch, b0, "A3", "C5", vel=54 if sec != 2 else 62)
-        if sec == 3:
+        if kind != "light":
+            pad(strings, ch, b0, "A3", "C5", vel=62 if kind in ("b", "break") else 54)
+        if kind == "full":
             dr.n(b0 * 4, CRASH, 2, 96)
-    dr.n(31 * 4 + 2, TOM_HI, .2, 92)
-    fill(dr, 31 * 4 + 2, "tom", 98)  # back to the top of the loop
+    fill(dr, 31 * 4 + 2, "tom", 94)  # into the breakdown
+    dr.n(32 * 4, SPLASH, 1, 70)
+    dr.n(48 * 4, CRASH, 2, 92)  # the band is back
+    fill(dr, 63 * 4 + 2, "tom", 98)  # back to the top of the loop
     dr.n(8 * 4, CRASH2, 2, 70)
     dr.n(16 * 4, SPLASH, 1, 76)
 
@@ -234,14 +278,24 @@ def lobby() -> Song:
     melody(flute, 8, THEME_A, T, vel=88)                       # ...doubled by the pan flute
     melody(clar, 16, THEME_B, T, vel=90)                       # B: clarinet
     melody(vln, 20, THEME_B[4:], T, vel=74, octave=1)          # violins lift the second half
-    for b, d, sym, _ in each(B, 16):                           # steel drums answer on the off-beats
-        v = voicing(sym, m("A4"), m("F5"))
-        for t in (0.5, 1.5, 1.75, 2.5, 3.5):
-            if t < d:
-                steel.chord(b + t, v[-3:], .2, 76)
+    for sec0 in (16, 48):                                      # steel drums answer on the off-beats
+        for b, d, sym, _ in each(B, sec0):
+            v = voicing(sym, m("A4"), m("F5"))
+            for t in (0.5, 1.5, 1.75, 2.5, 3.5):
+                if t < d:
+                    steel.chord(b + t, v[-3:], .2, 70 if sec0 == 48 else 76)
     melody(tpt, 24, THEME_A, T, vel=96)                        # A3: trumpet takes the theme
     harmony_line(horn, 24, THEME_A, T, vel=78, octave=-1)      # horns a tenth below
     melody(glock, 24, THEME_A[:4], T, vel=70, octave=1, legato=.4)
+    melody(oca, 32, THEME_C, T, vel=88)                        # C: the sunset tune on ocarina...
+    melody(lead2, 40, THEME_C, T, vel=86, octave=1, legato=.6)  # ...then steel drums up high
+    harmony_line(flute, 40, THEME_C, T, vel=70)                #    with the pan flute a third below
+    melody(clar, 48, THEME_B, T, vel=84)                       # B again: clarinet and violins together
+    melody(vln, 48, THEME_B, T, vel=70, octave=1)
+    melody(tpt, 56, THEME_A, T, vel=96)                        # finale: trumpet and pan flute in octaves
+    melody(flute, 56, THEME_A, T, vel=90, octave=1, legato=.8)
+    harmony_line(horn, 56, THEME_A, T, vel=78, octave=-1)
+    melody(glock, 60, THEME_A[4:], T, vel=70, octave=1, legato=.4)
     return s
 
 
