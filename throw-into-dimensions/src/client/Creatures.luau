@@ -333,12 +333,111 @@ local function bump(x: number, a: number, b: number): number
 	return math.sin((x - a) / (b - a) * math.pi) ^ 2
 end
 
+-- ---------------------------------------------------------------- species style
+-- The shared gaits are the base; every species bends them its own way:
+--   gait (stride speed), bounce, sway (side roll), head and tail (motion size), lean (body pitch,
+--   + = chest up), crouch (height of the body, share of its height), headPitch (resting head angle),
+--   voice (pitch of its calls).
+local STYLE = {
+	Chomplet = { gait = 1.25, bounce = 1.9, sway = 0.7, head = 1.4, tail = 1.8, lean = 5, crouch = 0, headPitch = 6, voice = 1.45 },
+	Mossback = { gait = 0.6, bounce = 0.5, sway = 1.7, head = 0.5, tail = 0.5, lean = 0, crouch = -0.03, headPitch = -9, voice = 0.75 },
+	Pebblebeak = { gait = 1.15, bounce = 0.9, sway = 0.4, head = 1, tail = 1.3, lean = -8, crouch = 0, headPitch = 0, voice = 1.7, peck = true },
+	Trikoko = { gait = 0.95, bounce = 0.8, sway = 0.9, head = 0.7, tail = 0.8, lean = -3, crouch = 0, headPitch = -10, voice = 0.95 },
+	["Ptero-Pip"] = { gait = 1.1, bounce = 1, sway = 1, head = 1.2, tail = 1, lean = 0, crouch = 0, headPitch = 0, voice = 1.9 },
+	Spinosnap = { gait = 0.9, bounce = 0.5, sway = 0.6, head = 0.6, tail = 1.7, lean = -6, crouch = -0.04, headPitch = -6, voice = 0.85 },
+	Thunderhorn = { gait = 0.85, bounce = 0.7, sway = 1.1, head = 0.8, tail = 0.9, lean = 0, crouch = 0, headPitch = -4, voice = 0.7 },
+	Prismaback = { gait = 1, bounce = 0.9, sway = 0.8, head = 1.2, tail = 1, lean = 0, crouch = 0, headPitch = 2, voice = 1.2 },
+	Volcanorex = { gait = 0.85, bounce = 1.1, sway = 1.4, head = 1.1, tail = 1.3, lean = 4, crouch = 0, headPitch = 4, voice = 0.55 },
+	Brontowhisper = { gait = 0.8, bounce = 0.8, sway = 1.2, head = 0.6, tail = 1, lean = 0, crouch = 0, headPitch = 0, voice = 0.45 },
+}
+local PLAIN = { gait = 1, bounce = 1, sway = 1, head = 1, tail = 1, lean = 0, crouch = 0, headPitch = 0, voice = 1 }
+local function styleOf(species: string): any
+	return STYLE[species] or PLAIN
+end
+Creatures.STYLE = STYLE
+
+-- pitch multiplier of a species' calls (roars, chirps)
+function Creatures.voice(species: string): number
+	return styleOf(species).voice
+end
+
+local function put(m: { [string]: Motor6D }, name: string, cf: CFrame, k: number?)
+	local mo = m[name]
+	if mo then
+		mo.Transform = mo.Transform:Lerp(cf, k or 0.35)
+	end
+end
+
 -- Per-species personality for the big creatures: shape and motion, not only colour.
 -- Positive pitch lifts the front of a part; runs after the generic rig and overrides it.
 local function personality(e: Entry, m: { [string]: Motor6D }, tt: number, roar: boolean, walk: boolean)
 	local sp = e.species
 	local idle = not roar and not walk
-	if sp == "Thunderhorn" then
+	local h = (e.model:GetAttribute("Height") :: number?) or 3
+	if sp == "Chomplet" then
+		-- hyper: tail never stops, and every few seconds two excited hops with a snap of the jaws
+		if idle then
+			local c = tt % 4.6
+			local hop = bump(c, 3.1, 3.5) + bump(c, 3.6, 4)
+			put(m, "body", CFrame.new(0, hop * 0.14 * h, 0) * rot(6 * hop, 0, 0), 0.6)
+			put(m, "armR", rot(-60 * hop, 0, 0), 0.6)
+			put(m, "armL", rot(-60 * hop, 0, 0), 0.6)
+			put(m, "jaw", rot(-22 * bump(c, 3.4, 3.7), 0, 0), 0.7)
+			put(m, "tail", rot(8, math.sin(tt * 15) * 24, 0), 0.6)
+		end
+	elseif sp == "Mossback" then
+		-- sleepy: a long yawn, then it nods off little by little and wakes with a start
+		if idle then
+			local c = tt % 11
+			local yawn = bump(c, 0.8, 3.2)
+			local nod = if c > 5 and c < 9.4 then ((c - 5) / 4.4) ^ 2 else 0
+			local start = bump(c, 9.4, 9.9)
+			put(m, "head", rot(26 * yawn - 26 * nod + 12 * start, math.sin(tt * 0.5) * 6 * (1 - nod), 0), 0.3)
+			put(m, "body", CFrame.new(0, -0.02 * h * nod, 0) * rot(4 * yawn, 0, 0), 0.3)
+		end
+	elseif sp == "Pebblebeak" then
+		-- curious bird: the head jumps between positions (never a smooth turn) and pecks at the ground
+		if idle and not e.lookAt then
+			local k = math.floor(tt / 0.85)
+			local yaw = math.noise(k * 1.7, e.phase) * 90
+			local roll = math.noise(k * 2.3, e.phase + 4) * 36
+			local c = tt % 6.5
+			local peck = bump(c, 4.6, 4.9) + bump(c, 5.0, 5.3)
+			put(m, "head", rot(-40 * peck, yaw * (1 - peck), roll * (1 - peck)), 0.75)
+			put(m, "body", rot(-12 * peck, 0, 0), 0.5)
+		end
+	elseif sp == "Trikoko" then
+		-- stubborn: scrapes the ground with a front foot, snorts with a head shake, lowers its horns
+		if idle then
+			local c = tt % 7.5
+			local scrape = bump(c, 3.8, 5.6)
+			local shake = bump(c, 5.6, 6.3)
+			put(m, "legFR", rot(math.sin(tt * 13) * 32 * scrape, 0, 0), 0.7)
+			put(m, "head", rot(-18 * (scrape + shake * 0.6), math.sin(tt * 24) * 16 * shake, 0), 0.6)
+			put(m, "body", rot(-4 * scrape, 0, 0), 0.4)
+		end
+	elseif sp == "Ptero-Pip" then
+		-- preens on the ground: a big wing stretch, then the head tucked under one wing
+		if idle then
+			local c = tt % 9
+			local stretch = bump(c, 2, 3)
+			local preen = bump(c, 5, 7)
+			put(m, "wingR", rot(0, 0, 34 + 60 * stretch + 30 * preen), 0.5)
+			put(m, "wingL", rot(0, 0, -34 - 60 * stretch), 0.5)
+			put(m, "head", rot(-14 * preen + math.sin(tt * 9) * 4 * preen, 70 * preen, 0), 0.5)
+		end
+	elseif sp == "Spinosnap" then
+		-- predator: low and still, the tail lashes slowly, it sniffs, and snaps its jaws at nothing
+		if idle then
+			local c = tt % 6.2
+			local sniff = bump(c, 1.5, 3)
+			local snap = bump(c, 5.3, 5.6)
+			put(m, "tail", rot(0, math.sin(tt * 0.9) * 26, 0), 0.4)
+			put(m, "head", rot(math.sin(tt * 16) * 3 * sniff + 8 * snap, math.sin(tt * 0.6) * 10, 0), 0.5)
+			put(m, "jaw", rot(-34 * snap, 0, 0), 0.8)
+			put(m, "sail", rot(0, 0, math.sin(tt * 1.4) * 3), 0.4)
+		end
+	elseif sp == "Thunderhorn" then
 		-- protector: the shield-frill crackles; every few seconds it lowers its head and flares the frill
 		local guard = if idle then bump(tt % 7, 4.2, 6.4) else 0
 		if m.frill then
@@ -350,7 +449,7 @@ local function personality(e: Entry, m: { [string]: Motor6D }, tt: number, roar:
 				m.head.Transform = rot(-18 * guard, math.sin(tt * 0.9) * 10 * (1 - guard), 0)
 			end
 			if m.body then
-				m.body.Transform = m.body.Transform * CFrame.new(0, -0.03 * guard * ((e.model:GetAttribute("Height") :: number?) or 3), 0)
+				m.body.Transform = m.body.Transform * CFrame.new(0, -0.03 * guard * h, 0)
 			end
 			for _, s in { "R", "L" } do
 				if m["legF" .. s] then
@@ -366,7 +465,6 @@ local function personality(e: Entry, m: { [string]: Motor6D }, tt: number, roar:
 			m.head.Transform = rot(-24 * hide + math.sin(tt * 1.3) * 4 * (1 - hide), 28 * peek, 0)
 		end
 		if m.plates then
-			local h = (e.model:GetAttribute("Height") :: number?) or 3
 			m.plates.Transform = CFrame.new(0, h * 0.04 * hide, 0) * rot(0, 0, math.sin(tt * 1.7) * (2 + 3 * hide))
 		end
 		if m.tail and hide > 0 then
@@ -377,7 +475,6 @@ local function personality(e: Entry, m: { [string]: Motor6D }, tt: number, roar:
 		local toss = if idle then bump(tt % 8, 4.5, 6.5) else 0
 		local stomp = if idle then bump(tt % 8, 6.6, 7.6) else 0
 		if toss > 0 or stomp > 0 then
-			local h = (e.model:GetAttribute("Height") :: number?) or 3
 			if m.body then
 				m.body.Transform = CFrame.new(0, -stomp * 0.03 * h, 0) * rot(7 * toss, 0, 0)
 			end
@@ -514,16 +611,17 @@ local function bipedGait(e: any, m, tt: number, h: number, mode: string)
 	local run = mode == "run"
 	local walk = mode == "walk" or run
 	local wf, heavy = e.wf or 1, e.heavy or 0
-	local f = (if run then 13 else 8) * wf
+	local st = styleOf(e.species)
+	local f = (if run then 13 else 8) * wf * st.gait
 	local amp = (if run then 42 else 26) * (1 - heavy * 0.25)
 	local cyc = tt * f
 	e.cyc = if walk then cyc else nil
 	-- big bodies drop onto each step and sway more; small ones bounce
 	local plant = (1 - math.abs(math.sin(cyc))) ^ 4
-	local bob = if walk then math.abs(math.sin(cyc)) * (if run then 0.07 else 0.04) * h - plant * heavy * 0.03 * h else math.sin(tt * 2.2 * math.sqrt(wf)) * 0.012 * h
-	local lean = if run then -12 else 0
-	local roll = if walk then math.sin(cyc) * (3 + heavy * 4) else 0
-	set(m, "body", CFrame.new(0, bob, 0) * rot(lean + plant * heavy * 3, 0, roll))
+	local bob = if walk then math.abs(math.sin(cyc)) * (if run then 0.07 else 0.04) * h * st.bounce - plant * heavy * 0.03 * h else math.sin(tt * 2.2 * math.sqrt(wf)) * 0.012 * h
+	local lean = (if run then -12 else 0) + st.lean
+	local roll = if walk then math.sin(cyc) * (3 + heavy * 4) * st.sway else 0
+	set(m, "body", CFrame.new(0, bob + st.crouch * h, 0) * rot(lean + plant * heavy * 3, 0, roll))
 	for _, side in { "R", "L" } do
 		local ph = if side == "R" then 0 else math.pi
 		local swing = if walk then math.sin(cyc + ph) * amp else 0
@@ -531,8 +629,10 @@ local function bipedGait(e: any, m, tt: number, h: number, mode: string)
 		set(m, "arm" .. side, rot(if walk then -swing * 0.7 else math.sin(tt * 2) * 8, 0, 0), 0.6)
 	end
 	-- head and tail follow the body a beat late (secondary motion)
-	set(m, "tail", rot(math.sin(tt * 1.5) * 4 + plant * heavy * 6, (if walk then -math.sin(cyc - 0.8) * (14 + heavy * 6) else math.sin(tt * 2.2 * wf) * 12), 0))
-	set(m, "head", rot(if walk then math.sin(cyc * 2 - 0.6) * (3 + heavy * 3) else math.sin(tt * 1.3) * 5, lookYaw(e) + math.sin(tt * 0.9) * (if e.lookAt then 3 else 10), 0))
+	set(m, "tail", rot(math.sin(tt * 1.5) * 4 + plant * heavy * 6, (if walk then -math.sin(cyc - 0.8) * (14 + heavy * 6) else math.sin(tt * 2.2 * wf) * 12) * st.tail, 0))
+	-- birds thrust the head forward with every step
+	local thrust = if st.peck and walk then -math.max(0, math.sin(cyc * 2)) * 0.05 * h else 0
+	set(m, "head", CFrame.new(0, 0, thrust) * rot(st.headPitch + (if walk then math.sin(cyc * 2 - 0.6) * (3 + heavy * 3) else math.sin(tt * 1.3) * 5) * st.head, lookYaw(e) + math.sin(tt * 0.9) * (if e.lookAt then 3 else 10) * st.head, 0))
 	set(m, "jaw", rot(-math.max(0, math.sin(tt * 1.7)) * 6, 0, 0))
 end
 
@@ -540,15 +640,16 @@ local function quadGait(e: any, m, tt: number, h: number, mode: string)
 	local run = mode == "run"
 	local walk = mode == "walk" or run
 	local wf, heavy = e.wf or 1, e.heavy or 0
-	local f = (if run then 12 else 7) * wf
+	local st = styleOf(e.species)
+	local f = (if run then 12 else 7) * wf * st.gait
 	local amp = (if run then 36 else 22) * (1 - heavy * 0.2)
 	local cyc = tt * f
 	e.cyc = if walk then cyc else nil
 	local plant = (1 - math.abs(math.sin(cyc))) ^ 4
-	local bob = if walk then math.abs(math.sin(cyc)) * (if run then 0.06 else 0.025) * h - plant * heavy * 0.025 * h else math.sin(tt * 2 * math.sqrt(wf)) * 0.01 * h
-	local pitch = if run then math.sin(cyc) * 5 else 0
-	local roll = if walk and not run then math.sin(cyc) * heavy * 4 else 0
-	set(m, "body", CFrame.new(0, bob, 0) * rot(pitch, 0, roll))
+	local bob = if walk then math.abs(math.sin(cyc)) * (if run then 0.06 else 0.025) * h * st.bounce - plant * heavy * 0.025 * h else math.sin(tt * 2 * math.sqrt(wf)) * 0.01 * h
+	local pitch = (if run then math.sin(cyc) * 5 else 0) + st.lean
+	local roll = if walk and not run then math.sin(cyc) * (heavy * 4 + 1.5) * st.sway else 0
+	set(m, "body", CFrame.new(0, bob + st.crouch * h, 0) * rot(pitch, 0, roll))
 	for _, side in { "R", "L" } do
 		local diag = if side == "R" then 0 else math.pi
 		local fr, br
@@ -566,16 +667,17 @@ local function quadGait(e: any, m, tt: number, h: number, mode: string)
 		set(m, "legF" .. side, rot(fr, 0, 0), 0.6)
 		set(m, "legB" .. side, rot(br, 0, 0), 0.6)
 	end
-	set(m, "tail", rot(math.sin(tt * 1.5) * 4 + plant * heavy * 6, math.sin(if walk then cyc * 0.5 - 0.8 else tt * 2.2 * wf) * (12 + heavy * 6), 0))
+	set(m, "tail", rot(math.sin(tt * 1.5) * 4 + plant * heavy * 6, math.sin(if walk then cyc * 0.5 - 0.8 else tt * 2.2 * wf) * (12 + heavy * 6) * st.tail, 0))
 	set(m, "neck", rot(if walk then math.sin(cyc * 2 - 0.4) * (3 + heavy * 3) else math.sin(tt * 1.1 * math.sqrt(wf)) * 4, math.sin(tt * 0.7) * 6 + lookYaw(e) * 0.4, 0))
-	set(m, "head", rot(if walk then math.sin(cyc * 2 - 0.8) * 3 else math.sin(tt * 1.3) * 5, lookYaw(e) * (if m.neck then 0.6 else 1) + math.sin(tt * 0.9) * (if e.lookAt then 3 else 10), 0))
+	set(m, "head", rot(st.headPitch + (if walk then math.sin(cyc * 2 - 0.8) * 3 else math.sin(tt * 1.3) * 5) * st.head, lookYaw(e) * (if m.neck then 0.6 else 1) + math.sin(tt * 0.9) * (if e.lookAt then 3 else 10) * st.head, 0))
 	set(m, "jaw", rot(-math.max(0, math.sin(tt * 1.7)) * 6, 0, 0))
 end
 
 local function flyerGait(e: any, m, tt: number, h: number, mode: string)
 	local air = mode == "walk" or mode == "run"
 	local glide = air and math.sin(tt * 0.7) > 0.55
-	local flap = if not air then 34 + math.sin(tt * 3) * 6 elseif glide then 8 + math.sin(tt * 2) * 3 else math.sin(tt * 14) * 48
+	local fs = styleOf(e.species).gait
+	local flap = if not air then 34 + math.sin(tt * 3) * 6 elseif glide then 8 + math.sin(tt * 2) * 3 else math.sin(tt * 14 * fs) * 48
 	local y = if air then 1.3 * h + math.sin(tt * 3) * 0.08 * h else math.abs(math.sin(tt * 1.1)) * 0.01 * h
 	local bank = if air then math.sin(tt * 0.8) * 14 else 0
 	set(m, "body", CFrame.new(0, y, 0) * rot(if air then -6 + math.sin(tt * 14) * 2 else 0, 0, bank), 0.18)
@@ -1018,7 +1120,7 @@ local function footfall(e: any, hw: number, left: boolean, t: number)
 		end
 	end
 	if f.A and hw >= 7 then
-		f.A.play("land_ground", { pitch = math.clamp(1.5 - hw * 0.045, 0.45, 1.1), volume = math.clamp((1 - d / reach) * hw / 18, 0.05, 0.55) })
+		f.A.play("land_ground", { at = e.model.PrimaryPart, pitch = math.clamp(1.5 - hw * 0.045, 0.45, 1.1), volume = math.clamp((1 - d / reach) * hw / 18, 0.05, 0.55) })
 	end
 end
 
