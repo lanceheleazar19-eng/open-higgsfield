@@ -446,4 +446,7 @@ return {
 	["rec_ether"] = "Éter ganado",
 	["rec_launches"] = "Lanzamientos",
 	["board_marksman"] = "MEJOR PUNTERÍA",
+	["perfect_zone"] = "PERFECTO",
+	["charge_hint_pc"] = "¡Suelta ESPACIO en la zona dorada!",
+	["charge_hint_touch"] = "¡Suelta en la zona dorada!",
 }

@@ -1,8 +1,12 @@
--- HUD v3 (v0.3 redesign): currency pills with animated counters, Pump meter, luck/streak chips,
--- a 2x4 menu with themed icon buttons and notification badges, quest tracker, travel shortcuts,
--- the vertical power bar with the golden zone and the big LAUNCH button (bottom right, thumb
--- reach), and the flight read-outs: a giant luck multiplier that keeps climbing, zone banner,
--- animated distance counter and speed. Every text goes through Localization.T.
+-- HUD v4 (v0.4): only what each moment needs, with big numbers.
+--   Lobby: two short columns of big icon buttons (left: lab, sanctuary, bestiary, quests;
+--   right: gym, portal, style), a settings button in the top-right corner, the active quest at
+--   the top centre, the stat stack bottom-left (Ether, Strength, Luck, Pump) and LAUNCH bottom-right.
+--   Charge: everything else hides; a segmented power thermometer sits next to the player with
+--   the golden PERFECT zone, the precision target and a power read-out that rides the needle.
+--   Flight: a giant luck multiplier with the zone ribbon at the top, distance + track at the bottom.
+--   Training: menus and LAUNCH hide (the training UI takes over); stats stay.
+-- Public API is unchanged from v3 (Main, Flight, Reveal, Training and Panels call it).
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Loc = require(Shared.Localization)
@@ -20,8 +24,10 @@ local Hud = {}
 local canvas: Frame
 local refs: any = {}
 local texts: { { label: TextLabel, key: string, params: any } } = {}
-local hideInFlight: { GuiObject } = {}
-local hideInTraining: { GuiObject } = {}
+local lobbyOnly: { GuiObject } = {} -- hidden in charge, flight and training
+local statsOnly: { GuiObject } = {} -- hidden in charge and flight
+
+local mode = { charge = false, flight = false, training = false }
 
 local function bind(label: TextLabel, key: string, params: any?)
 	label.Text = T(key, params)
@@ -35,298 +41,192 @@ Hud.callbacks = {
 	travel = function(_where: string) end,
 }
 
--- currency pill: white icon bubble on the left, big number, small line below
-local function pill(parent: GuiObject, pos: UDim2, width: number, icon: string, a: Color3, b: Color3)
-	local f = UI.frame(parent, { size = UDim2.fromOffset(width, 58), pos = pos, color = a, radius = 20, strokeSize = 4, z = 2 })
-	UI.gradient(f, a, b, 90)
-	local gloss = UI.frame(f, { size = UDim2.new(1, -60, 0, 14), pos = UDim2.fromOffset(52, 5), color = Color3.new(1, 1, 1), transparency = 0.8, radius = 7, stroke = false, z = 2 })
-	gloss.Name = "Gloss"
-	local bubble = UI.frame(f, {
-		size = UDim2.fromOffset(72, 72),
-		pos = UDim2.new(0, -18, 0.5, 0),
-		anchor = Vector2.new(0, 0.5),
-		color = Color3.new(1, 1, 1),
-		radius = 36,
-		strokeSize = 4,
-		z = 3,
-	})
-	UI.gradient(bubble, Color3.new(1, 1, 1), a:Lerp(Color3.new(1, 1, 1), 0.55))
-	UI.icon(bubble, icon, { size = UDim2.fromOffset(50, 50), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 4 })
-	table.insert(hideInFlight, f)
-	local big = UI.text(f, {
-		text = "0",
-		size = UDim2.new(1, -70, 0, 38),
-		pos = UDim2.fromOffset(60, 1),
-		alignX = Enum.TextXAlignment.Left,
-		font = UI.TITLE,
-		max = 36,
-		strokeSize = 4,
-		z = 3,
-	})
-	local small = UI.text(f, {
-		text = "",
-		size = UDim2.new(1, -70, 0, 18),
-		pos = UDim2.fromOffset(62, 37),
-		alignX = Enum.TextXAlignment.Left,
-		max = 18,
-		z = 3,
-	})
-	return f, big, small, bubble
-end
+local MARGIN = 24
+local BTN = 86 -- menu button size (design px)
+local ROW = BTN + 34 -- button + caption
 
 local function badge(parent: GuiObject): Frame
 	local b = UI.frame(parent, {
-		size = UDim2.fromOffset(26, 26),
-		pos = UDim2.new(1, -6, 0, -8),
-		anchor = Vector2.new(0.5, 0),
+		size = UDim2.fromOffset(30, 30),
+		pos = UDim2.new(1, 6, 0, -10),
+		anchor = Vector2.new(1, 0),
 		color = UI.RED,
-		radius = 13,
+		radius = 15,
 		strokeSize = 3,
-		z = 9,
+		z = 12,
 		name = "Badge",
 	})
-	UI.text(b, { text = "!", font = UI.TITLE, size = UDim2.fromScale(1, 1), max = 20, z = 10 })
+	UI.text(b, { text = "!", font = UI.TITLE, size = UDim2.fromScale(0.8, 0.8), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), max = 24, z = 13 })
 	b.Visible = false
 	return b
 end
 
+-- big square icon button with a caption underneath (the caption is outside the button so it
+-- never gets squeezed)
+local function menuButton(id: string, icon: string, key: string, pos: UDim2, anchor: Vector2)
+	local holder = Instance.new("Frame")
+	holder.Name = "Menu_" .. id
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromOffset(BTN + 16, ROW)
+	holder.Position = pos
+	holder.AnchorPoint = anchor
+	holder.Parent = canvas
+	local b = UI.button(holder, {
+		size = UDim2.fromOffset(BTN, BTN),
+		pos = UDim2.new(0.5, 0, 0, 0),
+		anchor = Vector2.new(0.5, 0),
+		color = UI.THEME[id] or UI.BRAND,
+		radius = 24,
+		strokeSize = 4,
+		depth = 6,
+		z = 3,
+		name = "Button",
+		onClick = function()
+			Hud.callbacks.open(id)
+		end,
+	})
+	UI.icon(UI.face(b), icon, { size = UDim2.fromScale(0.78, 0.78), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 8 })
+	local cap = UI.text(holder, {
+		text = "",
+		font = UI.TITLE,
+		size = UDim2.new(1, 0, 0, 26),
+		pos = UDim2.new(0.5, 0, 0, BTN + 8),
+		anchor = Vector2.new(0.5, 0),
+		max = 24,
+		min = 12,
+		strokeSize = 4,
+		z = 9,
+	})
+	bind(cap, key)
+	refs["btn_" .. id] = b
+	refs.badges[id] = badge(b)
+	table.insert(lobbyOnly, holder)
+	return holder
+end
+
 function Hud.build(parent: Frame)
 	canvas = parent
+	refs.badges = {}
 
-	-- ---------------- top-left: Ether, Strength, Pump
-	local _, ether, perSec, etherBubble = pill(canvas, UDim2.fromOffset(40, 58), 290, "ether", Color3.fromRGB(160, 110, 255), Color3.fromRGB(86, 50, 200))
-	refs.ether, refs.perSec, refs.etherBubble = ether, perSec, etherBubble
-	perSec.TextColor3 = Color3.fromRGB(160, 255, 170)
-	local _, strength, reach = pill(canvas, UDim2.fromOffset(40, 132), 290, "strength", Color3.fromRGB(255, 150, 60), Color3.fromRGB(210, 70, 30))
+	-- ---------------- menus: left column (2 x 2), right column (1 x 3) + settings
+	menuButton("lab", "capsule", "btn_lab", UDim2.fromOffset(MARGIN, 72), Vector2.new(0, 0))
+	menuButton("sanctuary", "sanctuary", "btn_sanctuary", UDim2.fromOffset(MARGIN + BTN + 34, 72), Vector2.new(0, 0))
+	menuButton("bestiary", "bestiary", "btn_bestiary", UDim2.fromOffset(MARGIN, 72 + ROW + 6), Vector2.new(0, 0))
+	menuButton("quests", "quests", "btn_quests", UDim2.fromOffset(MARGIN + BTN + 34, 72 + ROW + 6), Vector2.new(0, 0))
+	menuButton("gym", "gym", "btn_gym", UDim2.new(1, -MARGIN, 0, 72), Vector2.new(1, 0))
+	menuButton("portal", "portal", "btn_portal", UDim2.new(1, -MARGIN, 0, 72 + ROW + 6), Vector2.new(1, 0))
+	menuButton("style", "style", "btn_style", UDim2.new(1, -MARGIN - BTN - 30, 0, 72), Vector2.new(1, 0))
+	local gear = UI.button(canvas, {
+		size = UDim2.fromOffset(52, 52),
+		pos = UDim2.new(1, -MARGIN, 0, 10),
+		anchor = Vector2.new(1, 0),
+		color = UI.THEME.settings,
+		radius = 26,
+		depth = 4,
+		z = 3,
+		name = "Settings",
+		onClick = function()
+			Hud.callbacks.open("settings")
+		end,
+	})
+	UI.icon(UI.face(gear), "settings", { size = UDim2.fromScale(0.78, 0.78), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 8 })
+	refs.btn_settings = gear
+	refs.badges.settings = badge(gear)
+	table.insert(lobbyOnly, gear)
+
+	-- ---------------- stat stack (bottom-left): Ether, Strength, Luck, Pump
+	local stack = Instance.new("Frame")
+	stack.Name = "Stats"
+	stack.BackgroundTransparency = 1
+	stack.Size = UDim2.fromOffset(300, 262)
+	stack.Position = UDim2.new(0, MARGIN + 12, 1, -MARGIN)
+	stack.AnchorPoint = Vector2.new(0, 1)
+	stack.Parent = canvas
+	table.insert(statsOnly, stack)
+	refs.stats = stack
+	local etherChip, ether, perSec, etherBubble = UI.statChip(stack, {
+		icon = "ether", color = Color3.fromRGB(150, 90, 255), size = UDim2.fromOffset(288, 70), height = 70,
+		pos = UDim2.fromOffset(0, 0), max = 46, name = "Ether",
+	})
+	refs.ether, refs.perSec, refs.etherBubble, refs.etherChip = ether, perSec, etherBubble, etherChip
+	perSec.TextColor3 = Color3.fromRGB(170, 255, 170)
+	local _, strength, reach = UI.statChip(stack, {
+		icon = "strength", color = Color3.fromRGB(255, 130, 40), size = UDim2.fromOffset(288, 70), height = 70,
+		pos = UDim2.fromOffset(0, 84), max = 46, name = "Strength",
+	})
 	refs.strength, refs.reach = strength, reach
-	reach.TextColor3 = Color3.fromRGB(255, 240, 200)
-	local pumpBack, setPump = UI.progress(canvas, {
-		size = UDim2.fromOffset(250, 28),
-		pos = UDim2.fromOffset(66, 204),
-		color = Color3.fromRGB(255, 80, 130),
+	local _, luck, streak = UI.statChip(stack, {
+		icon = "luck", color = Color3.fromRGB(40, 190, 80), size = UDim2.fromOffset(240, 58), height = 58,
+		pos = UDim2.fromOffset(0, 166), max = 36, subMax = 18, name = "Luck",
+	})
+	refs.luck, refs.streak = luck, streak
+	local luckHit = Instance.new("TextButton")
+	luckHit.BackgroundTransparency = 1
+	luckHit.Text = ""
+	luckHit.Size = UDim2.fromOffset(240, 58)
+	luckHit.Position = UDim2.fromOffset(0, 166)
+	luckHit.ZIndex = 9
+	luckHit.Name = "LuckHit"
+	luckHit.Parent = stack
+	luckHit.Activated:Connect(function()
+		Audio.play("ui_click")
+		Hud.callbacks.open("odds")
+	end)
+	local pumpBack, setPump = UI.progress(stack, {
+		size = UDim2.fromOffset(210, 26),
+		pos = UDim2.fromOffset(30, 236),
+		color = Color3.fromRGB(255, 70, 140),
 		z = 2,
 		max = 18,
+		name = "Pump",
 	})
 	refs.setPumpBar = setPump
-	table.insert(hideInFlight, pumpBack)
-	UI.icon(pumpBack, "pump", { size = UDim2.fromOffset(34, 34), pos = UDim2.new(0, -24, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 6 })
+	UI.icon(pumpBack, "pump", { size = UDim2.fromOffset(38, 38), pos = UDim2.new(0, -30, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 6 })
 
-	-- ---------------- top-centre chips: luck, streak, destination
-	local chips = Instance.new("Frame")
-	chips.BackgroundTransparency = 1
-	chips.Size = UDim2.fromOffset(560, 44)
-	chips.Position = UDim2.new(0.5, 0, 0, 58)
-	chips.AnchorPoint = Vector2.new(0.5, 0)
-	chips.Parent = canvas
-	table.insert(hideInFlight, chips)
-	local cl = Instance.new("UIListLayout")
-	cl.FillDirection = Enum.FillDirection.Horizontal
-	cl.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	cl.Padding = UDim.new(0, 10)
-	cl.Parent = chips
-	local function chip(color: Color3, panel: string?)
-		local f = UI.frame(chips, { size = UDim2.fromOffset(160, 42), color = color, radius = 21, strokeSize = 3 })
-		UI.gradient(f, UI.shade(color, 0.2), UI.shade(color, -0.2))
-		f.AutomaticSize = Enum.AutomaticSize.X
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft = UDim.new(0, 16)
-		pad.PaddingRight = UDim.new(0, 16)
-		pad.Parent = f
-		local l = UI.text(f, { text = "", font = UI.TITLE, size = UDim2.new(0, 0, 1, 0), max = 26, z = 2 })
-		UI.fitX(l, 24)
-		if panel then
-			local hit = Instance.new("TextButton")
-			hit.BackgroundTransparency = 1
-			hit.Text = ""
-			hit.Size = UDim2.fromScale(1, 1)
-			hit.ZIndex = 5
-			hit.Parent = f
-			hit.Activated:Connect(function()
-				Audio.play("ui_click")
-				Hud.callbacks.open(panel)
-			end)
-		end
-		return f, l
-	end
-	refs.luckChip, refs.luck = chip(Color3.fromRGB(40, 160, 80), "odds")
-	refs.streakChip, refs.streak = chip(Color3.fromRGB(230, 100, 30))
-	refs.destChip, refs.dest = chip(Color3.fromRGB(100, 70, 200), "portal")
-
-	-- ---------------- left menu: 2 columns x 4 rows of themed icon buttons
-	local menu = {
-		{ "lab", "lab", "btn_lab" },
-		{ "gym", "gym", "btn_gym" },
-		{ "sanctuary", "sanctuary", "btn_sanctuary" },
-		{ "quests", "quests", "btn_quests" },
-		{ "bestiary", "bestiary", "btn_bestiary" },
-		{ "style", "style", "btn_style" },
-		{ "portal", "portal", "btn_portal" },
-		{ "settings", "settings", "btn_settings" },
-	}
-	refs.badges = {}
-	for i, m in menu do
-		local col = (i - 1) % 2
-		local row = (i - 1) // 2
-		local b = UI.button(canvas, {
-			size = UDim2.fromOffset(76, 76),
-			pos = UDim2.new(0, 20 + col * 90, 0, 262 + row * 100),
-			color = UI.THEME[m[1]] or UI.BRAND,
-			radius = 22,
-			onClick = function()
-				Hud.callbacks.open(m[1])
-			end,
-		})
-		UI.icon(b, m[2], { size = UDim2.fromOffset(52, 52), pos = UDim2.fromScale(0.5, 0.45), anchor = Vector2.new(0.5, 0.5), z = 6 })
-		local cap = UI.text(b, {
-			text = "",
-			size = UDim2.new(1.25, 0, 0, 22),
-			pos = UDim2.new(0.5, 0, 1, 2),
-			anchor = Vector2.new(0.5, 0.5),
-			font = UI.TITLE,
-			max = 18,
-			z = 7,
-		})
-		bind(cap, m[3])
-		refs["btn_" .. m[1]] = b
-		refs.badges[m[1]] = badge(b)
-		table.insert(hideInFlight, b)
-		table.insert(hideInTraining, b)
-	end
-
-	-- ---------------- top-right: travel shortcuts
-	local travel = {
-		{ "plot", "plot", "go_plot" },
-		{ "pad", "pad", "go_pad" },
-		{ "gym", "gym", "go_gym" },
-		{ "lab", "lab", "go_lab" },
-	}
-	for i, tv in travel do
-		local b, label = UI.button(canvas, {
-			text = "",
-			icon = tv[2],
-			size = UDim2.fromOffset(136, 48),
-			pos = UDim2.new(1, -24 - (i - 1) * 146, 0, 58),
-			anchor = Vector2.new(1, 0),
-			color = Color3.fromRGB(70, 60, 120),
-			radius = 16,
-			max = 20,
-			onClick = function()
-				Hud.callbacks.travel(tv[1])
-			end,
-		})
-		bind(label, tv[3], { icon = "" })
-		table.insert(hideInFlight, b)
-	end
-
-	-- ---------------- quest tracker (right side)
+	-- ---------------- active quest (top centre, compact)
 	local qt = Instance.new("TextButton")
 	qt.Name = "QuestTracker"
 	qt.Text = ""
 	qt.AutoButtonColor = false
-	qt.Size = UDim2.fromOffset(300, 92)
-	qt.Position = UDim2.new(1, -24, 0, 128)
-	qt.AnchorPoint = Vector2.new(1, 0)
-	qt.BackgroundColor3 = Color3.fromRGB(40, 32, 70)
-	qt.BackgroundTransparency = 0.1
+	qt.Size = UDim2.fromOffset(380, 80)
+	qt.Position = UDim2.new(0.5, 0, 0, 10)
+	qt.AnchorPoint = Vector2.new(0.5, 0)
+	qt.BackgroundColor3 = UI.THEME.quests
 	qt.ZIndex = 3
-	UI.corner(qt, 18)
-	UI.stroke(qt, 3, Color3.new(0, 0, 0), Enum.ApplyStrokeMode.Border)
+	UI.corner(qt, 20)
+	UI.stroke(qt, 4, Color3.new(0, 0, 0), Enum.ApplyStrokeMode.Border)
+	UI.gradient(qt, UI.shade(UI.THEME.quests, 0.15), UI.shade(UI.THEME.quests, -0.35))
 	qt.Parent = canvas
 	UI.press(qt)
 	qt.Activated:Connect(function()
 		Audio.play("ui_click")
 		Hud.callbacks.open("quests")
 	end)
-	UI.icon(qt, "quests", { size = UDim2.fromOffset(40, 40), pos = UDim2.fromOffset(10, 8), z = 4 })
-	refs.questTitle = UI.text(qt, { text = "", font = UI.TITLE, size = UDim2.new(1, -64, 0, 22), pos = UDim2.fromOffset(56, 8), alignX = Enum.TextXAlignment.Left, color = UI.GOLD, max = 20, z = 4 })
-	refs.questText = UI.text(qt, { text = "", size = UDim2.new(1, -64, 0, 22), pos = UDim2.fromOffset(56, 30), alignX = Enum.TextXAlignment.Left, max = 18, z = 4 })
-	local qb, setQ = UI.progress(qt, { size = UDim2.new(1, -24, 0, 24), pos = UDim2.fromOffset(12, 58), color = UI.GOLD, z = 4, max = 16 })
+	UI.icon(qt, "quests", { size = UDim2.fromOffset(54, 54), pos = UDim2.new(0, 10, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 4 })
+	refs.questTitle = UI.text(qt, { text = "", font = UI.TITLE, size = UDim2.new(1, -84, 0, 22), pos = UDim2.fromOffset(72, 7), alignX = Enum.TextXAlignment.Left, max = 21, strokeSize = 3, z = 4 })
+	refs.questText = UI.text(qt, { text = "", size = UDim2.new(1, -84, 0, 20), pos = UDim2.fromOffset(72, 29), alignX = Enum.TextXAlignment.Left, max = 19, z = 4 })
+	local qb, setQ = UI.progress(qt, { size = UDim2.new(1, -84, 0, 20), pos = UDim2.fromOffset(72, 52), color = UI.GREEN, z = 4, max = 15 })
 	refs.questBar, refs.setQuest = qb, setQ
 	refs.questTracker = qt
 	qt.Visible = false
-	table.insert(hideInFlight, qt)
 
-	-- ---------------- vertical power bar + LAUNCH button (bottom right)
-	local bar = UI.frame(canvas, {
-		size = UDim2.fromOffset(52, 340),
-		pos = UDim2.new(1, -262, 1, -36),
-		anchor = Vector2.new(0.5, 1),
-		color = Color3.new(1, 1, 1),
-		radius = 26,
-		strokeSize = 5,
-	})
-	local g = Instance.new("UIGradient")
-	g.Rotation = -90
-	g.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 220, 70)),
-		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(255, 230, 40)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 50, 50)),
-	})
-	g.Parent = bar
-	refs.bar = bar
-	local sweet = Instance.new("Frame")
-	sweet.Name = "Sweet"
-	sweet.BackgroundColor3 = UI.GOLD
-	sweet.BorderSizePixel = 0
-	sweet.AnchorPoint = Vector2.new(0.5, 0.5)
-	sweet.Position = UDim2.fromScale(0.5, 0.15)
-	sweet.Size = UDim2.new(1.45, 0, 0.06, 0)
-	sweet.ZIndex = 3
-	sweet.Visible = false
-	UI.stroke(sweet, 3, Color3.new(1, 1, 1), Enum.ApplyStrokeMode.Border)
-	UI.corner(sweet, 6)
-	sweet.Parent = bar
-	refs.sweet = sweet
-	-- precision target: the power band that lands on the target without PERFECT (no extra HUD chip)
-	local tband = Instance.new("Frame")
-	tband.Name = "TargetBand"
-	tband.AnchorPoint = Vector2.new(0.5, 0.5)
-	tband.BackgroundColor3 = Color3.fromRGB(255, 60, 80)
-	tband.BackgroundTransparency = 0.25
-	tband.BorderSizePixel = 0
-	tband.ZIndex = 3
-	tband.Visible = false
-	UI.stroke(tband, 2, Color3.new(1, 1, 1), Enum.ApplyStrokeMode.Border)
-	UI.corner(tband, 4)
-	tband.Parent = bar
-	local tlabel = UI.text(tband, { text = "🎯", size = UDim2.fromOffset(34, 34), pos = UDim2.new(0, -6, 0.5, 0), anchor = Vector2.new(1, 0.5), max = 28, z = 5 })
-	refs.targetBand, refs.targetLabel = tband, tlabel
-	local needle = Instance.new("Frame")
-	needle.Name = "Needle"
-	needle.BackgroundColor3 = Color3.new(1, 1, 1)
-	needle.BorderSizePixel = 0
-	needle.AnchorPoint = Vector2.new(0.5, 0.5)
-	needle.Position = UDim2.fromScale(0.5, 1)
-	needle.Size = UDim2.new(1.8, 0, 0, 14)
-	needle.ZIndex = 4
-	UI.stroke(needle, 4, Color3.new(0, 0, 0), Enum.ApplyStrokeMode.Border)
-	UI.corner(needle, 5)
-	needle.Parent = bar
-	refs.needle = needle
-	refs.powerPct = UI.text(bar, {
-		text = "",
-		size = UDim2.fromOffset(110, 36),
-		pos = UDim2.new(0.5, 0, 0, -8),
-		anchor = Vector2.new(0.5, 1),
-		font = UI.TITLE,
-		max = 32,
-		strokeSize = 4,
-		z = 5,
-	})
-
+	-- ---------------- LAUNCH (bottom right, thumb reach)
 	local launch, launchLabel = UI.button(canvas, {
-		size = UDim2.fromOffset(200, 150),
-		pos = UDim2.new(1, -24, 1, -36),
+		size = UDim2.fromOffset(230, 140),
+		pos = UDim2.new(1, -MARGIN, 1, -MARGIN - 6),
 		anchor = Vector2.new(1, 1),
-		color = Color3.fromRGB(255, 120, 40),
-		radius = 44,
+		color = Color3.fromRGB(255, 110, 30),
+		radius = 40,
 		strokeSize = 5,
+		depth = 8,
 		font = UI.TITLE,
-		max = 48,
+		max = 54,
+		textStroke = 5,
+		name = "Launch",
 	})
-	launchLabel.Position = UDim2.fromScale(0.5, 0.66)
-	launchLabel.Size = UDim2.fromScale(0.86, 0.34)
-	UI.icon(launch, "launch", { size = UDim2.fromOffset(70, 70), pos = UDim2.fromScale(0.5, 0.32), anchor = Vector2.new(0.5, 0.5), z = 6 })
+	launchLabel.Position = UDim2.fromScale(0.5, 0.7)
+	launchLabel.Size = UDim2.fromScale(0.88, 0.38)
+	UI.icon(UI.face(launch), "launch", { size = UDim2.fromOffset(74, 74), pos = UDim2.fromScale(0.5, 0.33), anchor = Vector2.new(0.5, 0.5), z = 8 })
 	bind(launchLabel, "launch")
 	UI.shine(launch, 3)
 	launch.InputBegan:Connect(function(input)
@@ -340,110 +240,227 @@ function Hud.build(parent: Frame)
 		end
 	end)
 	refs.launch = launch
-	table.insert(hideInFlight, launch)
-	refs.hint = UI.text(canvas, {
-		text = "",
-		size = UDim2.fromOffset(360, 24),
-		pos = UDim2.new(1, -24, 1, -8),
-		anchor = Vector2.new(1, 1),
-		max = 18,
+
+	-- ---------------- charge: power thermometer next to the player (screen centre-right)
+	local charge = Instance.new("Frame")
+	charge.Name = "Charge"
+	charge.BackgroundTransparency = 1
+	charge.Size = UDim2.fromScale(1, 1)
+	charge.Visible = false
+	charge.Parent = canvas
+	refs.charge = charge
+	local bar = UI.frame(charge, {
+		size = UDim2.fromOffset(70, 400),
+		pos = UDim2.new(0.5, 120, 0.5, 10),
+		anchor = Vector2.new(0.5, 0.5),
+		color = Color3.new(1, 1, 1),
+		radius = 35,
+		strokeSize = 6,
+		z = 3,
+		name = "PowerBar",
 	})
-	bind(refs.hint, if UI.isTouch then "hint_hold" else "hint_pc")
-	table.insert(hideInFlight, refs.hint)
+	local g = Instance.new("UIGradient")
+	g.Rotation = -90
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 60, 50)),
+		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 200, 40)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 230, 80)),
+	})
+	g.Parent = bar
+	refs.bar = bar
+	-- segment lines (the thermometer look)
+	for i = 1, 5 do
+		local ln = Instance.new("Frame")
+		ln.Name = "Seg"
+		ln.BorderSizePixel = 0
+		ln.BackgroundColor3 = Color3.new(0, 0, 0)
+		ln.BackgroundTransparency = 0.55
+		ln.Size = UDim2.new(1, -12, 0, 4)
+		ln.AnchorPoint = Vector2.new(0.5, 0.5)
+		ln.Position = UDim2.fromScale(0.5, i / 6)
+		ln.ZIndex = 4
+		ln.Parent = bar
+	end
+	local barGloss = UI.frame(bar, { size = UDim2.new(0.28, 0, 1, -40), pos = UDim2.new(0, 10, 0, 20), color = Color3.new(1, 1, 1), transparency = 0.6, radius = 8, stroke = false, z = 4 })
+	barGloss.Name = "Gloss"
+	local sweet = UI.frame(bar, {
+		size = UDim2.new(1.5, 0, 0.06, 0),
+		pos = UDim2.fromScale(0.5, 0.15),
+		anchor = Vector2.new(0.5, 0.5),
+		color = UI.GOLD,
+		radius = 8,
+		strokeSize = 4,
+		z = 5,
+		name = "Sweet",
+	})
+	sweet.Visible = false
+	refs.sweet = sweet
+	refs.sweetLabel = UI.text(sweet, { text = "", font = UI.TITLE, size = UDim2.fromOffset(150, 34), pos = UDim2.new(1, 12, 0.5, 0), anchor = Vector2.new(0, 0.5), alignX = Enum.TextXAlignment.Left, color = UI.GOLD, max = 30, strokeSize = 4, z = 6 })
+	bind(refs.sweetLabel, "perfect_zone")
+	local tband = UI.frame(bar, {
+		size = UDim2.new(1.25, 0, 0.05, 0),
+		anchor = Vector2.new(0.5, 0.5),
+		color = Color3.fromRGB(255, 60, 90),
+		transparency = 0.2,
+		radius = 6,
+		strokeSize = 3,
+		strokeColor = Color3.new(1, 1, 1),
+		z = 5,
+		name = "TargetBand",
+	})
+	tband.Visible = false
+	UI.icon(tband, "target", { size = UDim2.fromOffset(40, 40), pos = UDim2.new(0, -10, 0.5, 0), anchor = Vector2.new(1, 0.5), z = 7 })
+	refs.targetLabel = UI.text(tband, { text = "", font = UI.TITLE, size = UDim2.fromOffset(190, 30), pos = UDim2.new(0, -56, 0.5, 0), anchor = Vector2.new(1, 0.5), alignX = Enum.TextXAlignment.Right, color = Color3.fromRGB(255, 150, 160), max = 26, strokeSize = 4, z = 7 })
+	refs.targetBand = tband
+	local needle = UI.frame(bar, {
+		size = UDim2.new(1.7, 0, 0, 22),
+		pos = UDim2.fromScale(0.5, 1),
+		anchor = Vector2.new(0.5, 0.5),
+		color = Color3.new(1, 1, 1),
+		radius = 11,
+		strokeSize = 5,
+		z = 8,
+		name = "Needle",
+	})
+	refs.needle = needle
+	refs.powerPct = UI.text(needle, {
+		text = "",
+		font = UI.TITLE,
+		size = UDim2.fromOffset(130, 50),
+		pos = UDim2.new(1, 14, 0.5, 0),
+		anchor = Vector2.new(0, 0.5),
+		alignX = Enum.TextXAlignment.Left,
+		max = 46,
+		strokeSize = 5,
+		z = 9,
+	})
+	refs.chargeHint = UI.text(charge, {
+		text = "",
+		font = UI.TITLE,
+		size = UDim2.fromOffset(640, 44),
+		pos = UDim2.new(0.5, 0, 1, -40),
+		anchor = Vector2.new(0.5, 1),
+		max = 38,
+		strokeSize = 5,
+	})
+	bind(refs.chargeHint, if UI.isTouch then "charge_hint_touch" else "charge_hint_pc")
 
 	-- ---------------- flight read-outs
 	local flight = Instance.new("Frame")
+	flight.Name = "Flight"
 	flight.BackgroundTransparency = 1
 	flight.Size = UDim2.fromScale(1, 1)
 	flight.Visible = false
 	flight.Parent = canvas
 	refs.flight = flight
-	-- giant luck multiplier (top centre), keeps climbing during the flight
+	-- translucent plate behind the multiplier so it reads over any sky
+	local plate = UI.frame(flight, {
+		size = UDim2.fromOffset(520, 150),
+		pos = UDim2.new(0.5, 0, 0, 8),
+		anchor = Vector2.new(0.5, 0),
+		color = Color3.fromRGB(30, 60, 140),
+		transparency = 0.45,
+		radius = 34,
+		stroke = false,
+		z = 1,
+		name = "LuckPlate",
+	})
+	refs.luckPlate = plate
 	refs.luckMult = UI.text(flight, {
 		text = "",
-		size = UDim2.fromOffset(700, 96),
-		pos = UDim2.new(0.5, 0, 0, 34),
+		size = UDim2.fromOffset(620, 100),
+		pos = UDim2.new(0.5, 0, 0, 6),
 		anchor = Vector2.new(0.5, 0),
 		font = UI.TITLE,
-		max = 96,
-		strokeSize = 6,
+		max = 100,
+		strokeSize = 7,
 		color = UI.GOLD,
+		z = 3,
 	})
 	refs.luckWord = UI.text(flight, {
 		text = "",
-		size = UDim2.fromOffset(300, 30),
-		pos = UDim2.new(0.5, 0, 0, 126),
+		size = UDim2.fromOffset(300, 34),
+		pos = UDim2.new(0.5, 0, 0, 100),
 		anchor = Vector2.new(0.5, 0),
 		font = UI.TITLE,
-		max = 28,
-		strokeSize = 4,
+		max = 32,
+		strokeSize = 5,
+		z = 3,
 	})
 	bind(refs.luckWord, "luck_word")
-	local zoneBar = UI.frame(flight, { size = UDim2.fromOffset(420, 46), pos = UDim2.new(0.5, 0, 0, 166), anchor = Vector2.new(0.5, 0), color = Color3.fromRGB(255, 176, 46), radius = 23, strokeSize = 4 })
-	UI.gradient(zoneBar, Color3.new(1, 1, 1), Color3.fromRGB(170, 170, 170))
+	local zoneBar = UI.frame(flight, { size = UDim2.fromOffset(420, 50), pos = UDim2.new(0.5, 0, 0, 142), anchor = Vector2.new(0.5, 0), color = Color3.fromRGB(255, 176, 46), radius = 25, strokeSize = 4, z = 3 })
+	UI.gradient(zoneBar, Color3.new(1, 1, 1), Color3.fromRGB(175, 175, 175))
 	refs.zoneBar = zoneBar
-	refs.zoneName = UI.text(zoneBar, { text = "", font = UI.TITLE, size = UDim2.new(1, -24, 1, -8), pos = UDim2.fromOffset(12, 4), max = 32, strokeSize = 4, z = 3 })
-	-- distance (bottom centre, big)
+	refs.zoneName = UI.text(zoneBar, { text = "", font = UI.TITLE, size = UDim2.new(1, -28, 1, -10), pos = UDim2.fromOffset(14, 5), max = 34, strokeSize = 4, z = 4 })
+	-- distance (bottom centre, big) and the course track with your reach, best and target marks
 	refs.distance = UI.text(flight, {
 		text = "",
-		size = UDim2.fromOffset(700, 100),
-		pos = UDim2.new(0.5, 0, 1, -112),
+		size = UDim2.fromOffset(600, 96),
+		pos = UDim2.new(0.5, 0, 1, -66),
 		anchor = Vector2.new(0.5, 1),
 		font = UI.TITLE,
-		max = 100,
-		strokeSize = 6,
+		max = 92,
+		strokeSize = 7,
+		z = 3,
 	})
-	local track = UI.frame(flight, { size = UDim2.fromOffset(640, 20), pos = UDim2.new(0.5, 0, 1, -80), anchor = Vector2.new(0.5, 0), color = Color3.fromRGB(30, 26, 50), radius = 10 })
+	local track = UI.frame(flight, { size = UDim2.fromOffset(640, 22), pos = UDim2.new(0.5, 0, 1, -40), anchor = Vector2.new(0.5, 0), color = Color3.fromRGB(30, 26, 50), radius = 11, strokeSize = 4, z = 3 })
 	for i, z in Config.Dimension.zones do
 		UI.frame(track, {
-			size = UDim2.new(1 / #Config.Dimension.zones, -2, 1, -4),
-			pos = UDim2.new((i - 1) / #Config.Dimension.zones, 1, 0, 2),
+			size = UDim2.new(1 / #Config.Dimension.zones, -2, 1, -6),
+			pos = UDim2.new((i - 1) / #Config.Dimension.zones, 1, 0, 3),
 			color = UI.rgb(z.color),
-			transparency = 0.25,
+			transparency = 0.1,
 			radius = 8,
 			stroke = false,
-			z = 2,
+			z = 4,
 		})
 	end
-	refs.reachMark = UI.frame(track, { size = UDim2.fromOffset(6, 34), pos = UDim2.fromScale(0.25, 0.5), anchor = Vector2.new(0.5, 0.5), color = Color3.new(1, 1, 1), radius = 3, strokeSize = 2, z = 3 })
-	refs.targetTick = UI.text(track, { text = "🎯", size = UDim2.fromOffset(30, 30), pos = UDim2.fromScale(0, -0.4), anchor = Vector2.new(0.5, 1), max = 26, z = 3 })
+	refs.track = track
+	refs.reachMark = UI.frame(track, { size = UDim2.fromOffset(8, 38), pos = UDim2.fromScale(0.25, 0.5), anchor = Vector2.new(0.5, 0.5), color = Color3.new(1, 1, 1), radius = 4, strokeSize = 3, z = 5, name = "Reach" })
+	refs.bestMark = UI.frame(track, { size = UDim2.fromOffset(8, 38), pos = UDim2.fromScale(0, 0.5), anchor = Vector2.new(0.5, 0.5), color = UI.GOLD, radius = 4, strokeSize = 3, z = 5, name = "Best" })
+	refs.bestMark.Visible = false
+	UI.icon(refs.bestMark, "crown", { size = UDim2.fromOffset(30, 30), pos = UDim2.new(0.5, 0, 0, -4), anchor = Vector2.new(0.5, 1), z = 6 })
+	refs.targetTick = UI.icon(track, "target", { size = UDim2.fromOffset(34, 34), pos = UDim2.fromScale(0, -0.4), anchor = Vector2.new(0.5, 1), z = 6 })
 	refs.targetTick.Visible = false
-	refs.flightDot = UI.frame(track, { size = UDim2.fromOffset(30, 30), pos = UDim2.fromScale(0, 0.5), anchor = Vector2.new(0.5, 0.5), color = Color3.new(1, 1, 1), radius = 15, strokeSize = 4, z = 4 })
-	UI.icon(refs.flightDot, "capsule", { size = UDim2.fromScale(0.9, 0.9), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 5 })
+	refs.flightDot = UI.frame(track, { size = UDim2.fromOffset(36, 36), pos = UDim2.fromScale(0, 0.5), anchor = Vector2.new(0.5, 0.5), color = Color3.new(1, 1, 1), radius = 18, strokeSize = 4, z = 7 })
+	UI.icon(refs.flightDot, "capsule", { size = UDim2.fromScale(0.86, 0.86), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 8 })
 	refs.speed = UI.text(flight, {
 		text = "",
-		size = UDim2.fromOffset(400, 30),
-		pos = UDim2.new(0.5, 0, 1, -48),
-		anchor = Vector2.new(0.5, 0),
-		color = Color3.fromRGB(150, 230, 255),
+		size = UDim2.fromOffset(220, 30),
+		pos = UDim2.new(0.5, 330, 1, -36),
+		anchor = Vector2.new(0, 0),
+		alignX = Enum.TextXAlignment.Left,
+		color = Color3.fromRGB(170, 235, 255),
 		max = 26,
+		z = 3,
 	})
 
 	-- ---------------- banner and toasts
 	refs.banner = UI.text(canvas, {
 		text = "",
-		size = UDim2.fromOffset(1000, 96),
+		size = UDim2.fromOffset(1000, 100),
 		pos = UDim2.new(0.5, 0, 0.36, 0),
 		anchor = Vector2.new(0.5, 0.5),
 		font = UI.TITLE,
-		max = 84,
-		strokeSize = 6,
+		max = 88,
+		strokeSize = 7,
 		z = 40,
 	})
 	refs.banner.Visible = false
-	local stack = Instance.new("Frame")
-	stack.BackgroundTransparency = 1
-	stack.Size = UDim2.fromOffset(760, 220)
-	stack.Position = UDim2.new(0.5, 0, 0, 112)
-	stack.AnchorPoint = Vector2.new(0.5, 0)
-	stack.ZIndex = 40
-	stack.Parent = canvas
+	local stackT = Instance.new("Frame")
+	stackT.Name = "Toasts"
+	stackT.BackgroundTransparency = 1
+	stackT.Size = UDim2.fromOffset(760, 230)
+	stackT.Position = UDim2.new(0.5, 0, 0, 100)
+	stackT.AnchorPoint = Vector2.new(0.5, 0)
+	stackT.ZIndex = 40
+	stackT.Parent = canvas
 	local sl = Instance.new("UIListLayout")
 	sl.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	sl.Padding = UDim.new(0, 6)
+	sl.Padding = UDim.new(0, 8)
 	sl.SortOrder = Enum.SortOrder.LayoutOrder
-	sl.Parent = stack
-	refs.toasts = stack
+	sl.Parent = stackT
+	refs.toasts = stackT
 
 	Loc.onChanged(function()
 		for _, b in texts do
@@ -461,6 +478,21 @@ function Hud.build(parent: Frame)
 			Hud.refreshPump()
 		end
 	end)
+end
+
+-- what is on screen follows the current mode
+local function apply()
+	local busy = mode.charge or mode.flight
+	for _, g in lobbyOnly do
+		g.Visible = not (busy or mode.training)
+	end
+	for _, g in statsOnly do
+		g.Visible = not busy
+	end
+	refs.launch.Visible = not (mode.flight or mode.training)
+	refs.questTracker.Visible = refs.questHas == true and not (busy or mode.training)
+	refs.charge.Visible = mode.charge and not mode.flight
+	refs.flight.Visible = mode.flight
 end
 
 local pumpBase, pumpAt = 0, 0
@@ -492,11 +524,13 @@ function Hud.refresh(p)
 	end
 	local tracks = p.tracks or { Power = 1 }
 	local base = Formulas.powerLuck(tracks.Power or 1) * Formulas.streakMult(p.streak or 0)
-	refs.luck.Text = "🍀 " .. T("luck", { v = Loc.decimal(base, 2) })
-	refs.streakChip.Visible = (p.streak or 0) > 0
-	refs.streak.Text = "🔥 " .. T("streak", { n = p.streak or 0 })
-	refs.dest.Text = "🌀 " .. T("dim_PrimordialIsle")
+	refs.luck.Text = "×" .. Loc.decimal(base, 2)
+	refs.streak.Text = if (p.streak or 0) > 0 then T("streak", { n = p.streak }) else T("luck_word")
+	refs.streak.TextColor3 = if (p.streak or 0) > 0 then Color3.fromRGB(255, 220, 120) else Color3.new(1, 1, 1)
 	refs.reachMark.Position = UDim2.fromScale(math.clamp((p.reach or 0) / Config.Dimension.length, 0, 1), 0.5)
+	local best = p.bestDistance or 0
+	refs.bestMark.Visible = best > 0
+	refs.bestMark.Position = UDim2.fromScale(math.clamp(best / Config.Dimension.length, 0, 1), 0.5)
 	Hud.updateTarget(p)
 end
 
@@ -505,7 +539,6 @@ local function powerFor(m: number, reach: number): number
 	return math.clamp((m / math.max(reach, 1) - 0.55) / 0.45, 0, 1)
 end
 
-local barOn = false
 function Hud.updateTarget(p)
 	local m, reach = p and p.target, p and p.reach
 	refs.targetTick.Visible = m ~= nil
@@ -516,64 +549,64 @@ function Hud.updateTarget(p)
 	local tol = p.targetTol or 8
 	local lo, hi = powerFor(m - tol, reach), powerFor(m + tol, reach)
 	refs.targetBand.Position = UDim2.fromScale(0.5, 1 - (lo + hi) / 2)
-	refs.targetBand.Size = UDim2.new(1.15, 0, math.max(hi - lo, 0.02), 0)
-	refs.targetBand.Visible = barOn
-	refs.targetLabel.Text = "🎯 " .. T("target_hud", { m = Loc.group(m) })
-	refs.targetLabel.Size = UDim2.fromOffset(170, 30)
+	refs.targetBand.Size = UDim2.new(1.25, 0, math.max(hi - lo, 0.025), 0)
+	refs.targetBand.Visible = mode.charge
+	refs.targetLabel.Text = T("target_hud", { m = Loc.group(m) })
 	refs.targetTick.Position = UDim2.fromScale(math.clamp(m / Config.Dimension.length, 0, 1), -0.4)
 end
 
+-- The charge read-outs. While on, the lobby HUD steps aside (only the thermometer and LAUNCH,
+-- which the touch player is holding, stay).
 function Hud.setBarVisible(on: boolean)
-	barOn = on
+	mode.charge = on
 	Hud.updateTarget(State.profile)
 	refs.sweet.Visible = on
 	refs.needle.Visible = on
-	refs.powerPct.Visible = on
+	if on then
+		refs.powerPct.Text = ""
+	end
+	apply()
 end
 
 function Hud.setSweet(center: number, width: number)
 	refs.sweet.Position = UDim2.fromScale(0.5, 1 - center)
-	refs.sweet.Size = UDim2.new(1.45, 0, width, 0)
+	refs.sweet.Size = UDim2.new(1.5, 0, math.max(width, 0.03), 0)
 	refs.sweet.Visible = true
 end
 
+local wasSweet = false
 function Hud.setNeedle(p: number, inSweet: boolean)
 	refs.needle.Position = UDim2.fromScale(0.5, 1 - p)
 	refs.needle.Visible = true
-	refs.powerPct.Visible = true
 	refs.powerPct.Text = tostring(math.floor(p * 100)) .. "%"
 	refs.powerPct.TextColor3 = if inSweet then UI.GOLD else Color3.new(1, 1, 1)
-	refs.sweet.BackgroundColor3 = if inSweet then Color3.fromRGB(255, 255, 160) else UI.GOLD
+	refs.sweet.BackgroundColor3 = if inSweet then Color3.fromRGB(255, 255, 170) else UI.GOLD
+	if inSweet and not wasSweet then
+		UI.punch(refs.sweet, 0.25)
+	end
+	wasSweet = inSweet
 end
 
 function Hud.setLaunchEnabled(on: boolean)
-	UI.setButtonColor(refs.launch, if on then Color3.fromRGB(255, 120, 40) else Color3.fromRGB(120, 110, 120))
+	UI.setButtonColor(refs.launch, if on then Color3.fromRGB(255, 110, 30) else Color3.fromRGB(120, 110, 120))
 end
 
 function Hud.setFlightMode(on: boolean)
-	for _, g in hideInFlight do
-		g.Visible = not on
-	end
-	if not on then
-		refs.questTracker.Visible = refs.questHas == true
-	end
-	refs.bar.Visible = not on
-	refs.flight.Visible = on
+	mode.flight = on
 	if on then
+		mode.charge = false
 		refs.distance.Text = ""
 		refs.speed.Text = ""
 		refs.luckMult.Text = ""
+		refs.zoneName.Text = ""
 	end
+	apply()
 end
 
--- Hide the launch controls and menu while training (the training UI takes the screen).
+-- Hide the launch controls and menus while training (the training UI takes the screen).
 function Hud.setTrainingMode(on: boolean)
-	refs.launch.Visible = not on
-	refs.bar.Visible = not on
-	refs.hint.Visible = not on
-	for _, g in hideInTraining do
-		g.Visible = not on
-	end
+	mode.training = on
+	apply()
 end
 
 local lastMetres = 0
@@ -593,7 +626,7 @@ end
 -- giant luck multiplier during the flight (×1.00 -> final luck)
 local lastLuckTier = 0
 function Hud.setLuckMult(v: number, jump: boolean?)
-	refs.luckMult.Text = "×" .. Loc.decimal(v, if v < 10 then 2 elseif v < 100 then 1 else 0)
+	refs.luckMult.Text = Loc.decimal(v, if v < 10 then 2 elseif v < 100 then 1 else 0) .. "×"
 	local tier = math.floor(math.log(math.max(v, 1), 2))
 	local hue = math.clamp(0.14 - tier * 0.03, -0.2, 0.14) % 1
 	refs.luckMult.TextColor3 = Color3.fromHSV(hue, 0.75, 1)
@@ -610,20 +643,23 @@ end
 function Hud.setZone(name: string, color: Color3)
 	refs.zoneName.Text = name
 	refs.zoneBar.BackgroundColor3 = color
+	refs.luckPlate.BackgroundColor3 = color:Lerp(Color3.new(0, 0, 0), 0.45)
 	UI.pop(refs.zoneBar, 0.5)
 end
 
 -- quest tracker: nil hides it
 function Hud.setQuest(title: string?, text: string?, frac: number?, label: string?, ready: boolean?)
 	refs.questHas = title ~= nil
-	refs.questTracker.Visible = title ~= nil and not refs.flight.Visible
-	if not title then
-		return
+	if title then
+		refs.questTitle.Text = title
+		refs.questText.Text = text or ""
+		refs.setQuest(frac or 0, label)
+		refs.questTracker.BackgroundColor3 = if ready then UI.GREEN else UI.THEME.quests
+		if ready then
+			UI.punch(refs.questTracker, 0.08)
+		end
 	end
-	refs.questTitle.Text = title
-	refs.questText.Text = text or ""
-	refs.setQuest(frac or 0, label)
-	refs.questTracker.BackgroundColor3 = if ready then Color3.fromRGB(70, 140, 50) else Color3.fromRGB(40, 32, 70)
+	apply()
 end
 
 function Hud.setBadge(name: string, on: boolean)
@@ -657,21 +693,21 @@ local toastOrder = 0
 function Hud.toast(text: string, seconds: number?, color: Color3?)
 	toastOrder += 1
 	local f = UI.frame(refs.toasts, {
-		size = UDim2.fromOffset(100, 42),
-		color = color or Color3.fromRGB(40, 34, 72),
-		transparency = 0.05,
-		radius = 21,
-		strokeSize = 3,
+		size = UDim2.fromOffset(100, 46),
+		color = color or Color3.fromRGB(46, 40, 90),
+		transparency = 0.04,
+		radius = 23,
+		strokeSize = 4,
 		z = 40,
 	})
 	f.AutomaticSize = Enum.AutomaticSize.X
 	f.LayoutOrder = toastOrder
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 18)
-	pad.PaddingRight = UDim.new(0, 18)
+	pad.PaddingLeft = UDim.new(0, 20)
+	pad.PaddingRight = UDim.new(0, 20)
 	pad.Parent = f
 	local l = UI.text(f, { text = text, size = UDim2.new(0, 0, 1, 0), z = 41 })
-	UI.fitX(l, 23)
+	UI.fitX(l, 24)
 	UI.pop(f, 0.7)
 	local kids = 0
 	for _, c in refs.toasts:GetChildren() do
@@ -679,7 +715,7 @@ function Hud.toast(text: string, seconds: number?, color: Color3?)
 			kids += 1
 		end
 	end
-	if kids > 4 then
+	if kids > 3 then
 		local oldest, lo = nil, math.huge
 		for _, c in refs.toasts:GetChildren() do
 			if c:IsA("Frame") and c.LayoutOrder < lo then
@@ -717,6 +753,11 @@ end
 
 function Hud.canvas(): Frame
 	return canvas
+end
+
+-- hide everything (cinematic scenes such as the creature reveal)
+function Hud.setHidden(on: boolean)
+	canvas.Visible = not on
 end
 
 return Hud

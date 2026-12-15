@@ -446,4 +446,7 @@ return {
 	["rec_ether"] = "Ether earned",
 	["rec_launches"] = "Launches",
 	["board_marksman"] = "BEST MARKSMAN",
+	["perfect_zone"] = "PERFECT",
+	["charge_hint_pc"] = "Release SPACE in the gold zone!",
+	["charge_hint_touch"] = "Let go in the gold zone!",
 }

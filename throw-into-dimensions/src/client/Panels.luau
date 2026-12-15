@@ -39,16 +39,20 @@ local function profile()
 	return State.profile or {}
 end
 
-local function closeCurrent()
+local function closeCurrent(animated: boolean?)
 	if current then
-		current:Destroy()
+		if animated then
+			UI.closeWindow(current)
+		else
+			current:Destroy()
+		end
 	end
 	current, currentName = nil, nil
 	table.clear(spinning)
 end
 
 function Panels.close()
-	closeCurrent()
+	closeCurrent(true)
 	State.audioPreview = false -- DEV audio auditions end: the area music takes over again
 end
 
@@ -68,6 +72,7 @@ local WINDOW_STYLE = {
 }
 
 local function openWindow(name: string, titleKey: string, size: Vector2, params: any?)
+	UI.windowQuiet = currentName == name -- a refresh redraws in place: no pop, no sound
 	closeCurrent()
 	local st = WINDOW_STYLE[name] or { "default", nil }
 	local w, body, title = UI.window(canvas, T(titleKey, params), size, Panels.close, st[1], st[2])

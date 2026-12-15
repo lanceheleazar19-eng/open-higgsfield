@@ -167,15 +167,26 @@ function UI.icon(parent, key: string, props): GuiObject
 	return obj
 end
 
--- Squash on press, pop on release, slight lift on hover.
+-- Squash on press, pop on release, slight lift on hover. A candy button's face also sinks onto
+-- its shadow while held, so every press feels physical.
 function UI.press(button: GuiButton)
 	local sc = button:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
 	sc.Parent = button
+	local face = button:FindFirstChild("Face") :: GuiObject?
+	local depth = button:GetAttribute("Depth") or 0
+	local function sink(on: boolean)
+		if face then
+			TweenService:Create(face, TweenInfo.new(if on then 0.05 else 0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Position = UDim2.fromOffset(0, if on then depth - 1 else 0) }):Play()
+		end
+	end
 	button.MouseButton1Down:Connect(function()
-		TweenService:Create(sc, TweenInfo.new(0.06), { Scale = 0.9 }):Play()
+		TweenService:Create(sc, TweenInfo.new(0.06), { Scale = 0.93 }):Play()
+		sink(true)
 	end)
 	local function up()
 		TweenService:Create(sc, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		sink(false)
 	end
 	button.MouseButton1Up:Connect(up)
 	button.MouseLeave:Connect(up)
@@ -185,78 +196,98 @@ function UI.press(button: GuiButton)
 			Audio.play("ui_hover", { volume = 0.5 })
 		end)
 	end
+	-- gamepad / keyboard selection gets the same lift
+	button.SelectionGained:Connect(function()
+		TweenService:Create(sc, TweenInfo.new(0.12), { Scale = 1.06 }):Play()
+	end)
+	button.SelectionLost:Connect(up)
 end
 
--- Candy button: coloured face with a light top and a dark base, black outline, drop shadow.
--- props: text, color, size, pos, anchor, z, icon, font, max, onClick, sound
+local GLOSS = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(240, 240, 240)),
+	ColorSequenceKeypoint.new(0.52, Color3.fromRGB(214, 214, 218)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(178, 178, 186)),
+})
+
+-- Candy button. The TextButton itself is invisible: it holds a dark Shadow (below), a coloured
+-- Face with a two-tone gloss and black outline, the icon and the label. (With Sibling z-ordering
+-- children always draw over their parent, so face and shadow must be siblings.)
+-- props: text, color, size, pos, anchor, z, icon, font, max, onClick, sound, radius, strokeSize, depth
 function UI.button(parent, props)
 	local color = props.color or UI.BRAND
+	local z = props.z or 3
+	local radius = props.radius or 16
+	local depth = props.depth or 5
 	local b = Instance.new("TextButton")
 	b.Text = ""
 	b.AutoButtonColor = false
-	b.BackgroundColor3 = color
+	b.BackgroundTransparency = 1
 	b.Size = props.size or UDim2.fromOffset(160, 56)
 	b.Position = props.pos or UDim2.new()
 	b.AnchorPoint = props.anchor or Vector2.new(0, 0)
-	b.ZIndex = props.z or 3
+	b.ZIndex = z
 	b.Name = props.name or "Button"
-	local radius = props.radius or 16
-	corner(b, radius)
-	stroke(b, props.strokeSize or 3, Color3.new(0, 0, 0), Enum.ApplyStrokeMode.Border)
-	local g = Instance.new("UIGradient")
-	g.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-		ColorSequenceKeypoint.new(0.48, Color3.fromRGB(235, 235, 235)),
-		ColorSequenceKeypoint.new(0.52, Color3.fromRGB(205, 205, 210)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(165, 165, 175)),
-	})
-	g.Rotation = 90
-	g.Parent = b
-	-- drop shadow (a darker copy below the button)
+	b.Selectable = true
+	b:SetAttribute("Depth", depth)
 	local shadow = Instance.new("Frame")
 	shadow.Name = "Shadow"
-	shadow.BackgroundColor3 = UI.shade(color, -0.55)
+	shadow.BackgroundColor3 = UI.shade(color, -0.6)
 	shadow.BorderSizePixel = 0
-	shadow.Size = UDim2.new(1, 0, 1, 0)
-	shadow.Position = UDim2.fromOffset(0, 5)
-	shadow.ZIndex = b.ZIndex - 1
+	shadow.Size = UDim2.fromScale(1, 1)
+	shadow.Position = UDim2.fromOffset(0, depth)
+	shadow.ZIndex = z
 	corner(shadow, radius)
 	stroke(shadow, props.strokeSize or 3, Color3.new(0, 0, 0), Enum.ApplyStrokeMode.Border)
 	shadow.Parent = b
-	-- glossy highlight
+	local face = Instance.new("Frame")
+	face.Name = "Face"
+	face.BackgroundColor3 = color
+	face.BorderSizePixel = 0
+	face.Size = UDim2.fromScale(1, 1)
+	face.ZIndex = z + 1
+	corner(face, radius)
+	stroke(face, props.strokeSize or 3, Color3.new(0, 0, 0), Enum.ApplyStrokeMode.Border)
+	local g = Instance.new("UIGradient")
+	g.Color = GLOSS
+	g.Rotation = 90
+	g.Parent = face
+	face.Parent = b
 	local gloss = Instance.new("Frame")
 	gloss.Name = "Gloss"
 	gloss.BackgroundColor3 = Color3.new(1, 1, 1)
-	gloss.BackgroundTransparency = 0.78
+	gloss.BackgroundTransparency = 0.72
 	gloss.BorderSizePixel = 0
-	gloss.Size = UDim2.new(1, -12, 0.36, 0)
-	gloss.Position = UDim2.fromOffset(6, 4)
-	gloss.ZIndex = b.ZIndex
+	gloss.Size = UDim2.new(1, -14, 0.34, 0)
+	gloss.Position = UDim2.fromOffset(7, 4)
+	gloss.ZIndex = z + 2
 	corner(gloss, math.max(4, radius - 6))
-	gloss.Parent = b
+	gloss.Parent = face
 	local labelProps = {
 		text = props.text or "",
-		size = UDim2.fromScale(0.86, 0.7),
+		size = UDim2.fromScale(0.86, 0.66),
 		pos = UDim2.fromScale(0.5, 0.5),
 		anchor = Vector2.new(0.5, 0.5),
 		font = props.font or UI.TITLE,
 		max = props.max or 40,
-		z = (props.z or 3) + 2,
+		min = props.min or 10,
+		z = z + 4,
 		name = "Label",
+		strokeSize = props.textStroke or 3,
 	}
 	if props.icon then
 		local h = (props.size and props.size.Y.Offset) or 56
-		UI.icon(b, props.icon, {
-			size = UDim2.fromOffset(h * 0.7, h * 0.7),
+		UI.icon(face, props.icon, {
+			size = UDim2.fromOffset(h * 0.72, h * 0.72),
 			pos = UDim2.new(0, 8, 0.5, 0),
 			anchor = Vector2.new(0, 0.5),
-			z = (props.z or 3) + 2,
+			z = z + 3,
 		})
-		labelProps.size = UDim2.new(1, -(h * 0.7 + 18), 0.7, 0)
-		labelProps.pos = UDim2.new(0, h * 0.7 + 12, 0.5, 0)
+		labelProps.size = UDim2.new(1, -(h * 0.72 + 20), 0.66, 0)
+		labelProps.pos = UDim2.new(0, h * 0.72 + 12, 0.5, 0)
 		labelProps.anchor = Vector2.new(0, 0.5)
 	end
-	local label = UI.text(b, labelProps)
+	local label = UI.text(face, labelProps)
 	b.Parent = parent
 	UI.press(b)
 	if props.onClick then
@@ -268,12 +299,22 @@ function UI.button(parent, props)
 	return b, label
 end
 
+-- the coloured part of a candy button (icons and extra labels go here so they sink with it)
+function UI.face(b: GuiObject): GuiObject
+	return (b:FindFirstChild("Face") :: GuiObject?) or b
+end
+
 -- Recolour a candy button (enabled/disabled states).
 function UI.setButtonColor(b: GuiObject, color: Color3)
-	b.BackgroundColor3 = color
+	local face = b:FindFirstChild("Face") :: Frame?
+	if face then
+		face.BackgroundColor3 = color
+	else
+		b.BackgroundColor3 = color
+	end
 	local sh = b:FindFirstChild("Shadow") :: Frame?
 	if sh then
-		sh.BackgroundColor3 = UI.shade(color, -0.55)
+		sh.BackgroundColor3 = UI.shade(color, -0.6)
 	end
 end
 
@@ -361,6 +402,7 @@ end
 
 -- moving shine across a button / panel (draws the eye to important actions)
 function UI.shine(obj: GuiObject, every: number?)
+	obj = UI.face(obj)
 	local holder = Instance.new("Frame")
 	holder.Name = "Shine"
 	holder.BackgroundTransparency = 1
@@ -402,6 +444,7 @@ function UI.screen(name: string, order: number?): ScreenGui
 end
 
 UI.scale = 1
+UI.windowQuiet = false
 -- A full-screen container scaled from 1280x720 (phones get a slightly larger UI for thumbs).
 function UI.canvas(gui: ScreenGui): Frame
 	local f = Instance.new("Frame")
@@ -434,90 +477,331 @@ function UI.canvas(gui: ScreenGui): Frame
 	return f
 end
 
--- Window with a themed title bar, icon and close button. Returns window, body frame, title label.
+-- Scene blur behind open windows (one shared BlurEffect, tweened).
+local blurFx: BlurEffect? = nil
+function UI.blur(on: boolean)
+	local Lighting = game:GetService("Lighting")
+	if not blurFx or not blurFx.Parent then
+		local b = Instance.new("BlurEffect")
+		b.Name = "UIBlur"
+		b.Size = 0
+		b.Parent = Lighting
+		blurFx = b
+	end
+	TweenService:Create(blurFx :: BlurEffect, TweenInfo.new(0.25, Enum.EasingStyle.Quad), { Size = if on then 14 else 0 }):Play()
+end
+
+-- Decorative pattern (diamonds and sparkles in white) for coloured panels: the "dimensional"
+-- motif of the brand. Cheap: a few dozen small frames, clipped to the panel.
+function UI.pattern(parent: GuiObject, props)
+	props = props or {}
+	local holder = Instance.new("Frame")
+	holder.Name = "Pattern"
+	holder.BackgroundTransparency = 1
+	holder.ClipsDescendants = true
+	holder.Size = props.size or UDim2.new(1, -16, 1, -16)
+	holder.Position = props.pos or UDim2.fromOffset(8, 8)
+	holder.ZIndex = props.z or (parent.ZIndex + 1)
+	holder.Parent = parent
+	local step = props.step or 84
+	local w, h = props.w or 1280, props.h or 720
+	local tr = props.transparency or 0.86
+	local col = props.color or Color3.new(1, 1, 1)
+	local n = 0
+	for row = 0, math.ceil(h / step) do
+		for c = 0, math.ceil(w / step) do
+			n += 1
+			local big = (row + c) % 3 == 0
+			local d = Instance.new("Frame")
+			d.BorderSizePixel = 0
+			d.BackgroundColor3 = col
+			d.BackgroundTransparency = if big then tr else tr + 0.04
+			d.Rotation = 45
+			local sz = if big then 16 else 8
+			d.Size = UDim2.fromOffset(sz, sz)
+			d.AnchorPoint = Vector2.new(0.5, 0.5)
+			d.Position = UDim2.fromOffset(c * step + (row % 2) * step / 2, row * step + 20)
+			d.ZIndex = holder.ZIndex
+			if not big then
+				corner(d, 2)
+			end
+			d.Parent = holder
+		end
+	end
+	return holder
+end
+
+-- Window: thick black outline, white rim, vivid themed body with the brand pattern, ribbon
+-- header with a big icon bubble and a round close button. Opens with a pop and blurs the scene.
+-- Returns window, body frame, title label.
 function UI.window(parent, titleText: string, size: Vector2, onClose, theme: string?, iconKey: string?)
 	local color = UI.THEME[theme or "default"] or UI.THEME.default
 	-- never larger than the screen (phones)
 	local avail = parent.AbsoluteSize / math.max(UI.scale, 0.01)
 	local w0 = math.min(size.X, math.max(avail.X - 24, 320))
-	local h0 = math.min(size.Y, math.max(avail.Y - 24, 260))
+	local h0 = math.min(size.Y, math.max(avail.Y - 40, 260))
 	local w = UI.frame(parent, {
 		size = UDim2.fromOffset(w0, h0),
-		pos = UDim2.fromScale(0.5, 0.52),
+		pos = UDim2.fromScale(0.5, 0.53),
 		anchor = Vector2.new(0.5, 0.5),
-		color = UI.PANEL,
-		radius = 24,
-		strokeSize = 4,
+		color = color,
+		radius = 26,
+		strokeSize = 5,
 		z = 10,
 		name = "Window",
 	})
-	UI.gradient(w, Color3.fromRGB(58, 50, 100), Color3.fromRGB(34, 29, 62))
-	-- coloured rim
+	UI.gradient(w, UI.shade(color, -0.12), UI.shade(color, -0.5))
+	UI.pattern(w, { z = 10, w = w0, h = h0 })
+	-- white inner rim
 	local rim = UI.frame(w, {
-		size = UDim2.new(1, -8, 1, -8),
-		pos = UDim2.fromOffset(4, 4),
-		color = color,
+		size = UDim2.new(1, -10, 1, -10),
+		pos = UDim2.fromOffset(5, 5),
 		transparency = 1,
-		radius = 20,
+		radius = 22,
 		strokeSize = 3,
-		strokeColor = UI.shade(color, -0.1),
+		strokeColor = Color3.new(1, 1, 1),
 		z = 10,
 		name = "Rim",
 	})
 	rim.BackgroundTransparency = 1
+	(rim:FindFirstChildOfClass("UIStroke") :: UIStroke).Transparency = 0.35
+	-- ribbon header
 	local head = UI.frame(w, {
-		size = UDim2.new(1, 0, 0, 68),
+		size = UDim2.new(1, -24, 0, 70),
+		pos = UDim2.fromOffset(12, 10),
 		color = color,
-		radius = 24,
-		stroke = false,
+		radius = 18,
+		strokeSize = 4,
 		z = 11,
 		name = "Head",
 	})
-	UI.gradient(head, UI.shade(color, 0.25), UI.shade(color, -0.2))
-	local x0 = 22
+	UI.gradient(head, UI.shade(color, 0.35), UI.shade(color, -0.15))
+	local hg = UI.frame(head, { size = UDim2.new(1, -16, 0.42, 0), pos = UDim2.fromOffset(8, 4), color = Color3.new(1, 1, 1), transparency = 0.75, radius = 10, stroke = false, z = 11 })
+	hg.Name = "Gloss"
+	local x0 = 24
 	if iconKey then
-		local bubble = UI.frame(head, {
-			size = UDim2.fromOffset(78, 78),
-			pos = UDim2.fromOffset(-8, -14),
+		local bubble = UI.frame(w, {
+			size = UDim2.fromOffset(96, 96),
+			pos = UDim2.fromOffset(-14, -18),
 			color = Color3.new(1, 1, 1),
-			radius = 39,
-			strokeSize = 4,
-			z = 12,
+			radius = 48,
+			strokeSize = 5,
+			z = 13,
+			name = "IconBubble",
 		})
-		UI.gradient(bubble, Color3.new(1, 1, 1), UI.shade(color, 0.55))
-		UI.icon(bubble, iconKey, { size = UDim2.fromOffset(56, 56), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 13 })
-		x0 = 82
+		UI.gradient(bubble, Color3.new(1, 1, 1), UI.shade(color, 0.45))
+		UI.icon(bubble, iconKey, { size = UDim2.fromOffset(70, 70), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 14 })
+		bubble.Rotation = -6
+		x0 = 92
 	end
 	local title = UI.text(head, {
 		text = titleText,
 		font = UI.TITLE,
-		size = UDim2.new(1, -(x0 + 80), 0, 46),
-		pos = UDim2.fromOffset(x0, 11),
+		size = UDim2.new(1, -(x0 + 84), 0, 52),
+		pos = UDim2.fromOffset(x0, 10),
 		alignX = Enum.TextXAlignment.Left,
 		z = 12,
-		max = 40,
-		strokeSize = 4,
+		max = 48,
+		strokeSize = 5,
 	})
-	UI.button(head, {
+	UI.button(w, {
 		text = "X",
-		size = UDim2.fromOffset(54, 54),
-		pos = UDim2.new(1, -64, 0, 6),
+		size = UDim2.fromOffset(62, 62),
+		pos = UDim2.new(1, 14, 0, -16),
+		anchor = Vector2.new(1, 0),
 		color = UI.RED,
-		radius = 27,
-		z = 12,
+		radius = 31,
+		strokeSize = 4,
+		max = 36,
+		z = 14,
 		sound = "ui_close",
+		name = "Close",
 		onClick = onClose,
 	})
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
-	body.Position = UDim2.fromOffset(18, 80)
-	body.Size = UDim2.new(1, -36, 1, -94)
+	body.Position = UDim2.fromOffset(22, 92)
+	body.Size = UDim2.new(1, -44, 1, -108)
 	body.ZIndex = 11
 	body.Parent = w
-	UI.pop(w, 0.6)
-	Audio.play("ui_open", { volume = 0.6 })
+	UI.blur(true)
+	if not UI.windowQuiet then
+		UI.pop(w, 0.82)
+		Audio.play("ui_open", { volume = 0.6 })
+	end
+	UI.windowQuiet = false
 	return w, body, title
+end
+
+-- Close a window with a quick shrink, then destroy it.
+function UI.closeWindow(w: GuiObject?)
+	UI.blur(false)
+	if not w or not w.Parent then
+		return
+	end
+	local sc = w:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+	sc.Parent = w
+	TweenService:Create(sc, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.85 }):Play()
+	w.Name = "Closing"
+	task.delay(0.12, function()
+		w:Destroy()
+	end)
+end
+
+-- Row of tabs (candy buttons). onSelect(id) fires on click; returns setter(id) to mark one active.
+function UI.tabs(parent, props)
+	local holder = Instance.new("Frame")
+	holder.Name = "Tabs"
+	holder.BackgroundTransparency = 1
+	holder.Size = props.size or UDim2.new(1, 0, 0, 52)
+	holder.Position = props.pos or UDim2.new()
+	holder.ZIndex = props.z or 12
+	holder.Parent = parent
+	local l = Instance.new("UIListLayout")
+	l.FillDirection = Enum.FillDirection.Horizontal
+	l.Padding = UDim.new(0, 10)
+	l.SortOrder = Enum.SortOrder.LayoutOrder
+	l.Parent = holder
+	local on = props.color or UI.GOLD
+	local off = Color3.fromRGB(70, 64, 110)
+	local buttons = {}
+	local function set(id)
+		for k, b in buttons do
+			UI.setButtonColor(b, if k == id then on else off)
+			local face = UI.face(b)
+			face.Position = UDim2.fromOffset(0, if k == id then 2 else 0)
+		end
+	end
+	local width = props.width or 170
+	for i, t in props.tabs do
+		local b = UI.button(holder, {
+			text = t.text,
+			icon = t.icon,
+			size = UDim2.fromOffset(width, (props.size and props.size.Y.Offset or 52) - 6),
+			color = off,
+			radius = 16,
+			max = props.max or 26,
+			z = holder.ZIndex,
+			sound = "ui_tab",
+			onClick = function()
+				set(t.id)
+				props.onSelect(t.id)
+			end,
+		})
+		b.LayoutOrder = i
+		buttons[t.id] = b
+	end
+	if props.selected then
+		set(props.selected)
+	end
+	return holder, set, buttons
+end
+
+-- On/off switch. onChange(on) after each click; returns frame and setter.
+function UI.toggle(parent, props)
+	local value = props.value == true
+	local b = Instance.new("TextButton")
+	b.Text = ""
+	b.AutoButtonColor = false
+	b.Size = props.size or UDim2.fromOffset(110, 46)
+	b.Position = props.pos or UDim2.new()
+	b.AnchorPoint = props.anchor or Vector2.new(0, 0)
+	b.ZIndex = props.z or 13
+	b.Name = "Toggle"
+	corner(b, 23)
+	stroke(b, 3, Color3.new(0, 0, 0), Enum.ApplyStrokeMode.Border)
+	b.Parent = parent
+	local knob = Instance.new("Frame")
+	knob.Size = UDim2.new(0.5, -4, 1, -8)
+	knob.AnchorPoint = Vector2.new(0, 0.5)
+	knob.BackgroundColor3 = Color3.new(1, 1, 1)
+	knob.ZIndex = b.ZIndex + 1
+	corner(knob, 19)
+	stroke(knob, 3, Color3.new(0, 0, 0), Enum.ApplyStrokeMode.Border)
+	knob.Parent = b
+	local word = UI.text(b, { text = "", font = UI.TITLE, size = UDim2.new(0.5, -6, 0.7, 0), anchor = Vector2.new(0, 0.5), max = 22, z = b.ZIndex + 1 })
+	local function show(animate: boolean)
+		b.BackgroundColor3 = if value then UI.GREEN else Color3.fromRGB(120, 116, 140)
+		local kp = UDim2.new(if value then 0.5 else 0, 4, 0.5, 0)
+		if animate then
+			UI.tween(knob, 0.15, { Position = kp }, Enum.EasingStyle.Back)
+		else
+			knob.Position = kp
+		end
+		word.Text = if value then (props.onText or "ON") else (props.offText or "OFF")
+		word.Position = UDim2.new(if value then 0 else 0.5, if value then 6 else 0, 0.5, 0)
+	end
+	show(false)
+	UI.press(b)
+	b.Activated:Connect(function()
+		value = not value
+		Audio.play("ui_tab", { volume = 0.6 })
+		show(true)
+		if props.onChange then
+			props.onChange(value)
+		end
+	end)
+	return b, function(v: boolean)
+		value = v
+		show(false)
+	end
+end
+
+-- Stat chip: icon in a white bubble + big number + small caption, on a coloured pill.
+function UI.statChip(parent, props)
+	local color = props.color or UI.BRAND
+	local h = props.height or 60
+	local f = UI.frame(parent, {
+		size = props.size or UDim2.fromOffset(240, h),
+		pos = props.pos,
+		anchor = props.anchor,
+		color = color,
+		radius = h // 2,
+		strokeSize = 4,
+		z = props.z or 2,
+		name = props.name or "StatChip",
+	})
+	UI.gradient(f, UI.shade(color, 0.22), UI.shade(color, -0.28))
+	local z = f.ZIndex
+	local bubble = UI.frame(f, {
+		size = UDim2.fromOffset(h + 10, h + 10),
+		pos = UDim2.new(0, -12, 0.5, 0),
+		anchor = Vector2.new(0, 0.5),
+		color = Color3.new(1, 1, 1),
+		radius = (h + 10) // 2,
+		strokeSize = 4,
+		z = z + 1,
+		name = "Bubble",
+	})
+	UI.gradient(bubble, Color3.new(1, 1, 1), UI.shade(color, 0.55))
+	UI.icon(bubble, props.icon, { size = UDim2.fromScale(0.78, 0.78), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = z + 2 })
+	local hasSub = props.sub ~= false
+	local big = UI.text(f, {
+		text = props.text or "0",
+		font = UI.TITLE,
+		size = UDim2.new(1, -(h + 14), if hasSub then 0.62 else 0.8, 0),
+		pos = UDim2.new(0, h + 6, if hasSub then 0.06 else 0.1, 0),
+		alignX = Enum.TextXAlignment.Left,
+		max = props.max or 40,
+		strokeSize = 4,
+		z = z + 1,
+		name = "Value",
+	})
+	local small = nil
+	if hasSub then
+		small = UI.text(f, {
+			text = "",
+			size = UDim2.new(1, -(h + 14), 0.3, 0),
+			pos = UDim2.new(0, h + 8, 0.64, 0),
+			alignX = Enum.TextXAlignment.Left,
+			max = props.subMax or 20,
+			strokeSize = 3,
+			z = z + 1,
+			name = "Sub",
+		})
+	end
+	return f, big, small, bubble
 end
 
 -- Horizontal progress bar with label; returns bar frame and setter(fraction, text)

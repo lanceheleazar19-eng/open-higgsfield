@@ -521,7 +521,7 @@ local function begin(stationName: string, station: BasePart)
 	gui.combo.Text = ""
 	local style = EQ_STYLE[r.equipment] or EQ_STYLE.PullupBar
 	UI.setButtonColor(gui.core, style.color)
-	local coreLabel = gui.core:FindFirstChild("Label") :: TextLabel?
+	local coreLabel = UI.face(gui.core):FindFirstChild("Label") :: TextLabel?
 	if coreLabel then
 		coreLabel.Text = style.icon
 	end
