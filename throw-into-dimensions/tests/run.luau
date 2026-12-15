@@ -254,7 +254,7 @@ do
 			both(k .. "_" .. id)
 		end
 	end
-	check("42 achievements", #Progress.Achievements == 42, #Progress.Achievements)
+	check("48 achievements", #Progress.Achievements == 48, #Progress.Achievements)
 	-- every cosmetic except the defaults can be earned
 	for _, id in Progress.TrailOrder do
 		check("trail earnable " .. id, id == "Default" or unlockSeen["trail" .. id] == true)

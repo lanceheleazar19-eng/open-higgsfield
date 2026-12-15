@@ -59,6 +59,18 @@ local function discovered(d): number
 	return n
 end
 
+-- species of one dimension found (Buccaneer Seas bestiary goals)
+local function discoveredIn(d, dim: number): number
+	local n = 0
+	for species in d.bestiary or {} do
+		local c = Config.CreatureById[species]
+		if c and c.dim == dim then
+			n += 1
+		end
+	end
+	return n
+end
+
 -- bestiary entries: each species found + each size and mutation recorded for it (11 per species)
 local function entries(d): number
 	local n = 0
@@ -135,6 +147,15 @@ Progress.metrics = {
 		return d.strength or 0
 	end,
 	discovered = discovered,
+	seasDiscovered = function(d)
+		return discoveredIn(d, 2)
+	end,
+	unlocked = function(d)
+		return d.unlocked or 1
+	end,
+	anchorHoist = function(d)
+		return if d.equipment and d.equipment.AnchorHoist ~= nil then 1 else 0
+	end,
 	entries = entries,
 	bullseyes = function(d)
 		return (d.stats and d.stats.bullseyes) or 0
@@ -269,7 +290,7 @@ function Progress.pickDaily(day: number, userId: number, level: number, reach: n
 	return out
 end
 
--- ---------------------------------------------------------------- achievements (42)
+-- ---------------------------------------------------------------- achievements (48)
 -- Collection (bestiary entries) and skill (PERFECT launches) give long-term goals that do not
 -- depend on luck alone; targets checked with tools/economy/sim.py (collection report).
 -- unlock = cosmetic { kind = "trail" | "color" | "title", id }
@@ -316,6 +337,13 @@ Progress.Achievements = {
 	{ id = "a_income100", metric = "perSec", target = 100, ether = 3000, unlock = { kind = "plot", id = "Lagoon" } },
 	{ id = "a_income1000", metric = "perSec", target = 1000, ether = 25000, unlock = { kind = "color", id = "Void" } },
 	{ id = "a_slots12", metric = "slots", target = 12, ether = 10000, unlock = { kind = "title", id = "Keeper" } },
+	-- Buccaneer Seas: sailing in, its training, its depths and its full bestiary (x15 economy)
+	{ id = "a_seas_key", metric = "unlocked", target = 2, ether = 15000, unlock = { kind = "plot", id = "Reef" } },
+	{ id = "a_seas_hoist", metric = "anchorHoist", target = 1, ether = 30000, unlock = { kind = "color", id = "Driftwood" } },
+	{ id = "a_seas_disc5", metric = "seasDiscovered", target = 5, ether = 60000, unlock = { kind = "trail", id = "Tide" } },
+	{ id = "a_seas_eye", metric = "bestDistance", target = 5000, ether = 120000, unlock = { kind = "color", id = "Abyss" } },
+	{ id = "a_seas_storm", metric = "bestDistance", target = 6000, ether = 250000, unlock = { kind = "title", id = "StormBreaker" } },
+	{ id = "a_seas_disc10", metric = "seasDiscovered", target = 10, ether = 600000, unlock = { kind = "title", id = "Buccaneer" } },
 }
 Progress.AchievementById = {}
 for i, a in Progress.Achievements do
@@ -332,8 +360,9 @@ Progress.Trails = {
 	Spark = { colors = { { 255, 255, 255 }, { 60, 255, 220 } }, width = 1.1, particles = "spark" },
 	Aurora = { colors = { { 120, 255, 220 }, { 180, 100, 255 } }, width = 1.6, particles = "aurora" },
 	Glitch = { colors = { { 60, 255, 220 }, { 255, 40, 200 } }, width = 1.5, particles = "glitch" },
+	Tide = { colors = { { 235, 252, 255 }, { 30, 190, 220 } }, width = 1.5, particles = "foam" },
 }
-Progress.TrailOrder = { "Default", "Ember", "Comet", "Golden", "Spark", "Aurora", "Glitch" }
+Progress.TrailOrder = { "Default", "Ember", "Comet", "Golden", "Spark", "Aurora", "Glitch", "Tide" }
 
 -- capsule paint: nil colour = the capsule's own colour; Rainbow cycles hue
 Progress.Colors = {
@@ -345,10 +374,12 @@ Progress.Colors = {
 	Negative = { 30, 30, 40 },
 	Rainbow = "rainbow",
 	Void = { 90, 20, 130 },
+	Driftwood = { 156, 107, 62 },
+	Abyss = { 16, 60, 110 },
 }
-Progress.ColorOrder = { "Default", "Jungle", "Lava", "Gold", "Ghost", "Negative", "Rainbow", "Void" }
+Progress.ColorOrder = { "Default", "Jungle", "Lava", "Gold", "Ghost", "Negative", "Rainbow", "Void", "Driftwood", "Abyss" }
 
-Progress.Titles = { "Rookie", "Sharpshooter", "Ace", "Marksman", "Collector", "Naturalist", "GiantTamer", "Titan", "Frenzied", "Keeper", "Archivist", "BarrierBreaker" }
+Progress.Titles = { "Rookie", "Sharpshooter", "Ace", "Marksman", "Collector", "Naturalist", "GiantTamer", "Titan", "Frenzied", "Keeper", "Archivist", "BarrierBreaker", "StormBreaker", "Buccaneer" }
 
 -- plot ground themes: two lawn stripes and the glowing rim
 Progress.PlotThemes = {
@@ -358,8 +389,10 @@ Progress.PlotThemes = {
 	Frost = { a = { 232, 246, 255 }, b = { 212, 234, 252 }, rim = { 120, 200, 255 } },
 	Lagoon = { a = { 96, 216, 192 }, b = { 76, 200, 176 }, rim = { 40, 140, 255 } },
 	Ember = { a = { 96, 76, 74 }, b = { 80, 62, 60 }, rim = { 255, 110, 30 } },
+	-- sand and shallow-water stripes, a gold rim and pirate dressing (a chest of gold, a cannon, barrels)
+	Reef = { a = { 238, 214, 150 }, b = { 80, 206, 200 }, rim = { 255, 201, 60 }, pirate = true },
 }
-Progress.PlotOrder = { "Meadow", "Blossom", "Dunes", "Frost", "Lagoon", "Ember" }
+Progress.PlotOrder = { "Meadow", "Blossom", "Dunes", "Frost", "Lagoon", "Ember", "Reef" }
 
 function Progress.defaultCosmetics()
 	return {

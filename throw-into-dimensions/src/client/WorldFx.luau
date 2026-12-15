@@ -28,6 +28,7 @@ WorldFx.wheelAngle = 0
 function WorldFx.lightning() end
 
 local animated = {}
+local seasFolder: Instance? = nil -- World/Seas (kept here while hidden)
 
 function WorldFx.marker(name: string): BasePart?
 	return WorldFx.markers and WorldFx.markers:FindFirstChild(name) :: BasePart?
@@ -247,6 +248,61 @@ end
 
 -- Plot themes (earned in Style): each plot's lawn stripes and glowing rim take its owner's theme.
 local PLOT_KEYS = { ["72E24A"] = "a", ["5CD63A"] = "b", ["39E6FF"] = "rim" }
+-- the Pirate Reef theme dresses the two free corners by the gate with sea props cloned from the
+-- Buccaneer Seas course (a chest with a pile of gold, a cannon and barrels)
+local PIRATE = { { "ChestOpen", -1, 1.2, 200 }, { "GoldPile1", -1, 0.9, 0, 3.5 }, { "Cannon", 1, 1.1, 90 }, { "Barrel", 1, 1, 0, 4 } }
+local plotDecor: { [number]: Model } = {}
+local function seaProp(name: string): Model?
+	local seas = seasFolder
+	if not seas then
+		return nil
+	end
+	for _, d in seas:GetDescendants() do
+		if d:IsA("Model") and d.Name == name then
+			return d
+		end
+	end
+	return nil
+end
+local function pirateDecor(n: number, on: boolean)
+	local had = plotDecor[n]
+	if not on then
+		if had then
+			had:Destroy()
+			plotDecor[n] = nil
+		end
+		return
+	end
+	if had then
+		return
+	end
+	local mk = WorldFx.marker("Plot" .. n)
+	if not mk then
+		return
+	end
+	local c = mk.Position
+	local half = ((mk:GetAttribute("size") :: number?) or 44) / 2
+	local side = if c.X >= 0 then 1 else -1
+	local holder = Instance.new("Model")
+	holder.Name = "PirateDecor"
+	for _, e in PIRATE do
+		local src = seaProp(e[1])
+		if src then
+			local m = src:Clone()
+			pcall(function()
+				m:ScaleTo(e[3])
+			end)
+			local x = c.X - side * (half - 5 - (e[5] or 0))
+			local z = c.Z + e[2] * (half - 6)
+			m:PivotTo(CFrame.new(x, c.Y, z) * CFrame.Angles(0, math.rad(e[4]), 0))
+			local cf, size = m:GetBoundingBox()
+			m:PivotTo(m:GetPivot() + Vector3.new(0, c.Y + size.Y / 2 - cf.Position.Y, 0))
+			m.Parent = holder
+		end
+	end
+	holder.Parent = WorldFx.fxFolder
+	plotDecor[n] = holder
+end
 local function plotThemes()
 	local lobby = WorldFx.folder and WorldFx.folder:FindFirstChild("Lobby")
 	local plotsF = lobby and lobby:FindFirstChild("Plots")
@@ -264,6 +320,7 @@ local function plotThemes()
 		local f = plotsF:FindFirstChild("Plot" .. n)
 		if f then
 			local th = themes[n] or Progress.PlotThemes.Meadow
+			pirateDecor(n, th.pirate == true)
 			for _, d in f:GetDescendants() do
 				if d:IsA("BasePart") then
 					local key = d:GetAttribute("PlotKey")
@@ -299,6 +356,26 @@ function WorldFx.dress(cap: Model, trailId: string?, colorId: string?)
 		trail.Color = ColorSequence.new(rgb(tdef.colors[1]), rgb(tdef.colors[2]))
 		trail.WidthScale = NumberSequence.new(1.3 * tdef.width, 0.1)
 		trail.Lifetime = 0.7 + (tdef.width - 1) * 0.6
+	end
+	-- the Tide trail leaves foam and spray behind the capsule
+	local oldFx = root:FindFirstChild("TrailFoam")
+	if oldFx then
+		oldFx:Destroy()
+	end
+	if tdef and tdef.particles == "foam" then
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "TrailFoam"
+		pe.Rate = 40
+		pe.Lifetime = NumberRange.new(0.5, 0.9)
+		pe.Speed = NumberRange.new(1, 3)
+		pe.SpreadAngle = Vector2.new(40, 40)
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0.1) })
+		pe.Transparency = NumberSequence.new(0.2, 1)
+		pe.Color = ColorSequence.new(Color3.fromRGB(240, 252, 255), Color3.fromRGB(80, 210, 235))
+		pe.Acceleration = Vector3.new(0, -14, 0)
+		pe.Drag = 1
+		pe.LightEmission = 0.3
+		pe.Parent = root
 	end
 	local old = cap:FindFirstChild("Paint")
 	if old then
@@ -480,7 +557,6 @@ end
 -- thousand studs of islands, ships and coral that a player in Primordial Isle never sees. While it is
 -- there the coral wheel turns, the whirlpool rings spin, lightning flashes in the storm over the Eye,
 -- and reef fish, rays and parrots move about the markers placed by tools/world/seas.py.
-local seasFolder: Instance? = nil
 local seasOn = true
 local seasLife: { { model: Model, motors: { [string]: Motor6D }, kind: string, c: Vector3, r: number, ph: number, h: number } } = {}
 
