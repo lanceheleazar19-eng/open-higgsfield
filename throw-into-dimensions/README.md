@@ -93,11 +93,26 @@ La v0.3 aprobada sigue intacta en la rama `claude/kind-sagan-ixgiys`.
 - **Buccaneer Seas (sin integrar):** 10 criaturas vóxel (`tools/voxel/creatures_d2.py`), una vista previa en `previews/d2-buccaneer-criaturas.png` y la estructura del mapa (`tools/world/d2_buccaneer_layout.py`).
 - **Corrección:** una pequeña fuga de memoria en el servidor (el limitador de la tienda no se limpiaba al salir un jugador).
 
+**Qué comprobar en Studio de esta rama:**
+
+1. **Instalaciones del lobby:**
+   - Comprueba que los materiales (arenisca, teja, yeso) se ven bien.
+   - Comprueba que el mostrador del Capsule Lab y las 6 cápsulas quedan apoyados sobre los pedestales nuevos.
+   - Comprueba que nadie se queda atascado en los bordillos de los caminos y las parcelas.
+2. **Animaciones de las criaturas raras:**
+   - DEV → revelación de Thunderhorn, Prismaback, Volcanorex y Brontowhisper.
+   - Espera unos 10 s en reposo para ver su gesto propio.
+3. **Copias ligeras de las parcelas:**
+   - Aléjate más de 85 studs de una parcela con criaturas.
+   - Deben cambiar a la copia ligera sin saltar de sitio y volver al acercarte.
+4. **Marcador MEJOR PUNTERÍA:** consigue 2 dianas seguidas y comprueba que apareces en él.
+5. **Música:** vuelve a subir `TID_Music.ogg` y escucha el lobby completo (2 min 12 s).
+
 ## 1. Abrirlo en Roblox Studio
 
 1. Descarga **`build/ThrowIntoDimensions.rbxl`** del repositorio.
 2. Haz doble clic en el archivo, o en Studio ve a *File → Open from File…* y elígelo.
-3. El mundo ya está dentro del archivo, unas 45 800 piezas: lo ves **sin pulsar Play**.
+3. El mundo ya está dentro del archivo, unas 36 700 piezas: lo ves **sin pulsar Play**.
 4. Pulsa **Play (F5)**. El agua se rellena con *Terrain* al empezar, **por eso no se ve en modo edición**.
 
 **Guardado:** solo funciona si el juego está publicado y tiene activado *Game Settings → Security → Enable Studio Access to API Services*. Sin eso se juega igual, pero el progreso se reinicia. Lo que cambies con el panel DEV no se guarda nunca.
