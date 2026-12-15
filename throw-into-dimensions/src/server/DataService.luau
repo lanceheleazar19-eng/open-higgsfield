@@ -44,7 +44,7 @@ function DataService.default()
 		bestDistance = 0,
 		reps = 0,
 		bestiary = {}, -- [species] = { count, bestMetres, sizes = {[id]=true}, mutations = {[id]=true} }
-		settings = { lang = "auto", skipRepeats = true, autoPlace = true, musicVol = 0.8, sfxVol = 1, ambVol = 0.7, shake = true, reduceFlashes = false, muteAll = false },
+		settings = { lang = "auto", skipRepeats = true, autoPlace = true, musicVol = 0.8, sfxVol = 1, ambVol = 0.7, shake = true, reduceFlashes = false, muteAll = false, quality = "high", particles = true, cinematic = true },
 		lastSeen = 0,
 	}
 end

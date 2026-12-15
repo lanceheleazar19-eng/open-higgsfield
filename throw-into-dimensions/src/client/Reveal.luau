@@ -337,7 +337,7 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	local seenBefore = not c.isNew
 	local quick = profile and profile.settings and profile.settings.skipRepeats and seenBefore and tier <= 2 and c.size == "Normal" and c.mutation == "None"
 	local canSkip = seenBefore or tier <= 2
-	speedUp = if quick then 3 else 1
+	speedUp = if quick then 3 elseif not UI.cinematic then 1.6 else 1
 	skipping = false
 	local isAnomaly = c.rarity == "Anomaly"
 
@@ -681,7 +681,7 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	nameL.TextColor3 = rarityColor:Lerp(Color3.new(1, 1, 1), 0.25)
 	UI.punch(nameL, 0.35)
 	-- rarity stamp
-	local stamp = slam(rdef.shape .. " " .. string.upper(T("rarity_" .. c.rarity)) .. "!", rarityColor, 0.3, if tier >= 5 then 110 else 84, true, 1.2)
+	local stamp = slam(rdef.shape .. " " .. T("rarity_" .. c.rarity) .. "!", rarityColor, 0.3, if tier >= 5 then 110 else 84, true, 1.2)
 	stamp.ZIndex = 72
 	if result.creature.pity then
 		slam(T("pity_hit"), UI.GOLD, 0.42, 48, false, 1.2)
@@ -749,7 +749,7 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 				break
 			end
 			local targetShow = s0 + (finalShow - s0) * (k / #list)
-			slam(string.upper(T("size_" .. sid)) .. "!", SIZE_COLORS[sid], 0.62, 70 + k * 10, k % 2 == 1, 0.55)
+			slam(T("size_" .. sid) .. "!", SIZE_COLORS[sid], 0.62, 70 + k * 10, k % 2 == 1, 0.55)
 			Audio.play("size_step", { pitch = 1.15 - k * 0.08 })
 			CameraRig.shake(0.3 + k * 0.15, 0.3)
 			ring(STAGE + Vector3.new(0, 0.5, 0), SIZE_COLORS[sid], 6, 50 + k * 10, 0.5)
@@ -796,7 +796,7 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 		Audio.play("mutation_land")
 		flash(MUT_COLORS[c.mutation] or Color3.new(1, 1, 1), 0.4)
 		burst(STAGE + Vector3.new(0, presentH * scaleNow / s0 * 0.5, 0), MUT_COLORS[c.mutation] or Color3.new(1, 1, 1), 50, 18, 0.9)
-		slam(string.upper(T("mut_" .. c.mutation)) .. " ×" .. tostring(c.mutationMult), MUT_COLORS[c.mutation] or UI.GOLD, 0.5, 80, false, 1)
+		slam(T("mut_" .. c.mutation) .. " ×" .. tostring(c.mutationMult), MUT_COLORS[c.mutation] or UI.GOLD, 0.5, 80, false, 1)
 		wait(0.6)
 	end
 
@@ -813,11 +813,11 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	-- result card: NAME (rarity colour) / RARITY · SIZE / +Ether/s (green) / height
 	local y0 = 0.68
 	if c.mutation ~= "None" then
-		UI.text(panel, { text = string.upper(T("mut_" .. c.mutation)), font = UI.TITLE, size = UDim2.fromOffset(600, 44), pos = UDim2.new(0.5, 0, y0 - 0.1, 0), anchor = Vector2.new(0.5, 0.5), color = MUT_COLORS[c.mutation] or UI.GOLD, max = 44, strokeSize = 5, z = 63 })
+		UI.text(panel, { text = T("mut_" .. c.mutation), font = UI.TITLE, size = UDim2.fromOffset(600, 44), pos = UDim2.new(0.5, 0, y0 - 0.1, 0), anchor = Vector2.new(0.5, 0.5), color = MUT_COLORS[c.mutation] or UI.GOLD, max = 44, strokeSize = 5, z = 63 })
 	end
-	local big = UI.text(panel, { text = string.upper(c.species), font = UI.TITLE, size = UDim2.fromOffset(1100, 100), pos = UDim2.new(0.5, 0, y0, 0), anchor = Vector2.new(0.5, 0.5), color = rarityColor:Lerp(Color3.new(1, 1, 1), 0.15), max = 100, strokeSize = 8, z = 63 })
+	local big = UI.text(panel, { text = c.species, font = UI.TITLE, size = UDim2.fromOffset(1100, 100), pos = UDim2.new(0.5, 0, y0, 0), anchor = Vector2.new(0.5, 0.5), color = rarityColor:Lerp(Color3.new(1, 1, 1), 0.15), max = 100, strokeSize = 8, z = 63 })
 	UI.pop(big, 0.5)
-	local line2 = string.upper(T("rarity_" .. c.rarity)) .. (if c.size ~= "Normal" then " · " .. string.upper(T("size_" .. c.size)) else "")
+	local line2 = T("rarity_" .. c.rarity) .. (if c.size ~= "Normal" then " · " .. T("size_" .. c.size) else "")
 	UI.text(panel, { text = line2, font = UI.TITLE, size = UDim2.fromOffset(900, 46), pos = UDim2.new(0.5, 0, y0 + 0.085, 0), anchor = Vector2.new(0.5, 0.5), max = 46, strokeSize = 5, z = 63 })
 	local inc = UI.text(panel, {
 		text = T("income_card", { v = Loc.short(c.income) }),

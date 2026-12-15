@@ -13,7 +13,18 @@ local IconAtlas = require(Shared.IconAtlas)
 local UI = {}
 
 UI.FONT = Enum.Font.FredokaOne
-UI.TITLE = Enum.Font.LuckiestGuy
+UI.TITLE = Enum.Font.FredokaOne
+-- v0.4.1 type scale (1280x720 design space): one rounded heavy face, mixed case, white with a black
+-- outline; importance is carried by size and outline weight, never by shouting in capitals.
+UI.TYPE = {
+	display = 104, -- reveal name, flight luck multiplier
+	hero = 72, -- big numbers: Ether, distance, combo
+	h1 = 52, -- window titles, banners
+	h2 = 38, -- card titles, primary buttons
+	h3 = 30, -- secondary buttons, list rows
+	body = 24, -- descriptions
+	small = 20, -- captions, hints
+}
 UI.BRAND = Color3.fromRGB(123, 92, 255)
 UI.CYAN = Color3.fromRGB(41, 224, 255)
 UI.GOLD = Color3.fromRGB(255, 201, 60)
@@ -105,12 +116,15 @@ function UI.text(parent, props)
 	l.ZIndex = props.z or 2
 	l.Name = props.name or "Text"
 	l.TextWrapped = props.wrap == true
+	local maxSize = props.max or 100
 	if props.stroke ~= false then
-		stroke(l, props.strokeSize or 3, props.strokeColor)
+		-- the outline grows with the text so big numbers keep the chunky sticker look
+		local auto = if maxSize >= 80 then 6 elseif maxSize >= 50 then 5 elseif maxSize >= 30 then 4 else 3
+		stroke(l, props.strokeSize or auto, props.strokeColor)
 	end
 	local c = Instance.new("UITextSizeConstraint")
-	c.MaxTextSize = props.max or 100
-	c.MinTextSize = props.min or 8
+	c.MaxTextSize = maxSize
+	c.MinTextSize = props.min or 14
 	c.Parent = l
 	l.Parent = parent
 	return l
@@ -265,15 +279,15 @@ function UI.button(parent, props)
 	gloss.Parent = face
 	local labelProps = {
 		text = props.text or "",
-		size = UDim2.fromScale(0.86, 0.66),
+		size = UDim2.fromScale(0.9, 0.76),
 		pos = UDim2.fromScale(0.5, 0.5),
 		anchor = Vector2.new(0.5, 0.5),
 		font = props.font or UI.TITLE,
-		max = props.max or 40,
-		min = props.min or 10,
+		max = props.max or 56,
+		min = props.min or 16,
 		z = z + 4,
 		name = "Label",
-		strokeSize = props.textStroke or 3,
+		strokeSize = props.textStroke,
 	}
 	if props.icon then
 		local h = (props.size and props.size.Y.Offset) or 56
@@ -283,7 +297,7 @@ function UI.button(parent, props)
 			anchor = Vector2.new(0, 0.5),
 			z = z + 3,
 		})
-		labelProps.size = UDim2.new(1, -(h * 0.72 + 20), 0.66, 0)
+		labelProps.size = UDim2.new(1, -(h * 0.72 + 20), 0.76, 0)
 		labelProps.pos = UDim2.new(0, h * 0.72 + 12, 0.5, 0)
 		labelProps.anchor = Vector2.new(0, 0.5)
 	end
@@ -445,7 +459,9 @@ end
 
 UI.scale = 1
 UI.windowQuiet = false
-UI.reduceFlashes = false -- Settings > Reduce flashes (full-screen flashes are much softer)
+UI.reduceFlashes = false
+-- Settings > Reduce flashes (full-screen flashes are much softer)
+UI.cinematic = true -- Settings > Cinematic effects (window blur, slow reveal camera)
 -- A full-screen container scaled from 1280x720 (phones get a slightly larger UI for thumbs).
 function UI.canvas(gui: ScreenGui): Frame
 	local f = Instance.new("Frame")
@@ -489,7 +505,7 @@ function UI.blur(on: boolean)
 		b.Parent = Lighting
 		blurFx = b
 	end
-	TweenService:Create(blurFx :: BlurEffect, TweenInfo.new(0.25, Enum.EasingStyle.Quad), { Size = if on then 14 else 0 }):Play()
+	TweenService:Create(blurFx :: BlurEffect, TweenInfo.new(0.25, Enum.EasingStyle.Quad), { Size = if on and UI.cinematic then 14 else 0 }):Play()
 end
 
 -- Decorative pattern (diamonds and sparkles in white) for coloured panels: the "dimensional"
@@ -781,11 +797,11 @@ function UI.statChip(parent, props)
 	local big = UI.text(f, {
 		text = props.text or "0",
 		font = UI.TITLE,
-		size = UDim2.new(1, -(h + 14), if hasSub then 0.62 else 0.8, 0),
-		pos = UDim2.new(0, h + 6, if hasSub then 0.06 else 0.1, 0),
+		size = UDim2.new(1, -(h + 14), if hasSub then 0.66 else 0.9, 0),
+		pos = UDim2.new(0, h + 6, if hasSub then 0.02 else 0.05, 0),
 		alignX = Enum.TextXAlignment.Left,
-		max = props.max or 40,
-		strokeSize = 4,
+		max = props.max or 56,
+		strokeSize = 5,
 		z = z + 1,
 		name = "Value",
 	})
@@ -796,7 +812,7 @@ function UI.statChip(parent, props)
 			size = UDim2.new(1, -(h + 14), 0.3, 0),
 			pos = UDim2.new(0, h + 8, 0.64, 0),
 			alignX = Enum.TextXAlignment.Left,
-			max = props.subMax or 20,
+			max = props.subMax or 22,
 			strokeSize = 3,
 			z = z + 1,
 			name = "Sub",

@@ -90,7 +90,7 @@ local function etherPop(pet: Pet, amount: number)
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
 	l.Size = UDim2.fromScale(1, 1)
-	l.Font = Enum.Font.LuckiestGuy
+	l.Font = Enum.Font.FredokaOne
 	l.TextScaled = true
 	l.TextColor3 = Color3.fromRGB(190, 150, 255)
 	l.TextStrokeTransparency = 0

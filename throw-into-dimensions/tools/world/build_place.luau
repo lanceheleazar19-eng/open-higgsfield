@@ -199,7 +199,7 @@ local function surfaceText(p: any, face: any, text: string, color: any, key: str
 	t.BackgroundTransparency = 1
 	t.Text = text
 	t.TextScaled = true
-	t.FontFace = roblox.Font.fromEnum(Enum.Font.LuckiestGuy)
+	t.FontFace = roblox.Font.fromEnum(Enum.Font.FredokaOne)
 	t.TextColor3 = color
 	t.TextStrokeTransparency = 0
 	t.TextStrokeColor3 = Color3.fromRGB(20, 14, 40)

@@ -312,6 +312,8 @@ def render_node(canvas, n, clip, alpha_mul=1.0):
         tmp.alpha_composite(layer, (int(off[0]), int(off[1]))) if off[0] >= 0 and off[1] >= 0 else tmp.paste(layer, (int(off[0]), int(off[1])), layer)
         layer = tmp
     cx0, cy0, cx1, cy1 = clip
+    if cx1 <= cx0 or cy1 <= cy0:
+        return  # fully clipped
     if (cx0, cy0, cx1, cy1) != (0, 0, canvas.size[0], canvas.size[1]):
         m = Image.new("L", canvas.size, 0)
         ImageDraw.Draw(m).rectangle([cx0, cy0, cx1 - 1, cy1 - 1], fill=255)

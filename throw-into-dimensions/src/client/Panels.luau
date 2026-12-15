@@ -147,6 +147,8 @@ local function label(parent: GuiObject, text: string, size: UDim2, pos: UDim2, p
 		color = p.color,
 		alignX = p.alignX,
 		max = p.max or 22,
+		min = p.min,
+		wrap = p.wrap,
 		z = p.z or 13,
 		stroke = p.stroke,
 	})
@@ -624,99 +626,136 @@ local function odds()
 end
 
 -- ---------------------------------------------------------------- Settings
+-- v0.4.1 Settings: three tabs (Audio, Graphics, Game); every row is a card with an icon, a big
+-- label and its control. Everything is saved on the profile and applied at once.
+local settingsTab = "audio"
 local function settings()
-	local _, body = openWindow("settings", "settings_title", Vector2.new(760, 700))
+	local _, body = openWindow("settings", "settings_title", Vector2.new(820, 640))
 	local s = profile().settings or { lang = "auto", skipRepeats = true, autoPlace = true }
-	label(body, T("settings_language"), UDim2.new(1, 0, 0, 36), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 28 })
-	for i, lang in { "auto", "en", "es" } do
-		UI.button(body, {
-			text = T("lang_" .. lang),
-			size = UDim2.new(1 / 3, -12, 0, 60),
-			pos = UDim2.new((i - 1) / 3, 6, 0, 44),
-			color = if s.lang == lang then UI.BRAND else GREY,
-			z = 12,
-			onClick = function()
-				Net.get("SetSetting"):InvokeServer("lang", lang)
-				s.lang = lang
-				Panels.applyLanguage(lang)
-				settings()
-			end,
-		})
+	local page = Instance.new("Frame")
+	page.BackgroundTransparency = 1
+	page.Size = UDim2.new(1, 0, 1, -76)
+	page.Position = UDim2.fromOffset(0, 72)
+	page.Parent = body
+	UI.tabs(body, {
+		tabs = {
+			{ id = "audio", text = T("settings_tab_audio"), icon = "music" },
+			{ id = "graphics", text = T("settings_tab_graphics"), icon = "star" },
+			{ id = "game", text = T("settings_tab_game"), icon = "settings" },
+		},
+		selected = settingsTab,
+		width = 236,
+		size = UDim2.new(1, 0, 0, 62),
+		color = UI.THEME.settings:Lerp(UI.BRAND, 0.5),
+		onSelect = function(id)
+			settingsTab = id
+			settings()
+		end,
+	})
+	local function send(field: string, value: any)
+		task.spawn(function()
+			Net.get("SetSetting"):InvokeServer(field, value)
+		end)
+		Panels.applySettings(s)
 	end
-	local function toggle(y: number, key: string, field: string)
-		label(body, T(key), UDim2.new(0.7, 0, 0, 40), UDim2.fromOffset(0, y), { alignX = Enum.TextXAlignment.Left, max = 24 })
-		local on = s[field] ~= false
-		UI.button(body, {
-			text = if on then T("on") else T("off"),
-			size = UDim2.fromOffset(150, 54),
-			pos = UDim2.new(1, -160, 0, y - 6),
-			color = if on then GREEN else Color3.fromRGB(200, 80, 90),
-			z = 12,
-			onClick = function()
-				s[field] = not on
-				Net.get("SetSetting"):InvokeServer(field, s[field])
-				settings()
-			end,
-		})
+	local y = 0
+	local function row(icon: string, key: string, labelW: number?): Frame
+		local r = UI.frame(page, { size = UDim2.new(1, 0, 0, 70), pos = UDim2.fromOffset(0, y), color = CARD, radius = 16, strokeSize = 3, z = 12 })
+		UI.icon(r, icon, { size = UDim2.fromOffset(50, 50), pos = UDim2.new(0, 12, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 13 })
+		label(r, T(key), UDim2.fromOffset(labelW or 420, 40), UDim2.new(0, 74, 0.5, -20), { alignX = Enum.TextXAlignment.Left, max = UI.TYPE.h3 - 2, z = 13 })
+		y += 80
+		return r
 	end
-	local function toggleOff(y: number, key: string, field: string)
-		-- same as toggle() for settings that default to OFF
-		label(body, T(key), UDim2.new(0.7, 0, 0, 40), UDim2.fromOffset(0, y), { alignX = Enum.TextXAlignment.Left, max = 24 })
-		local on = s[field] == true
-		UI.button(body, {
-			text = if on then T("on") else T("off"),
-			size = UDim2.fromOffset(150, 54),
-			pos = UDim2.new(1, -160, 0, y - 6),
-			color = if on then GREEN else Color3.fromRGB(200, 80, 90),
-			z = 12,
-			onClick = function()
-				s[field] = not on
-				Net.get("SetSetting"):InvokeServer(field, s[field])
-				if field == "muteAll" then
-					Audio.setVolumes(if s.muteAll then 0 else s.musicVol or 0.8, if s.muteAll then 0 else s.sfxVol or 1, if s.muteAll then 0 else s.ambVol or 0.7)
-				elseif field == "reduceFlashes" then
-					UI.reduceFlashes = s.reduceFlashes == true
-				end
-				settings()
-			end,
-		})
-	end
-	toggle(120, "settings_skip", "skipRepeats")
-	toggle(176, "settings_autoplace", "autoPlace")
-	toggle(232, "settings_shake", "shake")
-	toggleOff(288, "settings_flashes", "reduceFlashes")
-	toggleOff(344, "settings_mute", "muteAll")
-	-- shake applies at once
-	CameraRig.shakeOn = s.shake ~= false
-	-- three independent volumes: music, effects, ambience
-	local vols = { { "settings_music", "musicVol", 0.8, "music" }, { "settings_sfx", "sfxVol", 1, "sfx" }, { "settings_ambience", "ambVol", 0.7, "ambience" } }
-	local live = { s.musicVol or 0.8, s.sfxVol or 1, s.ambVol or 0.7 }
-	for i, v in vols do
-		local y = 400 + (i - 1) * 50
-		UI.icon(body, v[4], { size = UDim2.fromOffset(40, 40), pos = UDim2.fromOffset(0, y), z = 13 })
-		label(body, T(v[1]), UDim2.fromOffset(200, 40), UDim2.fromOffset(48, y), { alignX = Enum.TextXAlignment.Left, max = 24 })
-		local pct = label(body, tostring(math.floor(live[i] * 100)) .. "%", UDim2.fromOffset(80, 40), UDim2.new(1, -80, 0, y), { max = 22 })
-		UI.slider(body, {
-			value = live[i],
-			size = UDim2.new(1, -360, 0, 24),
-			pos = UDim2.fromOffset(260, y + 8),
-			color = if i == 1 then UI.BRAND elseif i == 2 then UI.ORANGE else UI.GREEN,
+	local function switch(icon: string, key: string, field: string, default: boolean)
+		local r = row(icon, key)
+		local value = if default then s[field] ~= false else s[field] == true
+		UI.toggle(r, {
+			value = value,
+			size = UDim2.fromOffset(140, 50),
+			pos = UDim2.new(1, -14, 0.5, 0),
+			anchor = Vector2.new(1, 0.5),
+			onText = T("on"),
+			offText = T("off"),
 			z = 13,
-			onMove = function(val)
-				live[i] = val
-				pct.Text = tostring(math.floor(val * 100 + 0.5)) .. "%"
-				Audio.setVolumes(live[1], live[2], live[3])
-			end,
-			onChange = function(val)
-				s[v[2]] = val
-				task.spawn(function()
-					Net.get("SetSetting"):InvokeServer(v[2], val)
-				end)
+			onChange = function(v)
+				s[field] = v
+				send(field, v)
 			end,
 		})
 	end
-	if not Audio.hasMusic() then
-		label(body, T("settings_audio_note"), UDim2.new(0.62, 0, 0, 30), UDim2.new(0.38, 0, 0, 4), { max = 15, color = Color3.fromRGB(230, 230, 150), alignX = Enum.TextXAlignment.Right })
+	if settingsTab == "audio" then
+		local vols = { { "settings_music", "musicVol", 0.8, "music" }, { "settings_sfx", "sfxVol", 1, "sfx" }, { "settings_ambience", "ambVol", 0.7, "ambience" } }
+		local live = { s.musicVol or 0.8, s.sfxVol or 1, s.ambVol or 0.7 }
+		for i, v in vols do
+			local r = row(v[4], v[1], 240)
+			local pct = label(r, tostring(math.floor(live[i] * 100)) .. "%", UDim2.fromOffset(80, 40), UDim2.new(1, -92, 0.5, -20), { max = 26, z = 13 })
+			UI.slider(r, {
+				value = live[i],
+				size = UDim2.new(0.42, -20, 0, 26),
+				pos = UDim2.new(0.44, 0, 0.5, -13),
+				color = if i == 1 then UI.BRAND elseif i == 2 then UI.ORANGE else UI.GREEN,
+				z = 13,
+				onMove = function(val)
+					live[i] = val
+					pct.Text = tostring(math.floor(val * 100 + 0.5)) .. "%"
+					if not s.muteAll then
+						Audio.setVolumes(live[1], live[2], live[3])
+					end
+				end,
+				onChange = function(val)
+					s[v[2]] = val
+					send(v[2], val)
+				end,
+			})
+		end
+		switch("sfx", "settings_mute", "muteAll", false)
+		if not Audio.hasMusic() then
+			label(page, T("settings_audio_note"), UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, y + 4), { max = 18, wrap = true, color = Color3.fromRGB(230, 230, 150) })
+		end
+	elseif settingsTab == "graphics" then
+		local r = row("star", "settings_quality", 290)
+		local q = s.quality or "high"
+		for i, id in { "low", "medium", "high" } do
+			UI.button(r, {
+				text = T("quality_" .. id),
+				size = UDim2.fromOffset(120, 50),
+				pos = UDim2.new(1, -14 - (3 - i) * 128, 0.5, 0),
+				anchor = Vector2.new(1, 0.5),
+				color = if q == id then UI.BRAND else GREY,
+				max = 24,
+				z = 13,
+				onClick = function()
+					s.quality = id
+					send("quality", id)
+					settings()
+				end,
+			})
+		end
+		switch("sfx", "settings_particles", "particles", true)
+		switch("launch", "settings_cinematic", "cinematic", true)
+		switch("target", "settings_shake", "shake", true)
+		switch("skip", "settings_flashes", "reduceFlashes", false)
+	else
+		local r = row("title", "settings_language", 220)
+		for i, lang in { "auto", "en", "es" } do
+			UI.button(r, {
+				text = T("lang_" .. lang),
+				size = UDim2.fromOffset(140, 50),
+				pos = UDim2.new(1, -14 - (3 - i) * 148, 0.5, 0),
+				anchor = Vector2.new(1, 0.5),
+				color = if s.lang == lang then UI.BRAND else GREY,
+				max = 24,
+				z = 13,
+				onClick = function()
+					Net.get("SetSetting"):InvokeServer("lang", lang)
+					s.lang = lang
+					Panels.applyLanguage(lang)
+					settings()
+				end,
+			})
+		end
+		switch("skip", "settings_skip", "skipRepeats", true)
+		switch("plot", "settings_autoplace", "autoPlace", true)
 	end
 	label(body, "v" .. Config.Version, UDim2.new(1, 0, 0, 24), UDim2.new(0, 0, 1, -24), { max = 18, color = Color3.fromRGB(170, 170, 190) })
 end
@@ -1457,50 +1496,103 @@ local function unlockSource(kind: string, id: string): string?
 	return nil
 end
 
+local RAINBOW = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 0.8, 1)),
+	ColorSequenceKeypoint.new(0.33, Color3.fromHSV(0.33, 0.8, 1)),
+	ColorSequenceKeypoint.new(0.66, Color3.fromHSV(0.66, 0.8, 1)),
+	ColorSequenceKeypoint.new(1, Color3.fromHSV(0.95, 0.8, 1)),
+})
+
+-- v0.4.1 Style previews: a trail shows the capsule flying with its streak; a paint shows the
+-- capsule in that colour; a title shows the name plate as it looks over your head.
+local function stylePreview(area: GuiObject, kind: string, id: string)
+	if kind == "trail" then
+		local t = Progress.Trails[id]
+		local cs = if id == "Rainbow" then RAINBOW
+			elseif t and t.colors then ColorSequence.new(UI.rgb(t.colors[1]), UI.rgb(t.colors[2]))
+			else ColorSequence.new(Color3.fromRGB(235, 235, 255))
+		for k, row in { { 0.5, 22, 0 }, { 0.3, 10, 0.25 }, { 0.7, 10, 0.25 } } do
+			local streak = UI.frame(area, {
+				size = UDim2.new(0.72 - k * 0.06, 0, 0, row[2]),
+				pos = UDim2.new(0.12 + k * 0.03, 0, row[1], 0),
+				anchor = Vector2.new(0, 0.5),
+				color = Color3.new(1, 1, 1),
+				radius = row[2] // 2,
+				stroke = false,
+				z = 15,
+			})
+			local g = Instance.new("UIGradient")
+			g.Color = cs
+			g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.6, 0.25 + row[3]), NumberSequenceKeypoint.new(1, row[3]) })
+			g.Parent = streak
+		end
+		local cap = UI.icon(area, "capsule", { size = UDim2.fromOffset(70, 70), pos = UDim2.new(1, -8, 0.5, 0), anchor = Vector2.new(1, 0.5), z = 16 })
+		cap.Rotation = 90
+	elseif kind == "color" then
+		local c = Progress.Colors[id]
+		local cap = UI.icon(area, "capsule", { size = UDim2.fromOffset(84, 84), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 16 })
+		if cap:IsA("ImageLabel") then
+			if id == "Rainbow" then
+				local g = Instance.new("UIGradient")
+				g.Color = RAINBOW
+				g.Rotation = 45
+				g.Parent = cap
+			elseif type(c) == "table" then
+				cap.ImageColor3 = UI.rgb(c):Lerp(Color3.new(1, 1, 1), 0.15)
+			end
+		end
+		-- a soft glow in the paint colour behind it
+		local glow = UI.frame(area, { size = UDim2.fromOffset(92, 92), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), color = if type(c) == "table" then UI.rgb(c) else Color3.fromRGB(200, 200, 255), transparency = 0.6, radius = 46, stroke = false, z = 15 })
+		glow.Name = "Glow"
+	else
+		local plate = UI.frame(area, { size = UDim2.new(0.86, 0, 0, 44), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), color = Color3.fromRGB(30, 24, 54), radius = 22, strokeSize = 3, z = 15 })
+		label(plate, T("title_" .. id), UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), { max = 26, font = UI.TITLE, color = UI.GOLD, z = 16 })
+	end
+end
+
 local function style()
 	local _, body = openWindow("style", "style_title", Vector2.new(1000, 640))
 	local pr = profile().progress
 	local cos = (pr and pr.cosmetics) or Progress.defaultCosmetics()
 	local list = scroller(body, "style", UDim2.new(), UDim2.fromScale(1, 1), 10)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 6)
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.Parent = list
 	local order = 0
-	local function section(kind: string, titleKey: string, ids: { string }, swatch: (string) -> Color3?)
+	local COLS, CELL_W, CELL_H, GAP = 4, 222, 196, 10
+	local function section(kind: string, titleKey: string, ids: { string })
 		order += 1
-		local h = label(list, T(titleKey), UDim2.new(1, -12, 0, 36), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 26, font = UI.TITLE, color = UI.THEME.style })
+		local h = label(list, T(titleKey), UDim2.new(1, -12, 0, 40), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = UI.TYPE.h2, font = UI.TITLE, color = Color3.new(1, 1, 1) })
 		h.LayoutOrder = order
 		order += 1
 		local grid = Instance.new("Frame")
 		grid.BackgroundTransparency = 1
-		grid.Size = UDim2.new(1, -12, 0, 0)
-		grid.AutomaticSize = Enum.AutomaticSize.Y
+		local rows = math.ceil(#ids / COLS)
+		grid.Size = UDim2.new(1, -12, 0, rows * (CELL_H + GAP))
 		grid.LayoutOrder = order
 		grid.Parent = list
 		local gl = Instance.new("UIGridLayout")
-		gl.CellSize = UDim2.fromOffset(222, 150)
-		gl.CellPadding = UDim2.fromOffset(10, 10)
+		gl.CellSize = UDim2.fromOffset(CELL_W, CELL_H)
+		gl.CellPadding = UDim2.fromOffset(GAP, GAP)
 		gl.SortOrder = Enum.SortOrder.LayoutOrder
 		gl.Parent = grid
 		for i, id in ids do
 			local owned = cos.owned[kind] and cos.owned[kind][id]
 			local equipped = cos.equipped[kind] == id
-			local card = UI.frame(grid, { color = if equipped then Color3.fromRGB(30, 80, 90) else CARD, radius = 16, strokeSize = if equipped then 5 else 3, strokeColor = if equipped then UI.GOLD else nil, z = 13 })
+			local card = UI.frame(grid, { color = if equipped then Color3.fromRGB(30, 110, 120) else CARD, radius = 16, strokeSize = if equipped then 5 else 3, strokeColor = if equipped then UI.GOLD else nil, z = 13 })
 			card.LayoutOrder = i
-			local col = swatch(id)
-			local sw = UI.frame(card, { size = UDim2.new(1, -24, 0, 34), pos = UDim2.fromOffset(12, 10), color = col or Color3.fromRGB(90, 90, 110), radius = 10, z = 14 })
-			if id == "Rainbow" or (kind == "trail" and Progress.Trails[id] and Progress.Trails[id].colors) then
-				local cs = if id == "Rainbow" then ColorSequence.new({
-					ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 0.8, 1)),
-					ColorSequenceKeypoint.new(0.33, Color3.fromHSV(0.33, 0.8, 1)),
-					ColorSequenceKeypoint.new(0.66, Color3.fromHSV(0.66, 0.8, 1)),
-					ColorSequenceKeypoint.new(1, Color3.fromHSV(0.95, 0.8, 1)),
-				}) else ColorSequence.new(UI.rgb(Progress.Trails[id].colors[1]), UI.rgb(Progress.Trails[id].colors[2]))
-				sw.BackgroundColor3 = Color3.new(1, 1, 1)
-				local g = Instance.new("UIGradient")
-				g.Color = cs
-				g.Parent = sw
-			end
-			label(card, T(kind .. "_" .. id), UDim2.new(1, -16, 0, 30), UDim2.fromOffset(8, 48), { max = 24, font = UI.TITLE, z = 14 })
+			-- preview window with the checker backdrop
+			local area = UI.frame(card, { size = UDim2.new(1, -16, 0, 96), pos = UDim2.fromOffset(8, 8), color = UI.shade(UI.THEME.style, -0.35), radius = 12, strokeSize = 3, z = 14 })
+			area.ClipsDescendants = true
+			UI.gradient(area, UI.shade(UI.THEME.style, -0.1), UI.shade(UI.THEME.style, -0.55))
+			UI.pattern(area, { step = 26, w = CELL_W, h = 96, z = 14, transparency = 0.82 })
+			stylePreview(area, kind, id)
+			label(card, T(kind .. "_" .. id), UDim2.new(1, -16, 0, 32), UDim2.fromOffset(8, 106), { max = UI.TYPE.h3 - 2, font = UI.TITLE, z = 14 })
 			if equipped then
-				label(card, "✔ " .. T("style_equipped"), UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 1, -48), { max = 22, color = UI.GOLD, z = 14 })
+				local tag = UI.frame(card, { size = UDim2.new(1, -24, 0, 42), pos = UDim2.new(0, 12, 1, -52), color = UI.GOLD, radius = 12, strokeSize = 3, z = 14 })
+				UI.icon(tag, "check", { size = UDim2.fromOffset(32, 32), pos = UDim2.new(0, 8, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 15 })
+				label(tag, T("style_equipped"), UDim2.new(1, -52, 1, -8), UDim2.fromOffset(44, 4), { max = 22, z = 15 })
 			elseif owned then
 				UI.button(card, {
 					text = T("style_equip"),
@@ -1508,7 +1600,7 @@ local function style()
 					pos = UDim2.new(0, 12, 1, -56),
 					color = UI.GREEN,
 					z = 14,
-					max = 22,
+					max = 26,
 					onClick = function()
 						local ok = Net.get("Equip"):InvokeServer(kind, id)
 						if ok then
@@ -1519,24 +1611,23 @@ local function style()
 					end,
 				})
 			else
-				label(card, (unlockSource(kind, id) or T("style_locked")), UDim2.new(1, -16, 0, 48), UDim2.new(0, 8, 1, -54), { max = 16, color = Color3.fromRGB(190, 190, 210), z = 14 })
+				UI.icon(card, "lock", { size = UDim2.fromOffset(30, 30), pos = UDim2.new(0, 10, 1, -30), anchor = Vector2.new(0, 0.5), z = 15 })
+				label(card, (unlockSource(kind, id) or T("style_locked")), UDim2.new(1, -52, 0, 48), UDim2.new(0, 44, 1, -54), { max = 18, min = 12, wrap = true, alignX = Enum.TextXAlignment.Left, color = Color3.fromRGB(210, 210, 230), z = 14 })
 			end
 		end
 	end
-	section("trail", "style_trail", Progress.TrailOrder, function(id)
-		local t = Progress.Trails[id]
-		return if t and t.colors then UI.rgb(t.colors[2]) else nil
-	end)
-	section("color", "style_color", Progress.ColorOrder, function(id)
-		local c = Progress.Colors[id]
-		return if type(c) == "table" then UI.rgb(c) else nil
-	end)
-	section("title", "style_title_slot", Progress.Titles, function()
-		return Color3.fromRGB(70, 60, 120)
-	end)
+	section("trail", "style_trail", Progress.TrailOrder)
+	section("color", "style_color", Progress.ColorOrder)
+	section("title", "style_title_slot", Progress.Titles)
 end
 
 -- ---------------------------------------------------------------- language
+-- Main applies audio, camera and graphics settings (set at start-up)
+Panels.onSettings = function(_s: any) end
+function Panels.applySettings(st: any)
+	Panels.onSettings(st)
+end
+
 function Panels.applyLanguage(choice: string)
 	local lang = choice
 	if choice == "auto" then
