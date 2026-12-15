@@ -127,15 +127,18 @@ PAL = {
     "mgrass": ("#4E9A44", "Grass", 0),
     "snow": ("#F4F7FB", "Snow", 0),
     # lobby
-    "tile": ("#C9CCD3", "Slate", 0),
-    "tile2": ("#AEB3BD", "Slate", 0),
-    "tile3": ("#8E95A1", "Slate", 0),
-    "path": ("#B5A58C", "Cobblestone", 0),
+    "tile": ("#D8CDBE", "Slate", 0),
+    "tile2": ("#BFB3A3", "Slate", 0),
+    "tile3": ("#A39687", "Slate", 0),
+    "path": ("#D3C09E", "Pavement", 0),
+    "path2": ("#C9B48F", "Pavement", 0),
+    "kerb": ("#B39B78", "Cobblestone", 0),
+    "arena": ("#E0C795", "Sandstone", 0),
+    "arena2": ("#D2B57F", "Sandstone", 0),
     "gold": ("#FFC93C", "Neon", 0),
     "cyan": ("#39E6FF", "Neon", 0),
     "lawn": ("#6CCB4A", "Grass", 0),
     "lawn2": ("#5DBB3F", "Grass", 0),
-    "gym": ("#2E323D", "Concrete", 0),
     "gymline": ("#FF9F1C", "Neon", 0),
     "wood": ("#7A5230", "WoodPlanks", 0),
     "woodd": ("#5E3B1C", "Wood", 0),
@@ -891,6 +894,32 @@ def yaw_to(fx, fz, tx, tz):
     return math.degrees(math.atan2(-(tx - fx), -(tz - fz)))
 
 
+def paved(x0, x1, z0, z1, group, y=None, band=8.0, kerb=True):
+    """Stone path: a low kerb on both long edges and two-tone paving bands across the path."""
+    Y = LOBBY_Y if y is None else y
+    x0, x1, z0, z1 = min(x0, x1), max(x0, x1), min(z0, z1), max(z0, z1)
+    along_z = (z1 - z0) >= (x1 - x0)
+    if kerb:
+        if along_z:
+            SC.box(x0, x0 + 1, Y, Y + 0.7, z0, z1, "kerb", group)
+            SC.box(x1 - 1, x1, Y, Y + 0.7, z0, z1, "kerb", group)
+            x0, x1 = x0 + 1, x1 - 1
+        else:
+            SC.box(x0, x1, Y, Y + 0.7, z0, z0 + 1, "kerb", group)
+            SC.box(x0, x1, Y, Y + 0.7, z1 - 1, z1, "kerb", group)
+            z0, z1 = z0 + 1, z1 - 1
+    a0, a1 = (z0, z1) if along_z else (x0, x1)
+    k, t = 0, a0
+    while t < a1 - 0.01:
+        u = min(t + band, a1)
+        key = "path" if k % 2 == 0 else "path2"
+        if along_z:
+            SC.box(x0, x1, Y, Y + 0.45, t, u, key, group)
+        else:
+            SC.box(t, u, Y, Y + 0.45, z0, z1, key, group)
+        t, k = u, k + 1
+
+
 def dress_lobby():
     rnd = random.Random(5)
     Y = LOBBY_Y
@@ -915,13 +944,13 @@ def dress_lobby():
     # v0.3: the purple crystal monument at the heart of the plaza (lobby reference)
     SC.prop("CrystalMonument", PC[0], Y + 0.4, PC[1], yaw=0, group=G + "/Plaza")
     # ---- avenue and side paths
-    SC.box(-7, 7, Y, Y + 0.4, 178, 258, "path", G + "/Paths")
+    paved(-7, 7, 178, 258, G + "/Paths")
     for z in PLOT_Z:
         for side in (-1, 1):
-            x0 = side * 52 if abs(z - PC[1]) < 40 else side * 30
-            SC.box(x0, side * (PLOT_X - PLOT_SIZE / 2), Y, Y + 0.4, z - 5, z + 5, "path", G + "/Paths")
+            x0 = side * 50 if abs(z - PC[1]) < 40 else side * 34
+            paved(x0, side * (PLOT_X - PLOT_SIZE / 2), z - 5, z + 5, G + "/Paths")
     for side in (-1, 1):
-        SC.box(side * 30, side * 34, Y, Y + 0.4, 60, 236, "path", G + "/Paths")
+        paved(side * 30, side * 35, 60, 236, G + "/Paths")
     # ---- portal dais with stairs
     D = G + "/Portal"
     overlay_disc(PORTAL[0], PORTAL[1], 26, lambda x, z, d: ("dais" if d < 24 else "dais2") if d < 26 else None, Y, D, thick=3)
@@ -977,6 +1006,13 @@ def dress_lobby():
             for (z0, z1) in ((z - half, z - 8), (z + 8, z + half)):
                 for yy in (2.2, 3.8):
                     SC.box(gate_x - 0.3, gate_x + 0.3, Y + yy - 0.3, Y + yy + 0.3, z0, z1, "wood", P)
+            # low stone kerb under the fence (gap at the gate)
+            far_x = cx + side * half
+            SC.box(far_x - 0.8, far_x + 0.8, Y, Y + 1.5, z - half - 0.8, z + half + 0.8, "kerb", P)
+            for zz in (z - half, z + half):
+                SC.box(cx - half - 0.8, cx + half + 0.8, Y, Y + 1.5, zz - 0.8, zz + 0.8, "kerb", P)
+            for (z0, z1) in ((z - half + 0.8, z - 8), (z + 8, z + half - 0.8)):
+                SC.box(gate_x - 0.8, gate_x + 0.8, Y, Y + 1.5, z0, z1, "kerb", P)
             gyaw = 90 if side > 0 else -90
             SC.prop("PlotGate", gate_x, Y + 0.5, z, yaw=gyaw, group=P)
             SC.marker(f"Plot{n}", cx, Y + 0.5, z, yaw_to(cx, z, 0, z), index=n, size=PLOT_SIZE)
@@ -989,11 +1025,20 @@ def dress_lobby():
     # ---- Training Zone (west)
     T = G + "/TrainingZone"
     tx0, tx1, tz0, tz1 = -84, -40, 160, 244
-    SC.box(tx0, tx1, Y, Y + 0.5, tz0, tz1, "gym", T)
-    for z in (tz0, tz1 - 0.6):
-        SC.box(tx0, tx1, Y + 0.5, Y + 0.6, z, z + 0.6, "gymline", T, collide=False)
-    for x in (tx0, tx1 - 0.6):
-        SC.box(x, x + 0.6, Y + 0.5, Y + 0.6, tz0, tz1, "gymline", T, collide=False)
+    # sandstone arena floor in bands, framed by a timber border with posts (v0.4 lobby pass)
+    for k, z in enumerate(range(tz0, tz1, 6)):
+        SC.box(tx0, tx1, Y, Y + 0.5, z, min(z + 6, tz1), "arena" if k % 2 == 0 else "arena2", T)
+    for (a, b, c, d) in ((tx0 - 1, tx1 + 1, tz0 - 1, tz0), (tx0 - 1, tx1 + 1, tz1, tz1 + 1),
+                         (tx0 - 1, tx0, tz0, tz1), (tx1, tx1 + 1, tz0, tz1)):
+        if c == tz0 - 1:  # the gate side stays open between the pillars
+            SC.box(a, -80, Y, Y + 0.9, c, d, "wood", T)
+            SC.box(-44, b, Y, Y + 0.9, c, d, "wood", T)
+            continue
+        SC.box(a, b, Y, Y + 0.9, c, d, "wood", T)
+    for x in (tx0 - 1, tx1):
+        for z in range(tz0 + 12, tz1, 12):
+            SC.box(x, x + 1, Y, Y + 2.2, z - 0.5, z + 0.5, "woodd", T)
+    SC.box(-80, -44, Y + 0.5, Y + 0.6, tz0 - 0.6, tz0, "gymline", T, collide=False)  # glowing threshold
     # v0.3: red and orange gate with a giant dumbbell; the sign hangs between the pillars
     SC.prop("TrainingGate", -62, Y + 0.5, tz0 - 2, yaw=0, group=T)
     SC.sign("TRAINING ZONE", -62, Y + 22.5, tz0 - 3.4, 0, 33, 6, color="#FF9F1C", bg="#3A1410", key="sign_training", group=T, double=True)
@@ -1013,6 +1058,11 @@ def dress_lobby():
         SC.prop(prop, x, Y + 0.5, 232, yaw=180, group=T)
         SC.marker(f"Station{eq}", x, Y + 0.5, 232, 180, equipment=eq)
     SC.marker("TrainingBoard", -62, Y + 12, 246, 180)
+    # training-yard dressing outside the border (does not touch the stations)
+    for z in (188, 212):
+        SC.prop("TrainingDummy1", -90, Y, z, yaw=90, group=T)
+    SC.prop("StoneWeights", -90, Y, 166, yaw=30, group=T)
+    SC.prop("StoneWeights", -35, Y, 240, yaw=200, group=T)
     # ---- Capsule Lab (east)
     L = G + "/CapsuleLab"
     SC.prop("CapsuleLab", 62, Y, 214, yaw=180, group=L)
@@ -1025,9 +1075,8 @@ def dress_lobby():
         SC.prop("BannerBlue", x, Y, 193, yaw=0, group=L)
     for k in range(6):
         x = 38 + k * 9.6
-        SC.box(x - 2.5, x + 2.5, Y, Y + 3, 184, 189, "dais", L)
-        SC.box(x - 2.6, x + 2.6, Y + 3, Y + 3.3, 183.9, 189.1, "cyan", L, collide=False)
-        SC.marker(f"LabDisplay{k + 1}", x, Y + 3.3, 186.5, 0, tier=k + 1)
+        SC.prop("LabPedestal", x, Y, 186.5, yaw=0, group=L)
+        SC.marker(f"LabDisplay{k + 1}", x, Y + 3.5, 186.5, 0, tier=k + 1)
     # ---- v0.3: Creature Sanctuary arches on the paths to the plots (green identity)
     S_ = G + "/Sanctuary"
     for side in (-1, 1):
@@ -1035,10 +1084,18 @@ def dress_lobby():
             ax = side * 80
             SC.prop("SanctuaryArch", ax, Y + 0.4, z, yaw=90 if side > 0 else -90, group=S_)
             if z == 122:
-                SC.sign("CREATURE SANCTUARY", ax, Y + 26, z, -90 if side > 0 else 90, 26, 4.6, color="#6BFF7A", bg="#12301A",
+                SC.sign("CREATURE SANCTUARY", ax, Y + 31, z, -90 if side > 0 else 90, 26, 4.6, color="#6BFF7A", bg="#12301A",
                         key="sign_sanctuary", group=S_, double=True)
-            SC.prop("BannerGreen", ax, Y, z - 9, yaw=90 if side > 0 else -90, group=S_)
-            SC.prop("BannerGreen", ax, Y, z + 9, yaw=90 if side > 0 else -90, group=S_)
+            SC.prop("BannerGreen", ax, Y, z - 16, yaw=90 if side > 0 else -90, group=S_)
+            SC.prop("BannerGreen", ax, Y, z + 16, yaw=90 if side > 0 else -90, group=S_)
+    # v0.4: planting at the foot of each facility (reference: lush bushes and flowers by the buildings)
+    for (name, x, z) in (("Hibiscus", 40, 194), ("Hibiscus", 84, 194), ("Bush2", 92, 200), ("Bush1", -88, 154),
+                         ("Hibiscus", -88, 248)):
+        SC.prop(name, x, Y, z, group=G + "/Decor")
+    for side in (-1, 1):
+        for z in (122, 174):
+            for dz in (-12, 12):
+                SC.prop("Hibiscus", side * 80 - side * 4, Y + 0.4, z + dz, group=S_)
     # cherry trees framing the plaza
     for k, ang in enumerate((205, 245, 295, 335)):  # only on the pads side: the gym and the lab stay visible
         a = math.radians(ang)
@@ -1080,7 +1137,7 @@ def dress_lobby():
             return False
         if abs(x) < 16 and z > 170:
             return False
-        if abs(abs(x) - 80) < 12 and (abs(z - 122) < 14 or abs(z - 174) < 14):
+        if abs(abs(x) - 80) < 12 and (abs(z - 122) < 20 or abs(z - 174) < 20):
             return False  # sanctuary arches and banners
         if abs(abs(math.hypot(x - PC[0], z - PC[1])) - 62) < 7:
             return False  # ring of cherry trees

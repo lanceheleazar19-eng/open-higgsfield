@@ -39,3 +39,21 @@ Las **capturas reales de Roblox Studio** las graba el propietario siguiendo la l
 | `v03-lobby-portal.jpg` | El portal sobre su escalinata con los pilares del cartel del título (el texto es un SurfaceGui y solo se ve en Roblox). |
 | `v03-lobby-training-zone.jpg` | Identidad roja y naranja: puerta con mancuerna, estandartes y estaciones. |
 | `v03-lobby-capsule-lab.jpg` | Identidad tecnológica azul y violeta: toldo nuevo, tubos con líquido brillante y estandartes. |
+
+## Rama post-v0.3: lenguaje arquitectónico común del lobby
+
+Todas las instalaciones comparten ahora los mismos materiales:
+
+- arenisca cálida colocada en hiladas;
+- vigas de madera oscura y musgo en las partes altas;
+- una runa luminosa del color de cada zona: naranja en Training, violeta y cian en el Lab, verde en el Sanctuary.
+
+Los modelos están en `tools/world/lobbyarch.py`. Estas vistas se han renderizado con el módulo gratuito `bpy` de Blender (`pip install bpy`) y siguen siendo vistas previas, no capturas de Roblox.
+
+| Archivo | Qué muestra |
+|---|---|
+| `v04-lobby-aereo.jpg` | El conjunto: caminos de piedra con bordillo, parcelas con bordillo de piedra, plataformas de piedra y latón |
+| `v04-lobby-spawn.jpg` | La avenida al aparecer, con farolas nuevas de piedra y madera |
+| `v04-lobby-training-zone.jpg` | Pilares de arenisca con runas y braseros, mancuerna de hueso y piedra, suelo de arena con borde de madera, muñecos de entrenamiento |
+| `v04-lobby-capsule-lab.jpg` | Taller de entramado con tejado de teja violeta, toldo, ventanas cálidas, chimenea de cristal, estantes de cápsulas y pedestales redondos con borde dorado |
+| `v04-lobby-portal.jpg` | Columnas del título en arenisca con runas violetas |
