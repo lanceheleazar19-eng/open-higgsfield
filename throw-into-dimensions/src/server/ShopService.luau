@@ -253,9 +253,10 @@ local function onDev(player: Player, action: any, arg: any)
 	-- quests and achievements
 	elseif action == "quests_reset" then
 		d.quests = nil
-		d.devDayOffset = nil
 	elseif action == "new_day" then
-		d.devDayOffset = (d.devDayOffset or 0) + 1
+		if d.quests then
+			d.quests.daily = nil -- new set of challenges
+		end
 	elseif action == "achievements_ready" then
 		d.devAchReady = true
 	elseif action == "achievements_reset" then

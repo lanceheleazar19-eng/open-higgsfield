@@ -1499,12 +1499,6 @@ local function questRow(parent: GuiObject, order: number, text: string, progress
 	return row
 end
 
-local function untilUtcMidnight(): string
-	local now = os.time()
-	local left = 86400 - (now % 86400)
-	return string.format("%d:%02d", math.floor(left / 3600), math.floor(left % 3600 / 60))
-end
-
 local function quests()
 	local _, body = openWindow("quests", "quests_title", Vector2.new(980, 640))
 	local pr = profile().progress
@@ -1600,7 +1594,7 @@ local function quests()
 			local l = label(list, T("quests_all_done"), UDim2.new(1, -12, 0, 40), UDim2.new(), { max = 22 })
 			l.LayoutOrder = order
 		end
-		header(T("quests_daily") .. "  ·  " .. T("quests_daily_reset", { t = untilUtcMidnight() }))
+		header(T("quests_daily") .. "  ·  " .. T("quests_daily_reset"))
 		rowIcon = "daily"
 		for _, e in pr.daily or {} do
 			order += 1
@@ -1611,7 +1605,7 @@ local function quests()
 		end
 		order += 1
 		rowIcon = "luck"
-		questRow(list, order, T("quests_bonus", { n = Progress.DailyBonusLuckLaunches }), if pr.dailyBonusReady or pr.dailyBonusClaimed then 1 else 0, 1, T("luck_word"), if pr.dailyBonusClaimed then "claimed" elseif pr.dailyBonusReady then "ready" else "todo", function()
+		questRow(list, order, T("quests_bonus", { n = Progress.DailyBonusLuckLaunches, k = Progress.DailyBonusEvery }), pr.dailyBonusProgress or 0, Progress.DailyBonusEvery, T("luck_word"), if pr.dailyBonusReady then "ready" else "todo", function()
 			claim("dailyBonus")
 			quests()
 		end)

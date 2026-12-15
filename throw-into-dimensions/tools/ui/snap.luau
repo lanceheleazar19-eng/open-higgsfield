@@ -107,14 +107,24 @@ local function overlaps(d, label)
 	end
 	for _, g in d.guis do
 		for _, canvas in g.kids do
-			for _, n in canvas.kids do
+			local function add(n, prefix)
 				if n.visible and n.name ~= "Toasts" then
+					if n.name == "TrainingUI" then
+						-- a full-screen layer: check each of its groups on its own
+						for _, k in n.kids do
+							add(k, n.name .. "/")
+						end
+						return
+					end
 					local box = union(n, nil)
 					if box then
-						box.name = n.name
+						box.name = prefix .. n.name
 						table.insert(boxes, box)
 					end
 				end
+			end
+			for _, n in canvas.kids do
+				add(n, "")
 			end
 		end
 	end
@@ -127,7 +137,7 @@ local function overlaps(d, label)
 			local oy = math.min(a.y1, b.y1) - math.max(a.y0, b.y0)
 			if ox > 2 and oy > 2 then
 				bad += 1
-				print(string.format("  overlap [%s] %s <-> %s (%dx%d)", label, a.name, b.name, ox, oy))
+				print(string.format("  overlap [%s] %s <-> %s (%dx%d) a=(%d,%d,%d,%d) b=(%d,%d,%d,%d)", label, a.name, b.name, ox, oy, a.x0, a.y0, a.x1, a.y1, b.x0, b.y0, b.x1, b.y1))
 			end
 		end
 		if a.x0 < -1 or a.y0 < -1 or a.x1 > d.w + 1 or a.y1 > d.h + 1 then
@@ -144,6 +154,8 @@ if #which == 0 then
 	which = { "hud", "hud:ready", "hud:charge", "hud:flight", "hud:training" }
 end
 local Hud = scenes.hud("en")
+local Training = Env.require("src/client/Training")
+Training.init(Hud.canvas())
 local total = 0
 for _, s in which do
 	local _, mode = string.match(s, "^([%w_]+):?([%w_]*)$")
@@ -155,6 +167,7 @@ for _, s in which do
 		Hud.setFlightMode(false)
 		Hud.setTrainingMode(false)
 		Hud.setReadyMode(false)
+		Training.preview(mode == "training")
 		if mode == "ready" then
 			Hud.setReadyMode(true)
 		elseif mode == "charge" then
@@ -176,6 +189,7 @@ for _, s in which do
 		total += overlaps(d, s .. "@" .. sz[3])
 	end
 end
+Training.preview(false)
 print("overlap issues: " .. total)
 _ = game
 _ = Instance

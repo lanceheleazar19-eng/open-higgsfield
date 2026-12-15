@@ -223,8 +223,10 @@ for i, q in Progress.Tutorial do
 	Progress.TutorialById[q.id] = q
 end
 
--- ---------------------------------------------------------------- daily quests
--- 3 per day (UTC), picked deterministically from the day number and the player's id.
+-- ---------------------------------------------------------------- challenges
+-- 3 open challenges at a time, with NO time limit: progress is never lost, and a claimed challenge
+-- is replaced by a new one (no pressure to log in every day). Picked deterministically from a
+-- counter and the player's id.
 -- event = what moves them (see ProgressService.event); mode add = sum, max = best value.
 -- target(level) scales with the player's level (1 = new player .. 5 = near the Barrier).
 Progress.Daily = {
@@ -248,7 +250,8 @@ for i, q in Progress.Daily do
 	Progress.DailyById[q.id] = q
 end
 Progress.DailyCount = 3
--- finishing all three dailies gives a bonus: double luck for this many launches
+-- every 3 challenges finished give a bonus: double luck for this many launches
+Progress.DailyBonusEvery = 3
 Progress.DailyBonusLuckLaunches = 10
 
 -- player level 1..5 from the best distance (used to scale targets and rewards)
@@ -288,6 +291,25 @@ function Progress.pickDaily(day: number, userId: number, level: number, reach: n
 		table.insert(out, table.remove(pool, i))
 	end
 	return out
+end
+
+-- one new challenge for slot `seq`, never one already open
+function Progress.pickChallenge(seq: number, userId: number, level: number, reach: number, open: { string }): string
+	local pool = {}
+	for _, id in Progress.pickDaily(seq, userId, level, reach) do
+		if not table.find(open, id) then
+			table.insert(pool, id)
+		end
+	end
+	if #pool > 0 then
+		return pool[1]
+	end
+	for _, q in Progress.Daily do
+		if not table.find(open, q.id) and q.id ~= "d_distance" then
+			return q.id
+		end
+	end
+	return "d_launches"
 end
 
 -- ---------------------------------------------------------------- achievements (48)

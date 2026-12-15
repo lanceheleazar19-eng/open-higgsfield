@@ -13,9 +13,6 @@ local Sync = require(script.Parent.Sync)
 
 local ProgressService = {}
 
-local function today(): number
-	return math.floor(os.time() / 86400)
-end
 
 -- ---------------------------------------------------------------- profile fields
 function ProgressService.ensure(d, player: Player?)
@@ -40,18 +37,29 @@ function ProgressService.ensure(d, player: Player?)
 	if q.step <= #Progress.Tutorial and q.base == nil then
 		q.base = 0
 	end
-	-- daily rotation
-	local day = today() + (d.devDayOffset or 0) -- Studio test panel can jump to the next day
-	if not q.daily or q.daily.day ~= day then
-		local level = Progress.level(d)
-		local ids = Progress.pickDaily(day, if player then player.UserId else 0, level, Formulas.maxReach(d.strength or 0))
-		local list = {}
-		for _, id in ids do
-			local def = Progress.DailyById[id]
-			table.insert(list, { id = id, target = def.target[level], progress = 0, claimed = false })
+	-- challenges: 3 open at a time, no expiry (older profiles keep their current ones)
+	if not q.daily then
+		q.daily = { seq = 0, level = Progress.level(d), list = {}, done = 0 }
+		for i = 1, Progress.DailyCount do
+			q.daily.list[i] = ProgressService.newChallenge(d, player)
 		end
-		q.daily = { day = day, level = level, list = list, bonusClaimed = false }
 	end
+	q.daily.done = q.daily.done or 0
+	q.daily.seq = q.daily.seq or (q.daily.day or 0)
+end
+
+-- a fresh challenge sized for the player's level now
+function ProgressService.newChallenge(d, player: Player?)
+	local q = d.quests
+	q.daily.seq += 1
+	local level = Progress.level(d)
+	q.daily.level = level
+	local open = {}
+	for _, e in q.daily.list do
+		table.insert(open, e.id)
+	end
+	local id = Progress.pickChallenge(q.daily.seq, if player then player.UserId else 0, level, Formulas.maxReach(d.strength or 0), open)
+	return { id = id, target = Progress.DailyById[id].target[level], progress = 0, claimed = false }
 end
 
 -- ---------------------------------------------------------------- views for the client
@@ -77,10 +85,8 @@ end
 function ProgressService.view(d)
 	local q = d.quests
 	local dailies = {}
-	local allDone = true
 	for _, e in q.daily.list do
 		table.insert(dailies, { id = e.id, progress = math.min(e.progress, e.target), target = e.target, claimed = e.claimed, done = e.progress >= e.target })
-		allDone = allDone and e.claimed
 	end
 	local ach = {}
 	for _, a in Progress.Achievements do
@@ -92,8 +98,8 @@ function ProgressService.view(d)
 		tutorial = tutorialView(d),
 		daily = dailies,
 		dailyReward = Progress.dailyReward(q.daily.level),
-		dailyBonusReady = allDone and not q.daily.bonusClaimed,
-		dailyBonusClaimed = q.daily.bonusClaimed,
+		dailyBonusReady = q.daily.done >= Progress.DailyBonusEvery,
+		dailyBonusProgress = math.min(q.daily.done, Progress.DailyBonusEvery),
 		achievements = ach,
 		cosmetics = d.cosmetics,
 		boosts = d.boosts,
@@ -211,19 +217,18 @@ local function onClaim(player: Player, kind: any, id: any)
 		local nextDef = Progress.Tutorial[d.quests.step]
 		d.quests.base = if nextDef then Progress.metric(d, nextDef.metric) else 0
 	elseif kind == "daily" then
-		for _, e in d.quests.daily.list do
+		local list = d.quests.daily.list
+		for i, e in list do
 			if e.id == id and not e.claimed and e.progress >= e.target then
-				e.claimed = true
 				reward = give(player, d, { ether = Progress.dailyReward(d.quests.daily.level) })
+				d.quests.daily.done += 1
+				list[i] = ProgressService.newChallenge(d, player) -- the next one appears right away
+				break
 			end
 		end
 	elseif kind == "dailyBonus" then
-		local all = true
-		for _, e in d.quests.daily.list do
-			all = all and e.claimed
-		end
-		if all and not d.quests.daily.bonusClaimed then
-			d.quests.daily.bonusClaimed = true
+		if d.quests.daily.done >= Progress.DailyBonusEvery then
+			d.quests.daily.done -= Progress.DailyBonusEvery
 			reward = give(player, d, { luckBoost = Progress.DailyBonusLuckLaunches })
 		end
 	elseif kind == "achievement" then

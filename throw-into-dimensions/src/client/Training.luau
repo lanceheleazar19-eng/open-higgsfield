@@ -59,10 +59,11 @@ local QUALITY_COLOR = {
 local function buildUI()
 	local root = Instance.new("Frame")
 	root.Name = "TrainingUI"
+	-- full-screen layer: the rhythm ring sits bottom right (the right thumb on phones), its readouts
+	-- in a column to its left, the station info at the top and Leave top left, so the centre of the
+	-- screen stays free for the full-body camera
 	root.BackgroundTransparency = 1
-	root.Size = UDim2.fromOffset(520, 330)
-	root.Position = UDim2.new(0.5, 0, 1, -20)
-	root.AnchorPoint = Vector2.new(0.5, 1)
+	root.Size = UDim2.fromScale(1, 1)
 	root.Visible = false
 	root.Parent = canvas
 	gui.root = root
@@ -71,8 +72,8 @@ local function buildUI()
 	local ringBox = Instance.new("Frame")
 	ringBox.BackgroundTransparency = 1
 	ringBox.Size = UDim2.fromOffset(200, 200)
-	ringBox.Position = UDim2.new(0.5, 0, 0, 0)
-	ringBox.AnchorPoint = Vector2.new(0.5, 0)
+	ringBox.Position = UDim2.new(1, -28, 1, -28)
+	ringBox.AnchorPoint = Vector2.new(1, 1)
 	ringBox.Parent = root
 	local function ring(size: number, thick: number, color: Color3, z: number)
 		local f = Instance.new("Frame")
@@ -104,39 +105,44 @@ local function buildUI()
 	end)
 	gui.core = core
 
-	gui.combo = UI.text(root, {
-		text = "",
-		size = UDim2.fromOffset(260, 40),
-		pos = UDim2.new(1, 0, 0, 30),
-		anchor = Vector2.new(1, 0),
-		font = UI.TITLE,
-		color = UI.GOLD,
-		max = 34,
-	})
+	local right = Enum.TextXAlignment.Right
 	gui.quality = UI.text(root, {
 		text = "",
-		size = UDim2.fromOffset(260, 40),
-		pos = UDim2.new(0, 0, 0, 30),
+		size = UDim2.fromOffset(240, 40),
+		pos = UDim2.new(1, -252, 1, -186),
+		anchor = Vector2.new(1, 1),
 		font = UI.TITLE,
+		alignX = right,
 		max = 34,
+	})
+	gui.combo = UI.text(root, {
+		text = "",
+		size = UDim2.fromOffset(240, 36),
+		pos = UDim2.new(1, -252, 1, -150),
+		anchor = Vector2.new(1, 1),
+		font = UI.TITLE,
+		color = UI.GOLD,
+		alignX = right,
+		max = 28,
 	})
 	gui.info = UI.text(root, {
 		text = "",
-		size = UDim2.new(1, 0, 0, 26),
-		pos = UDim2.fromOffset(0, 206),
+		size = UDim2.new(0.56, 0, 0, 26),
+		pos = UDim2.new(0.5, 0, 0, 18),
+		anchor = Vector2.new(0.5, 0),
 		max = 22,
 	})
 	gui.hint = UI.text(root, {
 		text = "",
-		size = UDim2.new(1, 0, 0, 24),
-		pos = UDim2.fromOffset(0, 234),
-		color = Color3.fromRGB(200, 200, 220),
+		size = UDim2.new(0.56, 0, 0, 24),
+		pos = UDim2.new(0.5, 0, 0, 46),
+		anchor = Vector2.new(0.5, 0),
+		color = Color3.fromRGB(220, 220, 235),
 		max = 20,
 	})
 	local exit, exitLabel = UI.button(root, {
-		size = UDim2.fromOffset(180, 50),
-		pos = UDim2.new(0.5, 0, 1, 0),
-		anchor = Vector2.new(0.5, 1),
+		size = UDim2.fromOffset(170, 50),
+		pos = UDim2.fromOffset(24, 24),
 		color = Color3.fromRGB(220, 70, 80),
 		max = 26,
 		onClick = function()
@@ -149,19 +155,21 @@ local function buildUI()
 	-- strength multiplier and progress to the next combo tier
 	gui.mult = UI.text(root, {
 		text = "",
-		size = UDim2.fromOffset(240, 34),
-		pos = UDim2.new(1, 0, 0, 72),
-		anchor = Vector2.new(1, 0),
+		size = UDim2.fromOffset(240, 30),
+		pos = UDim2.new(1, -252, 1, -118),
+		anchor = Vector2.new(1, 1),
 		font = UI.TITLE,
 		color = Color3.fromRGB(255, 160, 60),
-		max = 28,
+		alignX = right,
+		max = 24,
 	})
-	gui.tierBack, gui.tierSet = UI.progress(root, { size = UDim2.fromOffset(200, 22), pos = UDim2.new(1, -20, 0, 110), anchor = Vector2.new(1, 0), color = UI.ORANGE })
-	-- AUTO toggle (left)
+	gui.tierBack, gui.tierSet = UI.progress(root, { size = UDim2.fromOffset(200, 20), pos = UDim2.new(1, -252, 1, -88), anchor = Vector2.new(1, 1), color = UI.ORANGE })
+	-- AUTO toggle, under the readouts
 	local auto, autoLabel = UI.button(root, {
 		text = T("train_auto"),
-		size = UDim2.fromOffset(120, 46),
-		pos = UDim2.new(0, 10, 0, 90),
+		size = UDim2.fromOffset(140, 46),
+		pos = UDim2.new(1, -252, 1, -28),
+		anchor = Vector2.new(1, 1),
 		color = Color3.fromRGB(80, 80, 110),
 		max = 22,
 		onClick = function()
@@ -704,6 +712,21 @@ local function setupPrompts()
 			end)
 			table.insert(prompts, pr)
 		end
+	end
+end
+
+-- layout preview only (tools/ui/snap.luau): the training UI as it looks mid-set
+function Training.preview(on: boolean)
+	gui.root.Visible = on
+	if on then
+		gui.quality.Text = T("rep_perfect")
+		gui.quality.TextColor3 = QUALITY_COLOR.perfect
+		gui.combo.Text = T("combo", { n = 12 })
+		gui.autoLabel.Text = T("train_auto")
+		showMult(12)
+		session = { equipment = "PullupBar", plates = 2, pump = 7, combo = 12 }
+		refreshTexts()
+		session = nil
 	end
 end
 

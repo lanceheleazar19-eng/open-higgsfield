@@ -373,6 +373,13 @@ check("fromLocaleId es-mx", Loc.fromLocaleId("es-mx") == "es")
 check("fromLocaleId fr-fr", Loc.fromLocaleId("fr-fr") == "en")
 Loc.set("en")
 
+-- ------------------------------------------------------------ challenges never repeat an open one
+for seq = 1, 40 do
+	local open = { "d_launches", "d_reps" }
+	local id = Progress.pickChallenge(seq, 777, 3, 900, open)
+	check("challenge not already open " .. seq, not table.find(open, id) and Progress.DailyById[id] ~= nil, id)
+end
+
 -- ------------------------------------------------------------ BodyPose: full-body training poses
 do
 	local roblox = require("@lune/roblox")
