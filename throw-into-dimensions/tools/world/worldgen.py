@@ -94,51 +94,51 @@ def q(h, step=S):
 # ------------------------------------------------------------------ palette
 PAL = {
     # key: (hex, material, transparency)
-    "grass": ("#5DBB3F", "Grass", 0),
-    "grass2": ("#4FAE38", "Grass", 0),
-    "grass3": ("#6CC94A", "Grass", 0),
-    "jgrass": ("#3F9E35", "Grass", 0),
-    "jgrass2": ("#4AAE3C", "Grass", 0),
-    "moss": ("#4FAF3E", "Grass", 0),
-    "sand": ("#F2D48F", "Sand", 0),
-    "sand2": ("#E8C47A", "Sand", 0),
-    "wetsand": ("#D9B36A", "Sand", 0),
-    "seafloor": ("#CDB680", "Sand", 0),
-    "dirt": ("#8A5B36", "Ground", 0),
-    "stone": ("#9097A1", "Slate", 0),
-    "stone2": ("#7E8590", "Slate", 0),
-    "stone3": ("#A7ADB6", "Slate", 0),
-    "cliff": ("#B08A62", "Sandstone", 0),
-    "cliff2": ("#9A7550", "Sandstone", 0),
-    "basalt": ("#4B4652", "Basalt", 0),
-    "basalt2": ("#3D3944", "Basalt", 0),
-    "ash": ("#6E625E", "Basalt", 0),
-    "ash2": ("#5E5452", "Basalt", 0),
-    "redrock": ("#7A3B2E", "Basalt", 0),
+    "grass": ("#5CD63A", "Plastic", 0),
+    "grass2": ("#4BC22E", "Plastic", 0),
+    "grass3": ("#72E24A", "Plastic", 0),
+    "jgrass": ("#3DB238", "Plastic", 0),
+    "jgrass2": ("#4CC744", "Plastic", 0),
+    "moss": ("#52C23E", "Plastic", 0),
+    "sand": ("#FFDF86", "Plastic", 0),
+    "sand2": ("#F7CC6A", "Plastic", 0),
+    "wetsand": ("#E6B65E", "Plastic", 0),
+    "seafloor": ("#E0C27A", "Plastic", 0),
+    "dirt": ("#9C6030", "Plastic", 0),
+    "stone": ("#8F9AAB", "Plastic", 0),
+    "stone2": ("#7A869A", "Plastic", 0),
+    "stone3": ("#A9B3C2", "Plastic", 0),
+    "cliff": ("#C08A52", "Plastic", 0),
+    "cliff2": ("#A87440", "Plastic", 0),
+    "basalt": ("#4F4760", "Plastic", 0),
+    "basalt2": ("#3F3950", "Plastic", 0),
+    "ash": ("#7A6560", "Plastic", 0),
+    "ash2": ("#685654", "Plastic", 0),
+    "redrock": ("#8E3B2A", "Plastic", 0),
     "lava": ("#FF6A12", "Neon", 0),
     "lava2": ("#FFB02E", "Neon", 0),
     "crust": ("#3A2A26", "CrackedLava", 0),
-    "cfloor": ("#4A3F5E", "Slate", 0),
-    "cfloor2": ("#55486C", "Slate", 0),
+    "cfloor": ("#4E3F6E", "Plastic", 0),
+    "cfloor2": ("#5C4A80", "Plastic", 0),
     "ccrack": ("#C77DFF", "Neon", 0),
-    "crim": ("#7A6E8F", "Slate", 0),
-    "mount": ("#8C939E", "Slate", 0),
-    "mount2": ("#757C88", "Slate", 0),
-    "mgrass": ("#4E9A44", "Grass", 0),
-    "snow": ("#F4F7FB", "Snow", 0),
+    "crim": ("#7E6EA0", "Plastic", 0),
+    "mount": ("#8C97AA", "Plastic", 0),
+    "mount2": ("#737E92", "Plastic", 0),
+    "mgrass": ("#4FB844", "Plastic", 0),
+    "snow": ("#F4F8FF", "Plastic", 0),
     # lobby
-    "tile": ("#D8CDBE", "Slate", 0),
-    "tile2": ("#BFB3A3", "Slate", 0),
-    "tile3": ("#A39687", "Slate", 0),
-    "path": ("#D3C09E", "Pavement", 0),
-    "path2": ("#C9B48F", "Pavement", 0),
-    "kerb": ("#B39B78", "Cobblestone", 0),
-    "arena": ("#E0C795", "Sandstone", 0),
-    "arena2": ("#D2B57F", "Sandstone", 0),
+    "tile": ("#E6D8C2", "Plastic", 0),
+    "tile2": ("#CDBBA2", "Plastic", 0),
+    "tile3": ("#B09C84", "Plastic", 0),
+    "path": ("#E8CE9A", "Plastic", 0),
+    "path2": ("#DABF88", "Plastic", 0),
+    "kerb": ("#BFA073", "Plastic", 0),
+    "arena": ("#F0D292", "Plastic", 0),
+    "arena2": ("#E2BC78", "Plastic", 0),
     "gold": ("#FFC93C", "Neon", 0),
     "cyan": ("#39E6FF", "Neon", 0),
-    "lawn": ("#6CCB4A", "Grass", 0),
-    "lawn2": ("#5DBB3F", "Grass", 0),
+    "lawn": ("#72E24A", "Plastic", 0),
+    "lawn2": ("#5CD63A", "Plastic", 0),
     "gymline": ("#FF9F1C", "Neon", 0),
     "wood": ("#7A5230", "WoodPlanks", 0),
     "woodd": ("#5E3B1C", "Wood", 0),
@@ -146,8 +146,8 @@ PAL = {
     "fall": ("#BFF3FF", "Glass", 0.25),
     "fallfoam": ("#F2FCFF", "Neon", 0.35),
     "invis": ("#FFFFFF", "SmoothPlastic", 1),
-    "dais": ("#9AA0AA", "Cobblestone", 0),
-    "dais2": ("#7E8590", "Slate", 0),
+    "dais": ("#A0AABB", "Plastic", 0),
+    "dais2": ("#7E8AA0", "Plastic", 0),
 }
 
 
@@ -339,18 +339,18 @@ def course_h(x, m):
 
     zi = max(range(5), key=lambda i: w[i])
     if zi == 0:
-        top = "sand" if n2 > -0.1 else "sand2"
+        top = chk(x, m, "sand", "sand2")
         style = "sand"
         if ridge > 6:
             top, style = "moss", "cliff"
     elif zi == 1:
-        top = "jgrass" if n2 > 0 else "jgrass2"
+        top = chk(x, m, "jgrass", "jgrass2")
         style = "grass"
     elif zi == 2:
-        top = "grass" if n2 > -0.2 else "grass2"
+        top = chk(x, m, "grass", "grass2")
         style = "stone"
     elif zi == 3:
-        top = "ash" if n2 > -0.1 else "ash2"
+        top = chk(x, m, "ash", "ash2")
         style = "basalt"
         if ridge > 10:
             top = "basalt"
@@ -448,11 +448,16 @@ def lobby_din(x, z):
     return (1 + wob - r) * min(LOBBY_RX, LOBBY_RZ)
 
 
+def chk(x, z, a, b, size=12):
+    """checkerboard of two palette keys (size studs per square)"""
+    return a if (int(math.floor(x / size)) + int(math.floor(z / size))) % 2 == 0 else b
+
+
 def lobby_h(x, z):
     din = lobby_din(x, z)
     if din > 0:
         h = LOBBY_Y
-        top = "grass3" if fbm(x * 0.04, z * 0.04, 2) > -0.15 else "grass"
+        top = chk(x, z, "grass3", "grass")
         # ponds and the streams that feed the two lobby waterfalls
         for (px, pz) in PONDS:
             if math.hypot(x - px, z - pz) < 8:

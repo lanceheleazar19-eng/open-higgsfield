@@ -543,7 +543,7 @@ function Flight.play(cap: Model, padCF: CFrame, result): Vector3
 		if zi > zoneShown then
 			zoneShown = zi
 			local zc = zones[zi]
-			Hud.banner(T("zone_banner", { zone = T("zone_" .. zc.id), v = Loc.decimal(zc.luck, 1) }), UI.rgb(zc.color), 1.3)
+			-- one read-out per zone change: the ribbon under the luck number (no extra banner)
 			Hud.setZone(T("zone_" .. zc.id), UI.rgb(zc.color))
 			if zi > 1 then
 				Audio.play("zone_cross", { pitch = 0.9 + zi * 0.06 })

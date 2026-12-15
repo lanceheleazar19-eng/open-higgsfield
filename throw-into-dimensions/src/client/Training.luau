@@ -19,6 +19,7 @@ local Hud = require(script.Parent.Hud)
 local Audio = require(script.Parent.Audio)
 local State = require(script.Parent.State)
 local CameraRig = require(script.Parent.CameraRig)
+local trainingCamera: (BasePart) -> CFrame
 local WorldFx = require(script.Parent.WorldFx)
 
 local T = Loc.T
@@ -494,6 +495,39 @@ function Training.stop()
 	end)
 end
 
+trainingCamera = function(station: BasePart): CFrame
+	local cf = station.CFrame
+	local char = Players.LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local focus = if root then root.Position - Vector3.new(0, 0.4, 0) else cf.Position + Vector3.new(0, 3, 0)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { char, station }
+	local candidates = {
+		{ 0.55, 0.85 }, { -0.55, 0.85 }, { 0, 1 }, { 0.95, 0.3 }, { -0.95, 0.3 }, -- (right, front) mix
+	}
+	local best: CFrame? = nil
+	for _, k in candidates do
+		local dir = (cf.RightVector * k[1] + cf.LookVector * k[2]).Unit
+		local pos = focus + dir * 15 + Vector3.new(0, 4.5, 0)
+		local clear = true
+		for _, h in { 2.6, 0, -2.6 } do -- head, waist, feet
+			local target = focus + Vector3.new(0, h, 0)
+			local hit = workspace:Raycast(pos, target - pos, params)
+			if hit and hit.Instance.Transparency < 0.6 then
+				clear = false
+				break
+			end
+		end
+		local camCF = CFrame.lookAt(pos, focus + Vector3.new(0, 0.6, 0))
+		if clear then
+			return camCF
+		end
+		best = best or camCF
+	end
+	return best :: CFrame
+end
+
 local function begin(stationName: string, station: BasePart)
 	if session or State.busy then
 		return
@@ -532,10 +566,10 @@ local function begin(stationName: string, station: BasePart)
 	gui.quality.Text = T("train_ready")
 	gui.quality.TextColor3 = Color3.new(1, 1, 1)
 	refreshTexts()
-	-- side camera so you see your avatar lift
-	local cf = station.CFrame
-	local pos = cf.Position + cf.RightVector * 13 + Vector3.new(0, 7, 0) - cf.LookVector * 3
-	CameraRig.fixed(CFrame.lookAt(pos, cf.Position + Vector3.new(0, 5, 0)))
+	-- full-body 3/4 camera: try a few angles and keep the first one with a clear view of the
+	-- avatar (head and feet), so columns and props never hide the workout
+	CameraRig.fixed(trainingCamera(station))
+	CameraRig.setFov(56)
 end
 
 local function setupPrompts()

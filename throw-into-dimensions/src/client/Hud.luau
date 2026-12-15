@@ -27,7 +27,7 @@ local texts: { { label: TextLabel, key: string, params: any } } = {}
 local lobbyOnly: { GuiObject } = {} -- hidden in charge, flight and training
 local statsOnly: { GuiObject } = {} -- hidden in charge and flight
 
-local mode = { charge = false, flight = false, training = false }
+local mode = { charge = false, flight = false, training = false, hidden = false }
 
 local function bind(label: TextLabel, key: string, params: any?)
 	label.Text = T(key, params)
@@ -482,6 +482,22 @@ end
 
 -- what is on screen follows the current mode
 local function apply()
+	if mode.hidden then
+		for _, g in lobbyOnly do
+			g.Visible = false
+		end
+		for _, g in statsOnly do
+			g.Visible = false
+		end
+		refs.launch.Visible = false
+		refs.questTracker.Visible = false
+		refs.charge.Visible = false
+		refs.flight.Visible = false
+		refs.toasts.Visible = false
+		refs.banner.Visible = false
+		return
+	end
+	refs.toasts.Visible = true
 	local busy = mode.charge or mode.flight
 	for _, g in lobbyOnly do
 		g.Visible = not (busy or mode.training)
@@ -755,9 +771,11 @@ function Hud.canvas(): Frame
 	return canvas
 end
 
--- hide everything (cinematic scenes such as the creature reveal)
+-- hide the whole HUD (cinematic scenes such as the creature reveal); other screens drawn on the
+-- same canvas (the reveal itself) stay visible
 function Hud.setHidden(on: boolean)
-	canvas.Visible = not on
+	mode.hidden = on
+	apply()
 end
 
 return Hud

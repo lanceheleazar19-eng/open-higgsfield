@@ -87,6 +87,11 @@ local function applyPaint(p: any, pal)
 	p.Color = Color3.fromRGB(pal[1], pal[2], pal[3])
 	p.Material = material(pal[4])
 	p.Transparency = pal[5]
+	if pal[4] == "Plastic" then
+		-- the classic Roblox block look: studs on top, inlets below
+		p.TopSurface = Enum.SurfaceType.Studs
+		p.BottomSurface = Enum.SurfaceType.Inlet
+	end
 	if pal[4] == "Neon" then
 		p.CastShadow = false
 	elseif pal[4] == "Glass" then
@@ -502,12 +507,12 @@ Lighting.GlobalShadows = true
 Lighting.ExposureCompensation = 0.1
 
 local atm = Instance.new("Atmosphere")
-atm.Density = 0.3
+atm.Density = 0.24
 atm.Offset = 0.22
 atm.Color = Color3.fromRGB(255, 226, 196)
 atm.Decay = Color3.fromRGB(110, 150, 210)
-atm.Glare = 0.35
-atm.Haze = 1.4
+atm.Glare = 0
+atm.Haze = 0.5
 atm.Parent = Lighting
 
 local sky = Instance.new("Sky")
@@ -518,15 +523,16 @@ sky.CelestialBodiesShown = true
 sky.Parent = Lighting
 
 local bloom = Instance.new("BloomEffect")
-bloom.Intensity = 0.75
-bloom.Size = 26
-bloom.Threshold = 0.95
+-- soft bloom only on truly bright things (neon): creatures and colours stay crisp
+bloom.Intensity = 0.35
+bloom.Size = 18
+bloom.Threshold = 1.5
 bloom.Parent = Lighting
 
 local cc = Instance.new("ColorCorrectionEffect")
 cc.Name = "Grade"
-cc.Saturation = 0.2
-cc.Contrast = 0.08
+cc.Saturation = 0.3
+cc.Contrast = 0.1
 cc.Brightness = 0.02
 cc.TintColor = Color3.fromRGB(255, 247, 236)
 cc.Parent = Lighting

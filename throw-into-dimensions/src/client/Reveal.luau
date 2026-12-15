@@ -169,7 +169,7 @@ local function buildStage(): Stage
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Back -- faces the camera (+Z)
 	gui.LightInfluence = 0
-	gui.Brightness = 1.4
+	gui.Brightness = 1
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 	gui.CanvasSize = Vector2.new(1750, 1050)
 	gui.Adornee = back
@@ -206,18 +206,22 @@ local function buildStage(): Stage
 		r.Parent = bg
 		table.insert(rays, r)
 	end
+	-- a coloured ring around the creature (effects frame the monster, they never cover it)
 	local glow = Instance.new("Frame")
 	glow.AnchorPoint = Vector2.new(0.5, 0.5)
 	glow.Position = UDim2.fromScale(0.5, 0.56)
-	glow.Size = UDim2.fromOffset(900, 900)
-	glow.BackgroundColor3 = Color3.new(1, 1, 1)
+	glow.Size = UDim2.fromOffset(820, 820)
+	glow.BackgroundTransparency = 1
 	glow.BorderSizePixel = 0
 	local gc = Instance.new("UICorner")
 	gc.CornerRadius = UDim.new(0.5, 0)
 	gc.Parent = glow
-	local gg = Instance.new("UIGradient")
-	gg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.25), NumberSequenceKeypoint.new(1, 1) })
-	gg.Parent = glow
+	local gs = Instance.new("UIStroke")
+	gs.Name = "Ring"
+	gs.Thickness = 56
+	gs.Transparency = 0.45
+	gs.Color = Color3.new(1, 1, 1)
+	gs.Parent = glow
 	glow.Parent = bg
 	-- floor disc with a glowing rim
 	local floor = part(Vector3.new(1.2, 44, 44), Color3.fromRGB(30, 26, 50), CFrame.new(STAGE + Vector3.new(0, -0.6, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
@@ -258,6 +262,7 @@ end
 local function stageColors(st: Stage, top: Color3, bottom: Color3, rays: Color3, rayAlpha: number, seconds: number?)
 	st.bgGrad.Color = ColorSequence.new(top, bottom)
 	st.rayColor = rays
+	rayAlpha = math.max(rayAlpha, 0.5) -- rays stay soft so the creature reads clearly
 	for _, r in st.rays do
 		if seconds and seconds > 0 then
 			UI.tween(r, seconds, { BackgroundTransparency = rayAlpha })
@@ -265,7 +270,7 @@ local function stageColors(st: Stage, top: Color3, bottom: Color3, rays: Color3,
 			r.BackgroundTransparency = rayAlpha
 		end
 	end
-	st.glow.BackgroundColor3 = rays
+	(st.glow:FindFirstChild("Ring") :: UIStroke).Color = rays
 	st.rim.Color = rays
 	st.light.Color = rays:Lerp(Color3.new(1, 1, 1), 0.5)
 end
@@ -367,9 +372,10 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 		end
 	end)
 
-	-- ---------- 0) cut to the stage: white flash + black
+	-- ---------- 0) cut to the stage: white flash + black. The reveal is its own scene: no HUD.
 	Hud.setFlightMode(false)
 	Hud.setBarVisible(false)
+	Hud.setHidden(true)
 	if cap then
 		cap:Destroy()
 	end
@@ -407,7 +413,7 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	top.Parent = canvas
 	local word = UI.text(top, { text = "", font = UI.TITLE, size = UDim2.fromOffset(900, 54), pos = UDim2.new(0.5, 0, 0, 40), anchor = Vector2.new(0.5, 0), max = 54, strokeSize = 6, z = 61 })
 	local odds = UI.text(top, { text = T("one_in", { n = "1" }), font = UI.TITLE, size = UDim2.fromOffset(1000, 92), pos = UDim2.new(0.5, 0, 0, 92), anchor = Vector2.new(0.5, 0), max = 92, strokeSize = 7, z = 61 })
-	local nameL = UI.text(top, { text = "", font = UI.TITLE, size = UDim2.fromOffset(1100, 72), pos = UDim2.new(0.5, 0, 1, -150), anchor = Vector2.new(0.5, 1), max = 72, strokeSize = 6, z = 61 })
+	local nameL = UI.text(top, { text = "", font = UI.TITLE, size = UDim2.fromOffset(1100, 96), pos = UDim2.new(0.5, 0, 1, -130), anchor = Vector2.new(0.5, 1), max = 96, strokeSize = 7, z = 61 })
 	-- letters of the name revealed in a shuffled order (hangman)
 	local chars = {}
 	for _, cp in utf8.codes(c.species) do
@@ -804,28 +810,41 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	panel.Size = UDim2.fromScale(1, 1)
 	panel.ZIndex = 62
 	panel.Parent = canvas
-	local y0 = 0.7
+	-- result card: NAME (rarity colour) / RARITY · SIZE / +Ether/s (green) / height
+	local y0 = 0.68
 	if c.mutation ~= "None" then
-		UI.text(panel, { text = string.upper(T("mut_" .. c.mutation)), font = UI.TITLE, size = UDim2.fromOffset(600, 40), pos = UDim2.new(0.5, 0, y0 - 0.075, 0), anchor = Vector2.new(0.5, 0.5), color = MUT_COLORS[c.mutation] or UI.GOLD, max = 40, strokeSize = 5, z = 63 })
+		UI.text(panel, { text = string.upper(T("mut_" .. c.mutation)), font = UI.TITLE, size = UDim2.fromOffset(600, 44), pos = UDim2.new(0.5, 0, y0 - 0.1, 0), anchor = Vector2.new(0.5, 0.5), color = MUT_COLORS[c.mutation] or UI.GOLD, max = 44, strokeSize = 5, z = 63 })
 	end
-	local big = UI.text(panel, { text = string.upper(c.species), font = UI.TITLE, size = UDim2.fromOffset(1100, 84), pos = UDim2.new(0.5, 0, y0, 0), anchor = Vector2.new(0.5, 0.5), color = rarityColor:Lerp(Color3.new(1, 1, 1), 0.2), max = 84, strokeSize = 7, z = 63 })
+	local big = UI.text(panel, { text = string.upper(c.species), font = UI.TITLE, size = UDim2.fromOffset(1100, 100), pos = UDim2.new(0.5, 0, y0, 0), anchor = Vector2.new(0.5, 0.5), color = rarityColor:Lerp(Color3.new(1, 1, 1), 0.15), max = 100, strokeSize = 8, z = 63 })
 	UI.pop(big, 0.5)
-	local sizeTxt = if c.size ~= "Normal" then string.upper(T("size_" .. c.size)) .. " · " else ""
-	UI.text(panel, {
-		text = sizeTxt .. T("height", { v = Loc.decimal(c.metres, 1) }) .. " · " .. T("income_card", { v = Loc.short(c.income) }),
+	local line2 = string.upper(T("rarity_" .. c.rarity)) .. (if c.size ~= "Normal" then " · " .. string.upper(T("size_" .. c.size)) else "")
+	UI.text(panel, { text = line2, font = UI.TITLE, size = UDim2.fromOffset(900, 46), pos = UDim2.new(0.5, 0, y0 + 0.085, 0), anchor = Vector2.new(0.5, 0.5), max = 46, strokeSize = 5, z = 63 })
+	local inc = UI.text(panel, {
+		text = T("income_card", { v = Loc.short(c.income) }),
 		font = UI.TITLE,
-		size = UDim2.fromOffset(900, 40),
-		pos = UDim2.new(0.5, 0, y0 + 0.08, 0),
+		size = UDim2.fromOffset(900, 52),
+		pos = UDim2.new(0.5, 0, y0 + 0.155, 0),
 		anchor = Vector2.new(0.5, 0.5),
-		color = Color3.fromRGB(160, 255, 170),
-		max = 38,
-		strokeSize = 5,
+		color = Color3.fromRGB(120, 255, 120),
+		max = 52,
+		strokeSize = 6,
+		z = 63,
+	})
+	UI.pop(inc, 0.6)
+	UI.text(panel, {
+		text = T("height", { v = Loc.decimal(c.metres, 1) }),
+		size = UDim2.fromOffset(600, 30),
+		pos = UDim2.new(0.5, 0, y0 + 0.215, 0),
+		anchor = Vector2.new(0.5, 0.5),
+		max = 28,
+		strokeSize = 4,
 		z = 63,
 	})
 	if c.isNew then
-		local nb = UI.frame(panel, { size = UDim2.fromOffset(150, 50), pos = UDim2.new(0.5, 300, y0 - 0.08, 0), anchor = Vector2.new(0.5, 0.5), color = UI.GOLD, radius = 25, strokeSize = 4, z = 64 })
-		nb.Rotation = 10
-		UI.text(nb, { text = "⭐ " .. T("new_discovery"), font = UI.TITLE, size = UDim2.new(1, -12, 1, -8), pos = UDim2.fromOffset(6, 4), max = 32, z = 65 })
+		local nb = UI.frame(panel, { size = UDim2.fromOffset(250, 56), pos = UDim2.new(0.5, 330, y0 - 0.09, 0), anchor = Vector2.new(0.5, 0.5), color = UI.GOLD, radius = 28, strokeSize = 4, z = 64 })
+		nb.Rotation = 8
+		UI.icon(nb, "star", { size = UDim2.fromOffset(44, 44), pos = UDim2.new(0, 8, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 65 })
+		UI.text(nb, { text = T("new_discovery"), font = UI.TITLE, size = UDim2.new(1, -64, 1, -12), pos = UDim2.fromOffset(54, 6), max = 32, z = 65 })
 		UI.pop(nb, 0.2)
 		Audio.play("achievement", { volume = 0.6 })
 	end
@@ -866,7 +885,7 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	end
 	if not result.showcase then -- the Studio showcase plays reveals without adding anything
 		local storedKey = if result.stored == "placed" then "sent_plot" elseif result.stored == "released" then "sent_released" else "sent_storage"
-		Hud.toast((if result.stored == "placed" then "🏡 " else "📦 ") .. T(storedKey, { creature = c.species }), 3)
+		Hud.toast(T(storedKey, { creature = c.species }), 3)
 	end
 	local fade = overlayFrame(Color3.new(0, 0, 0), 1, 79)
 	UI.tween(fade, 0.2, { BackgroundTransparency = 0 })
@@ -880,6 +899,7 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 		cc:Destroy()
 	end
 	CameraRig.setFov(70)
+	Hud.setHidden(false)
 	UI.tween(fade, 0.3, { BackgroundTransparency = 1 })
 	task.delay(0.35, function()
 		fade:Destroy()
