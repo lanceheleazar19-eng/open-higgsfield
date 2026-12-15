@@ -173,15 +173,27 @@ local SCENERY = {
 	{ "Bush1", -12, -5, 0.9, 80 },
 	{ "Fern1", 11, -3, 1.0, 160 },
 }
-local sceneryCache: { [string]: Model }? = nil
+-- Buccaneer Seas: two sandbanks with palms, a cannon, treasure and coral either side of the water
+local SEA_SCENERY = {
+	{ "Palm14", -30, -40, 1.1, 20 },
+	{ "Palm17", 28, -36, 1.1, 200 },
+	{ "Cannon", -21, -24, 1.2, 150 },
+	{ "ChestOpen", 19, -20, 1.3, 230 },
+	{ "CoralBrainOrange", -15, -12, 1.0, 0 },
+	{ "Barrel", 14, -10, 1.1, 60 },
+	{ "CoralFanPink", -12, -4, 1.0, 80 },
+	{ "GoldPile1", 12, -3, 1.0, 160 },
+}
+local SCENERY_BY_DIM = { PrimordialIsle = SCENERY, BuccaneerSeas = SEA_SCENERY }
+local sceneryCache: { [string]: { [string]: Model } } = {}
 
-local function findScenery(): { [string]: Model }
-	if sceneryCache then
-		return sceneryCache
+local function findScenery(list): { [string]: Model }
+	if sceneryCache[list] then
+		return sceneryCache[list]
 	end
 	local cache = {}
 	local want = {}
-	for _, e in SCENERY do
+	for _, e in list do
 		want[e[1]] = true
 	end
 	local world = workspace:FindFirstChild("World")
@@ -199,24 +211,52 @@ local function findScenery(): { [string]: Model }
 	if world then
 		scan(world)
 	end
-	sceneryCache = cache
+	sceneryCache[list] = cache
 	return cache
 end
 
-local function dressStage(folder: Folder)
-	local ground = Instance.new("Part")
-	ground.Anchored = true
-	ground.CanCollide = false
-	ground.CanQuery = false
-	ground.CastShadow = false
-	ground.Material = Enum.Material.Plastic
-	ground.Color = Color3.fromRGB(86, 168, 72)
-	ground.Size = Vector3.new(160, 1, 110)
-	ground.CFrame = CFrame.new(STAGE + Vector3.new(0, -1.25, -30))
-	ground.TopSurface = Enum.SurfaceType.Studs
-	ground.Parent = folder
-	for _, e in SCENERY do
-		local src = findScenery()[e[1]]
+local function dressStage(folder: Folder, dimId: string?)
+	local list = SCENERY_BY_DIM[dimId or "PrimordialIsle"] or SCENERY
+	if list == SEA_SCENERY then
+		local water = Instance.new("Part")
+		water.Anchored = true
+		water.CanCollide = false
+		water.CanQuery = false
+		water.CastShadow = false
+		water.Material = Enum.Material.Glass
+		water.Color = Color3.fromRGB(32, 170, 200)
+		water.Transparency = 0.12
+		water.Size = Vector3.new(220, 1, 140)
+		water.CFrame = CFrame.new(STAGE + Vector3.new(0, -1.6, -30))
+		water.Parent = folder
+		for _, sx in { -1, 1 } do
+			local bank = Instance.new("Part")
+			bank.Anchored = true
+			bank.CanCollide = false
+			bank.CanQuery = false
+			bank.CastShadow = false
+			bank.Material = Enum.Material.Plastic
+			bank.Color = Color3.fromRGB(232, 206, 140)
+			bank.TopSurface = Enum.SurfaceType.Studs
+			bank.Size = Vector3.new(48, 1, 50)
+			bank.CFrame = CFrame.new(STAGE + Vector3.new(sx * 34, -1.25, -25))
+			bank.Parent = folder
+		end
+	else
+		local ground = Instance.new("Part")
+		ground.Anchored = true
+		ground.CanCollide = false
+		ground.CanQuery = false
+		ground.CastShadow = false
+		ground.Material = Enum.Material.Plastic
+		ground.Color = Color3.fromRGB(86, 168, 72)
+		ground.Size = Vector3.new(160, 1, 110)
+		ground.CFrame = CFrame.new(STAGE + Vector3.new(0, -1.25, -30))
+		ground.TopSurface = Enum.SurfaceType.Studs
+		ground.Parent = folder
+	end
+	for _, e in list do
+		local src = findScenery(list)[e[1]]
 		if src then
 			local m = src:Clone()
 			for _, d in m:GetDescendants() do
@@ -238,7 +278,7 @@ local function dressStage(folder: Folder)
 	end
 end
 
-local function buildStage(): Stage
+local function buildStage(dimId: string?): Stage
 	local folder = Instance.new("Folder")
 	folder.Name = "RevealStage"
 	folder.Parent = workspace
@@ -305,7 +345,7 @@ local function buildStage(): Stage
 	-- floor disc with a glowing rim
 	local floor = part(Vector3.new(1.2, 44, 44), Color3.fromRGB(30, 26, 50), CFrame.new(STAGE + Vector3.new(0, -0.6, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
 	local rim = part(Vector3.new(1, 46, 46), Color3.fromRGB(120, 100, 255), CFrame.new(STAGE + Vector3.new(0, -0.9, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Neon, Enum.PartType.Cylinder)
-	dressStage(folder)
+	dressStage(folder, dimId)
 	local lp = part(Vector3.new(0.5, 0.5, 0.5), Color3.new(1, 1, 1), CFrame.new(STAGE + Vector3.new(0, 18, 22)))
 	lp.Transparency = 1
 	local light = Instance.new("PointLight")
@@ -483,6 +523,266 @@ local function avatarDouble(height: number): Model?
 end
 
 -- ---------------------------------------------------------------- the sequence
+-- ---------------------------------------------------------------- sea entrances
+-- The three great creatures of Buccaneer Seas do not climb out of the capsule: the capsule sinks,
+-- the stage floor turns to sea and they come up out of it. Bonewhale rises from the depths as a
+-- glowing shadow and breaches; Inkmaw spreads ink, bursts out and sprays it; the Maelstrom Serpent
+-- opens a whirlpool and spirals up out of its eye. Each takes about 2.5-3.5 s (tap speeds it up).
+local BIG_ENTRANCE = { Bonewhale = 7.2, Inkmaw = 7, ["Maelstrom Serpent"] = 8 }
+
+local function step(): number
+	return RunService.RenderStepped:Wait() * speedUp
+end
+
+local function seaFloor(ctx, deep: Color3): Part
+	ctx.st.floor.Transparency = 1
+	ctx.st.rim.Transparency = 1
+	local w = part(Vector3.new(0.5, 80, 80), deep, CFrame.new(STAGE + Vector3.new(0, -0.35, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Glass, Enum.PartType.Cylinder)
+	w.Transparency = 1
+	UI.tween(w, 0.4, { Transparency = 0.28 })
+	return w
+end
+
+-- the capsule sinks under the new water with a swirl of bubbles
+local function sinkCapsule(ctx, seconds: number)
+	local t = 0
+	while t < seconds and not skipping do
+		t += step()
+		local u = math.min(t / seconds, 1)
+		ctx.cap:PivotTo(ctx.capCF * CFrame.new(0, -ctx.capH * 1.4 * u * u, 0) * CFrame.Angles(0, u * 3, 0))
+	end
+	ctx.cap:PivotTo(ctx.capCF * CFrame.new(0, -ctx.capH * 3, 0))
+	burst(STAGE + Vector3.new(0, 0.3, 0), Color3.fromRGB(220, 248, 255), 26, 8, 0.5, -10)
+end
+
+local function lowCam(ctx, height: number, lookY: number, k: number?)
+	local d = ctx.camDist * (k or 1)
+	CameraRig.raw(CFrame.lookAt(STAGE + Vector3.new(ctx.h * 0.55, height, d), STAGE + Vector3.new(0, lookY, 0)))
+end
+
+local function splashAt(size: number)
+	Audio.play("land_water", { volume = 0.9, pitch = 0.8 })
+	burst(STAGE + Vector3.new(0, 0.6, 0), Color3.fromRGB(235, 252, 255), math.floor(40 * size), 26 * size, 1.1, 30)
+	ring(STAGE + Vector3.new(0, 0.1, 0), Color3.fromRGB(225, 250, 255), 4, 40 * size, 0.8)
+	task.delay(0.12, function()
+		ring(STAGE + Vector3.new(0, 0.1, 0), Color3.new(1, 1, 1), 2, 26 * size, 0.6)
+	end)
+	local col = part(Vector3.new(2, 6 * size, 6 * size), Color3.fromRGB(235, 252, 255), CFrame.new(STAGE) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+	col.Transparency = 0.15
+	local tall = 14 * size
+	UI.tween(col, 0.7, { Size = Vector3.new(tall, 4 * size, 4 * size), CFrame = CFrame.new(STAGE + Vector3.new(0, tall / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Transparency = 1 })
+	task.delay(0.75, function()
+		col:Destroy()
+	end)
+end
+
+local function stormBolt()
+	local b = part(Vector3.new(0.35, 40, 0.35), Color3.fromRGB(210, 225, 255), CFrame.new(STAGE + Vector3.new(math.random(-16, 16), 20, -14 + math.random(-4, 4))) * CFrame.Angles(0, 0, math.rad(math.random(-18, 18))))
+	Audio.play("barrier_crash", { pitch = 0.35, volume = 0.35 })
+	task.delay(0.09, function()
+		b:Destroy()
+	end)
+end
+
+local ENTRANCES: { [string]: (any) -> () } = {}
+
+ENTRANCES.Bonewhale = function(ctx)
+	local m, h = ctx.model, ctx.h
+	stageColors(ctx.st, Color3.fromRGB(20, 70, 110), Color3.fromRGB(2, 10, 24), Color3.fromRGB(120, 230, 255), 0.6, 0.3)
+	seaFloor(ctx, Color3.fromRGB(20, 110, 150))
+	local glow = part(Vector3.new(0.4, 0.4, 0.4), Color3.new(1, 1, 1), CFrame.new(STAGE - Vector3.new(0, h * 0.6, 0)))
+	glow.Transparency = 1
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(140, 240, 255)
+	light.Range = 30
+	light.Brightness = 0
+	light.Parent = glow
+	m:PivotTo(CFrame.new(STAGE - Vector3.new(0, h * 1.8, 0)) * ctx.face * CFrame.Angles(0.5, 0, 0))
+	lowCam(ctx, 1.4, -h * 0.25, 0.95)
+	sinkCapsule(ctx, 0.45)
+	-- a glowing shadow far below, rising, with bubbles streaming up
+	Audio.play("creature_roar", { pitch = 0.42, volume = 0.6 })
+	local t = 0
+	while t < 1.0 and not skipping do
+		t += step()
+		local u = math.min(t / 1.0, 1)
+		light.Brightness = u * 3
+		m:PivotTo(CFrame.new(STAGE - Vector3.new(0, h * (1.8 - 1.0 * u), 0)) * ctx.face * CFrame.Angles(0.5, 0, math.sin(t * 2) * 0.05))
+		if math.random() < 0.25 then
+			burst(STAGE + Vector3.new(math.random(-4, 4), 0.2, math.random(-4, 4)), Color3.fromRGB(200, 245, 255), 4, 4, 0.4, -12)
+		end
+	end
+	-- the breach: front first, then the whole spectral body clears the water
+	splashAt(1.3)
+	CameraRig.shake(1.4, 0.5)
+	burst(STAGE + Vector3.new(0, h * 0.5, 0), Color3.fromRGB(150, 240, 255), 40, 18, 0.8, 4)
+	t = 0
+	while t < 0.75 and not skipping do
+		t += step()
+		local u = math.min(t / 0.75, 1)
+		local e = 1 - (1 - u) ^ 2
+		m:PivotTo(CFrame.new(STAGE + Vector3.new(0, -h * 0.8 + h * 1.05 * e, 0)) * ctx.face * CFrame.Angles(0.5 - 0.15 * e, 0, 0))
+		lowCam(ctx, 1.4 + u * h * 0.4, h * 0.3 * e, 0.95 + u * 0.15)
+	end
+	-- it settles back onto the surface
+	t = 0
+	while t < 0.6 and not skipping do
+		t += step()
+		local u = math.min(t / 0.6, 1)
+		local y = h * 0.25 * (1 - easeOutBack(u))
+		m:PivotTo(CFrame.new(STAGE + Vector3.new(0, y, 0)) * ctx.face * CFrame.Angles(0.35 * (1 - u), 0, 0))
+		light.Brightness = 3 * (1 - u)
+	end
+	m:PivotTo(CFrame.new(STAGE) * ctx.face)
+	ring(STAGE + Vector3.new(0, 0.1, 0), Color3.fromRGB(160, 240, 255), 6, 34, 0.7)
+	glow:Destroy()
+end
+
+ENTRANCES.Inkmaw = function(ctx)
+	local m, h = ctx.model, ctx.h
+	stageColors(ctx.st, Color3.fromRGB(46, 22, 70), Color3.fromRGB(6, 2, 14), Color3.fromRGB(190, 120, 255), 0.6, 0.3)
+	seaFloor(ctx, Color3.fromRGB(30, 90, 120))
+	m:PivotTo(CFrame.new(STAGE - Vector3.new(0, h * 1.3, 0)) * ctx.face)
+	lowCam(ctx, 1.6, 0, 1)
+	sinkCapsule(ctx, 0.4)
+	-- ink spreads over the water, the surface trembles
+	local ink = part(Vector3.new(0.3, 2, 2), Color3.fromRGB(34, 12, 46), CFrame.new(STAGE + Vector3.new(0, -0.05, 0)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+	ink.Transparency = 0.25
+	UI.tween(ink, 0.8, { Size = Vector3.new(0.3, h * 4, h * 4) })
+	Audio.play("land_water", { volume = 0.5, pitch = 0.5 })
+	local t = 0
+	while t < 0.8 and not skipping do
+		t += step()
+		CameraRig.raw(CFrame.lookAt(STAGE + Vector3.new(ctx.h * 0.55, 1.6, ctx.camDist), STAGE) * CFrame.Angles(0, 0, math.sin(t * 40) * 0.01 * t))
+	end
+	-- it bursts out with a theatrical wobble and sprays its ink
+	splashAt(1.1)
+	Creatures.setMode(m, "act")
+	CameraRig.shake(1.2, 0.45)
+	t = 0
+	while t < 0.9 and not skipping do
+		t += step()
+		local u = math.min(t / 0.9, 1)
+		local e = easeOutBack(u)
+		m:PivotTo(CFrame.new(STAGE + Vector3.new(0, -h * 1.3 * (1 - e), 0)) * ctx.face * CFrame.Angles(0, 0, math.sin(t * 9) * 0.12 * (1 - u)))
+		lowCam(ctx, 1.2 + u * 1.5, h * 0.4 * u, 1)
+	end
+	m:PivotTo(CFrame.new(STAGE) * ctx.face)
+	burst(STAGE + Vector3.new(0, h * 0.6, 0), Color3.fromRGB(40, 14, 56), 60, 22, 1.6, 6)
+	burst(STAGE + Vector3.new(0, h * 0.6, 0), Color3.fromRGB(120, 60, 170), 20, 14, 0.8, 6)
+	Audio.play("creature_roar", { pitch = 0.62, volume = 0.75 })
+	UI.tween(ink, 1.2, { Transparency = 1 })
+	task.delay(1.3, function()
+		ink:Destroy()
+	end)
+	local hold = 0
+	while hold < 0.5 and not skipping do
+		hold += step()
+	end
+	Creatures.setMode(m, "idle")
+end
+
+ENTRANCES["Maelstrom Serpent"] = function(ctx)
+	local m, h = ctx.model, ctx.h
+	stageColors(ctx.st, Color3.fromRGB(22, 32, 64), Color3.fromRGB(2, 4, 12), Color3.fromRGB(90, 150, 255), 0.6, 0.3)
+	local sea = seaFloor(ctx, Color3.fromRGB(16, 70, 110))
+	m:PivotTo(CFrame.new(STAGE - Vector3.new(0, h * 1.5, 0)) * ctx.face)
+	-- the whirlpool: three rings of foam and dark water that spin faster towards the eye
+	local rings = {}
+	for k = 1, 3 do
+		local r = h * (0.55 + k * 0.5)
+		local n = 10 + k * 4
+		local segs = {}
+		for i = 1, n do
+			local foam = (i + k) % 3 == 0
+			local sp = part(Vector3.new(2 * math.pi * r / n + 0.6, 0.4, h * 0.45), if foam then Color3.fromRGB(235, 252, 255) else Color3.fromRGB(30, 120, 160):Lerp(Color3.fromRGB(8, 30, 60), (3 - k) / 3), CFrame.new(STAGE), if foam then Enum.Material.Neon else Enum.Material.Glass)
+			sp.Transparency = 1
+			segs[i] = sp
+		end
+		rings[k] = { r = r, segs = segs, speed = 2.6 / k, drop = (3 - k) * h * 0.12 }
+	end
+	local spinA = 0
+	local grow = 0
+	local spinning = true
+	local conn = RunService.RenderStepped:Connect(function(dt)
+		if not spinning then
+			return
+		end
+		spinA += dt * speedUp
+		for _, rg in rings do
+			local n = #rg.segs
+			for i, sp in rg.segs do
+				local a = i / n * math.pi * 2 + spinA * rg.speed
+				local r = rg.r * grow
+				sp.CFrame = CFrame.new(STAGE + Vector3.new(math.cos(a) * r, -rg.drop * grow, math.sin(a) * r)) * CFrame.Angles(0, -a + math.pi / 2, 0) * CFrame.Angles(-0.25, 0, 0)
+				sp.Transparency = if sp.Material == Enum.Material.Neon then 1 - 0.55 * grow else 1 - 0.7 * grow
+			end
+		end
+	end)
+	sinkCapsule(ctx, 0.4)
+	Audio.play("land_water", { volume = 0.6, pitch = 0.45 })
+	local t = 0
+	while t < 0.9 and not skipping do
+		t += step()
+		local u = math.min(t / 0.9, 1)
+		grow = 1 - (1 - u) ^ 2
+		CameraRig.raw(CFrame.lookAt(STAGE + Vector3.new(h * 0.9, h * 1.4, ctx.camDist * 1.05), STAGE - Vector3.new(0, h * 0.2, 0)))
+		if math.random() < 0.06 then
+			stormBolt()
+		end
+	end
+	grow = 1
+	-- it spirals up out of the eye; the camera drops to the waterline looking up at it
+	Audio.play("creature_roar", { pitch = 0.4, volume = 0.6 })
+	t = 0
+	local dur = 1.4
+	while t < dur and not skipping do
+		t += step()
+		local u = math.min(t / dur, 1)
+		local e = 1 - (1 - u) ^ 3
+		m:PivotTo(CFrame.new(STAGE - Vector3.new(0, h * 1.5 * (1 - e), 0)) * ctx.face * CFrame.Angles(0, math.rad(540) * (1 - e), 0))
+		local camH = h * 1.4 + (1.0 - h * 1.4) * e
+		CameraRig.raw(CFrame.lookAt(STAGE + Vector3.new(h * 0.9 * (1 - e) + h * 0.5 * e, camH, ctx.camDist * (1.05 - 0.15 * e)), STAGE + Vector3.new(0, h * 0.55 * e - h * 0.2 * (1 - e), 0)))
+		if math.random() < 0.08 then
+			stormBolt()
+		end
+		if math.random() < 0.3 then
+			burst(STAGE + Vector3.new(math.random(-5, 5), 0.4, math.random(-5, 5)), Color3.fromRGB(230, 250, 255), 5, 10, 0.6, 20)
+		end
+	end
+	m:PivotTo(CFrame.new(STAGE) * ctx.face)
+	-- the roar
+	Creatures.setMode(m, "roar")
+	Audio.play("creature_roar", { pitch = 0.35, volume = 1 })
+	splashAt(1.6)
+	CameraRig.shake(2, 0.7)
+	flash(ctx.color, 0.35)
+	for _ = 1, 3 do
+		stormBolt()
+	end
+	local hold = 0
+	while hold < 0.6 and not skipping do
+		hold += step()
+	end
+	Creatures.setMode(m, "idle")
+	-- the whirlpool keeps turning around it, then calms
+	task.spawn(function()
+		local k = 0
+		while k < 2.5 and conn.Connected do
+			k += RunService.RenderStepped:Wait()
+			grow = 1 - k / 2.5 * 0.6
+		end
+		spinning = false
+		conn:Disconnect()
+		for _, rg in rings do
+			for _, sp in rg.segs do
+				sp:Destroy()
+			end
+		end
+	end)
+	sea.Transparency = 0.28
+end
+
 function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	local c = result.creature
 	local tier = Config.RarityIndex[c.rarity]
@@ -546,13 +846,14 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	flash(Color3.new(1, 1, 1), 0.15)
 	UI.tween(black, 0.18, { BackgroundTransparency = 0 })
 	wait(0.2)
-	local st = buildStage()
+	local dimId = Config.dimDef(result.dim).id
+	local st = buildStage(dimId)
 	Cinematic.bars(true, 0.2)
 	Cinematic.grade(if tier >= 7 then "anomaly" elseif tier == 6 then "mythic" elseif tier == 5 then "legendary" else "warm", 0.4)
 	stageColors(st, Color3.fromRGB(40, 36, 70), Color3.fromRGB(10, 8, 22), Color3.fromRGB(120, 110, 170), 0.85)
 	local data = require(Shared.Generated.CreatureModels)[c.species]
 	local baseH = data.size[2] * data.voxel
-	local presentH = if tier >= 5 then 6.2 else 5.2
+	local presentH = if BIG_ENTRANCE[c.species] then BIG_ENTRANCE[c.species] elseif tier >= 5 then 6.2 else 5.2
 	local s0 = presentH / baseH
 	local camDist = presentH * 2.1 + 5
 	local camBase = CFrame.lookAt(STAGE + Vector3.new(0, presentH * 0.55, camDist), STAGE + Vector3.new(0, presentH * 0.48, 0))
@@ -868,11 +1169,12 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 	model.Parent = stageFolder
 	Creatures.register(model, "idle")
 	Creatures.aura(model, c.rarity)
-	local emerge = not isAnomaly and not fast
+	local entrance = if fast then nil else ENTRANCES[c.species]
+	local emerge = not isAnomaly and not fast and not entrance
 	if emerge then
 		Creatures.silhouette(model, true)
 	end
-	model:ScaleTo(s0 * 0.12)
+	model:ScaleTo(if entrance then s0 else s0 * 0.12)
 	if tier == 2 then -- Uncommon: green swirl
 		for k = 1, 3 do
 			burst(STAGE + Vector3.new(math.cos(k * 2.1) * 3, 1 + k, math.sin(k * 2.1) * 3), Color3.fromRGB(110, 255, 120), 14, 6, 0.5, -2)
@@ -886,7 +1188,11 @@ function Reveal.play(cap: Model?, _landPos: Vector3, result)
 		stageColors(st, rarityColor:Lerp(Color3.new(0, 0, 0), 0.3), Color3.fromRGB(10, 8, 24), rarityColor, 0.4, 0.2)
 	end
 	-- the creature climbs out of the capsule growing, seen from a low angle, then gets its colours
-	local riseT = if emerge then (if tier <= 2 then 0.5 else 0.75) else 0.42
+	local riseT = if entrance then 0 elseif emerge then (if tier <= 2 then 0.5 else 0.75) else 0.42
+	if entrance then
+		entrance({ model = model, st = st, h = presentH, face = face, cap = stageCap, capCF = capCF, capH = capH, camDist = camDist, color = rarityColor, species = c.species })
+		CameraRig.raw(camBase)
+	end
 	local t1 = 0
 	while t1 < riseT do
 		t1 += RunService.RenderStepped:Wait() * speedUp
