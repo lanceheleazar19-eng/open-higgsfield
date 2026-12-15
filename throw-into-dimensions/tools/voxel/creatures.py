@@ -301,102 +301,121 @@ def spinosnap() -> Model:
 
 # ---------------------------------------------------------------- C07 Thunderhorn (Epic, quadruped with lightning)
 def thunderhorn() -> Model:
+    """Protector: a ceratopsian whose silhouette is one big electric shield-frill behind the head."""
     m = Model("Thunderhorn", voxel=0.25, seed=107)
     base_paints(m)
     m.paint("b", "#2F5FD0", speckle=0.2)
     m.paint("bd", "#1E3F99", speckle=0.1)
     m.paint("bolt", "#FFD21F", mat=NEON)
     m.paint("horn", "#F4EBD2", speckle=0.1)
-    m.group("body", (0, 6, 0))
-    m.group("head", (0, 7, 6), "body")
-    m.group("tail", (0, 6, -7), "body")
-    for s, x in (("R", 4), ("L", -4)):
-        m.group("legF" + s, (x, 4, 4), "body")
-        m.group("legB" + s, (x, 4, -4), "body")
-    for z0, z1, g in ((2, 4, "legF#"), (-5, -3, "legB#")):
-        m.sym(3, 6, 0, 4, z0, z1, "b", g)
-        m.sym(3, 6, 0, 0, z1 + 1, z1 + 1, "horn", g)
-    m.box(-6, 6, 4, 11, -7, 5, "b")
-    m.box(-5, 5, 12, 12, -6, 3, "b")
-    # lightning bolts on the flanks and back
-    for z0 in (-5, -1, 3):
-        m.line([(6, 10, z0), (6, 8, z0 - 1), (6, 8, z0 + 1), (6, 5, z0)], "bolt", mirror=True)
-        m.line([(-2, 12, z0), (0, 12, z0 - 1), (2, 12, z0)], "bolt")
-    # head: frill + two big horns + beak
-    m.box(-4, 4, 4, 9, 6, 11, "b", "head")
-    m.box(-2, 2, 4, 6, 12, 13, "horn", "head")
-    m.box(-6, 6, 9, 13, 5, 5, "bd", "head")
-    m.sym(2, 3, 10, 13, 7, 8, "horn", "head")
-    m.sym(2, 3, 14, 16, 8, 9, "horn", "head")
-    m.sym(2, 2, 17, 18, 9, 10, "horn", "head")
-    eyes(m, 4, 6, 7, 9, 10, 10, (7, 7))
-    m.line([(-3, 9, 9), (-1, 9, 8), (1, 9, 10), (3, 9, 9)], "bolt", "head")
-    # tail
-    m.box(-2, 2, 5, 8, -11, -8, "b", "tail")
-    m.box(-1, 1, 6, 7, -14, -12, "b", "tail")
-    m.line([(0, 8, -9), (0, 8, -13)], "bolt", "tail")
-    # v0.2 detail: armour plates, glowing horn tips, crackling spine, belly and hooves
     m.paint("plate", "#173377", speckle=0.1)
     m.paint("belly", "#9FC3FF", speckle=0.1)
     m.paint("spark", "#FFFFFF", mat=NEON)
-    m.sym(6, 7, 8, 11, 1, 4, "plate")
-    m.sym(6, 7, 8, 10, -6, -3, "plate")
-    m.box(-4, 4, 4, 4, -5, 3, "belly")
-    for z in (-6, -3, 0, 3):
-        m.box(0, 0, 13, 14, z, z, "bolt")
-    m.box(0, 0, 15, 15, 0, 0, "spark")
-    m.sym(2, 2, 19, 19, 10, 10, "spark", "head")
-    m.sym(2, 2, 18, 18, 10, 10, "bolt", "head")
-    m.box(-1, 1, 9, 9, 13, 13, "bolt", "head")
-    for z0, g in ((2, "legF#"), (-5, "legB#")):
-        m.sym(3, 6, 1, 1, z0, z0 + 2, "plate", g)
+    m.group("body", (0, 7, 0))
+    m.group("head", (0, 8, 7), "body")
+    m.group("frill", (0, 10, 7), "head")
+    m.group("tail", (0, 7, -8), "body")
+    for s, x in (("R", 4), ("L", -4)):
+        m.group("legF" + s, (x, 5, 4), "body")
+        m.group("legB" + s, (x, 5, -5), "body")
+    # sturdy legs with pale hooves
+    for z0, z1, g in ((2, 5, "legF#"), (-7, -4, "legB#")):
+        m.sym(3, 7, 0, 5, z0, z1, "b", g)
+        m.sym(3, 7, 0, 0, z0, z1, "horn", g)
+        m.sym(3, 7, 1, 1, z0, z1, "plate", g)
+    # body: deep chest, back hump over the hips
+    m.box(-7, 7, 5, 12, -8, 5, "b")
+    m.box(-6, 6, 13, 14, -7, 2, "b")
+    m.box(-4, 4, 15, 15, -6, 0, "bd")
+    m.box(-5, 5, 4, 4, -6, 4, "belly")
+    m.sym(7, 8, 8, 12, -5, 3, "plate")  # side armour
+    for z0 in (-6, -2, 2):  # lightning on the flanks
+        m.line([(8, 12, z0), (8, 10, z0 - 1), (8, 10, z0 + 1), (8, 6, z0)], "bolt", mirror=True)
+    # head and beak
+    m.box(-4, 4, 5, 11, 6, 12, "b", "head")
+    m.box(-3, 3, 5, 8, 13, 15, "b", "head")
+    m.box(-2, 2, 4, 7, 16, 17, "horn", "head")  # beak
+    m.box(-1, 1, 3, 4, 15, 16, "horn", "head")
+    m.box(-3, 3, 5, 5, 12, 15, "mouth", "head")
+    eyes(m, 4, 8, 9, 10, 11, 11, (9, 9))
+    # three horns: nose horn and two long brow horns sweeping forward
+    m.box(0, 0, 9, 11, 15, 15, "horn", "head")
+    m.box(0, 0, 12, 12, 16, 16, "spark", "head")
+    m.line([(3, 11, 11), (3, 14, 13), (3, 16, 16), (3, 17, 19)], "horn", "head", mirror=True)
+    m.sym(3, 3, 18, 18, 20, 20, "spark", "head")
+    # the frill: a wide fan (radius 11) behind the head, dark centre, zigzag electric rim
+    for x in range(-11, 12):
+        for y in range(0, 12):
+            r = (x * x + (y * 1.15) ** 2) ** 0.5
+            if r <= 11:
+                key = "bolt" if r > 9.6 and (x + y) % 3 != 0 else ("bd" if r < 6 else "b")
+                m.box(x, x, 10 + y, 10 + y, 5, 5, key, "frill")
+                if r <= 9.6:
+                    m.box(x, x, 10 + y, 10 + y, 4, 4, "bd", "frill")
+    m.line([(-6, 14, 6), (-3, 17, 6), (-1, 14, 6), (2, 18, 6), (5, 15, 6)], "bolt", "frill")
+    for x in (-8, -4, 0, 4, 8):  # spikes on the rim
+        m.box(x, x, 21 + (2 if x == 0 else 0) - abs(x) // 4, 22 + (2 if x == 0 else 0) - abs(x) // 4, 5, 5, "horn", "frill")
+    # short spiked tail
+    m.box(-3, 3, 7, 11, -12, -9, "b", "tail")
+    m.box(-2, 2, 8, 10, -16, -13, "b", "tail")
+    m.box(-1, 1, 8, 9, -19, -17, "b", "tail")
+    for z in (-11, -15, -18):
+        m.box(0, 0, 12 - (z + 11) // -4, 13 - (z + 11) // -4, z, z, "bolt", "tail")
+    for z in (-6, -3, 0):
+        m.box(0, 0, 16, 17, z, z, "bolt")
     return m
 
 
-# ---------------------------------------------------------------- C08 Prismaback (Epic, crystal stegosaurus)
+# ---------------------------------------------------------------- C08 Prismaback (Epic, shy crystal stegosaurus)
 def prismaback() -> Model:
+    """Shy: an arched back, low head, huge staggered crystal plates and a four-spike crystal tail."""
     m = Model("Prismaback", voxel=0.25, seed=108)
     base_paints(m)
     m.paint("p", "#8F55D6", speckle=0.22)
     m.paint("pl", "#B98AF0", speckle=0.1)
     m.paint("cry", "#FF4FD8", mat=GLASS, transparency=0.15)
-    m.paint("cry2", "#C46BFF", mat=NEON)
-    m.group("body", (0, 6, 0))
-    m.group("head", (0, 5, 6), "body")
-    m.group("tail", (0, 6, -8), "body")
-    m.group("plates", (0, 11, 0), "body")
-    for s, x in (("R", 3), ("L", -3)):
-        m.group("legF" + s, (x, 4, 3), "body")
-        m.group("legB" + s, (x, 4, -5), "body")
-    for z0, z1, g in ((2, 4, "legF#"), (-6, -4, "legB#")):
-        m.sym(2, 4, 0, 4, z0, z1, "p", g)
-        m.sym(2, 4, 0, 0, z1 + 1, z1 + 1, "cream", g)
-    m.box(-4, 4, 4, 10, -7, 5, "p")
-    m.box(-3, 3, 11, 11, -6, 3, "p")
-    m.box(-3, 3, 4, 4, -6, 4, "pl")
-    m.box(-2, 2, 3, 7, 6, 9, "p", "head")
-    m.box(-1, 1, 3, 5, 10, 10, "pl", "head")
-    eyes(m, 2, 5, 6, 7, 8, 8, (6, 6))
-    # crystal plates, two rows, tallest in the middle
-    for z, h in ((3, 3), (0, 5), (-3, 6), (-6, 4)):
-        m.box(1, 2, 12, 11 + h, z, z + 1, "cry", "plates")
-        m.box(-2, -1, 12, 10 + h, z - 1, z, "cry", "plates")
-        m.box(1, 1, 12 + h, 12 + h, z, z, "cry2", "plates")
-        m.box(-1, -1, 11 + h, 11 + h, z - 1, z - 1, "cry2", "plates")
-    # tail with crystal spikes
-    m.box(-2, 2, 6, 9, -11, -8, "p", "tail")
-    m.box(-1, 1, 7, 8, -15, -12, "p", "tail")
-    m.sym(1, 2, 9, 11, -14, -13, "cry", "tail")
-    # v0.2 detail: a third row of small plates, crystal knees, a glowing tail club and gem eyes
+    m.paint("cry3", "#7FE8FF", mat=GLASS, transparency=0.15)
+    m.paint("cry2", "#FFFFFF", mat=NEON)
     m.paint("gem", "#FFFFFF", mat=NEON)
-    for z, h in ((1, 2), (-2, 3), (-5, 2)):
-        m.sym(4, 4, 11, 10 + h, z, z, "cry", "plates")
-    for z0, g in ((3, "legF#"), (-5, "legB#")):
-        m.sym(4, 5, 3, 4, z0, z0, "cry", g)
-    m.box(-2, 2, 7, 9, -18, -16, "cry", "tail")
-    m.box(0, 0, 10, 10, -17, -17, "cry2", "tail")
-    m.sym(2, 2, 6, 6, 8, 8, "gem", "head")
-    m.box(-4, 4, 10, 10, -6, 4, "pl")
+    m.group("body", (0, 7, 0))
+    m.group("head", (0, 5, 7), "body")
+    m.group("tail", (0, 8, -9), "body")
+    m.group("plates", (0, 13, 0), "body")
+    for s, x in (("R", 4), ("L", -4)):
+        m.group("legF" + s, (x, 4, 4), "body")
+        m.group("legB" + s, (x, 6, -5), "body")
+    # short front legs, long back legs: the arched stegosaur back
+    for z0, z1, g, top in ((3, 5, "legF#", 5), (-7, -4, "legB#", 8)):
+        m.sym(3, 5, 0, top, z0, z1, "p", g)
+        m.sym(3, 5, 0, 0, z0, z1 + 1, "cream", g)
+        m.sym(5, 6, top - 1, top, z0, z0, "cry3", g)
+    m.box(-5, 5, 5, 10, 0, 6, "p")
+    m.box(-5, 5, 6, 13, -9, -1, "p")
+    m.box(-4, 4, 11, 11, 0, 4, "p")
+    m.box(-4, 4, 14, 14, -8, -2, "p")
+    m.box(-4, 4, 5, 5, -7, 5, "pl")
+    # low, small head (it hides behind its plates)
+    m.box(-2, 2, 3, 6, 7, 11, "p", "head")
+    m.box(-1, 1, 3, 4, 12, 12, "pl", "head")
+    eyes(m, 2, 5, 6, 9, 10, 10, (6, 6))
+    m.sym(2, 2, 6, 6, 10, 10, "gem", "head")
+    # crystal plates: kite shapes, two staggered rows, tallest over the hips
+    for i, (z, h) in enumerate(((4, 4), (1, 7), (-2, 9), (-5, 10), (-8, 7), (-11, 4))):
+        base = 12 if z > 0 else 15
+        side = 1 if i % 2 == 0 else -1
+        key = "cry" if i % 2 == 0 else "cry3"
+        for k in range(h):
+            w = 1 if k < h - 2 else 0
+            zz0, zz1 = z - (1 if k < h * 0.6 else 0), z + (1 if k < h * 0.4 else 0)
+            m.box(side, side + w * side, base + k, base + k, zz0, zz1, key, "plates")
+        m.box(side, side, base + h, base + h, z, z, "cry2", "plates")
+    # tail with the four-spike crystal club (thagomizer)
+    m.box(-3, 3, 8, 12, -13, -10, "p", "tail")
+    m.box(-2, 2, 8, 11, -17, -14, "p", "tail")
+    m.box(-1, 1, 8, 10, -21, -18, "p", "tail")
+    for z in (-18, -21):
+        m.line([(1, 10, z), (4, 13, z - 1), (5, 14, z - 2)], "cry", "tail", mirror=True)
+        m.sym(5, 5, 15, 15, z - 2, z - 2, "cry2", "tail")
     return m
 
 
@@ -477,62 +496,64 @@ def volcanorex() -> Model:
 
 # ---------------------------------------------------------------- C10 Brontowhisper (Mythic, colossal sauropod with auroras)
 def brontowhisper() -> Model:
+    """Serene and colossal: pillar legs, a huge body, an S-curved neck and floating aurora sails."""
     m = Model("Brontowhisper", voxel=0.25, seed=110)
     base_paints(m)
-    m.paint("t", "#2FB7A8", speckle=0.22)
+    m.paint("t", "#2FB7A8", speckle=0.16)
     m.paint("td", "#1F8A80", speckle=0.1)
     m.paint("aur", "#7DFFEA", mat=NEON)
     m.paint("aur2", "#B07CFF", mat=NEON)
-    m.group("body", (0, 8, 0))
-    m.group("neck", (0, 11, 4), "body")
-    m.group("head", (0, 25, 9), "neck")
-    m.group("tail", (0, 9, -7), "body")
-    for s, x in (("R", 3), ("L", -3)):
-        m.group("legF" + s, (x, 6, 3), "body")
-        m.group("legB" + s, (x, 6, -5), "body")
-    for z0, z1, g in ((1, 3, "legF#"), (-6, -4, "legB#")):
-        m.sym(2, 4, 0, 6, z0, z1, "t", g)
-        m.sym(2, 4, 0, 0, z1 + 1, z1 + 1, "cream", g)
-    m.box(-4, 4, 6, 12, -7, 4, "t")
-    m.box(-3, 3, 13, 13, -6, 3, "t")
-    m.box(-3, 3, 6, 6, -6, 4, "cream")
-    # neck rising forward
-    segs = [(11, 15, 4, 6), (14, 18, 6, 7), (17, 21, 7, 8), (20, 24, 8, 9)]
-    for (y0, y1, z0, z1) in segs:
-        m.box(-2, 2, y0, y1, z0, z1, "t", "neck")
-        m.box(-1, 1, y0, y1, z1 + 1, z1 + 1, "cream", "neck")
-    m.box(-2, 2, 24, 27, 7, 12, "t", "head")
-    m.box(-1, 1, 24, 25, 13, 13, "t", "head")
-    eyes(m, 2, 25, 26, 10, 11, 11, (26, 26))
-    # tail
-    m.box(-3, 3, 8, 11, -11, -8, "t", "tail")
-    m.box(-2, 2, 9, 10, -15, -12, "t", "tail")
-    m.box(-1, 1, 9, 10, -20, -16, "t", "tail")
-    m.box(0, 0, 9, 9, -23, -21, "t", "tail")
-    # aurora spots (glowing) along neck, back and tail
-    for (y, z, k) in ((13, 6, "aur"), (16, 7, "aur2"), (19, 8, "aur"), (22, 9, "aur2")):
-        m.recolor(2, 2, y, y + 1, z, z, k, mirror=True)
-    for z, k in ((2, "aur"), (-1, "aur2"), (-4, "aur")):
-        m.recolor(-1, 1, 13, 13, z, z, k)
-        m.recolor(4, 4, 10, 11, z, z, k, mirror=True)
-    m.recolor(-1, 1, 11, 11, -10, -9, "aur2")
-    m.recolor(0, 0, 10, 10, -15, -14, "aur")
-    for z in (-6, -3, 0, 3):
-        m.recolor(-4, 4, 12, 12, z, z, "td", only="t")
-    # v0.2 detail: floating aurora mane on the neck, a crown of light, back fins, glowing leg runes
+    m.paint("sail", "#7DFFEA", mat=GLASS, transparency=0.35)
+    m.paint("sail2", "#B07CFF", mat=GLASS, transparency=0.35)
     m.paint("crown", "#FFFFFF", mat=NEON)
-    m.paint("fin", "#7DFFEA", mat=GLASS, transparency=0.25)
-    for (y, z) in ((13, 5), (16, 6), (19, 7), (22, 8)):
-        m.box(0, 0, y + 1, y + 3, z - 1, z - 1, "aur2" if y % 2 else "aur", "neck")
-    m.box(-1, 1, 28, 28, 9, 10, "crown", "head")
-    m.box(0, 0, 29, 30, 9, 9, "aur", "head")
-    m.sym(1, 1, 29, 29, 8, 8, "aur2", "head")
-    for z, h in ((2, 3), (-1, 4), (-4, 3)):
-        m.box(0, 0, 14, 13 + h, z, z + 1, "fin")
-    m.box(0, 0, 11, 13, -13, -11, "fin", "tail")
-    m.box(-1, 1, 9, 10, -24, -24, "aur", "tail")
-    for z0, g in ((1, "legF#"), (-6, "legB#")):
-        m.sym(4, 4, 3, 3, z0, z0 + 2, "aur", g)
+    m.group("body", (0, 12, 0))
+    m.group("neck", (0, 16, 8), "body")
+    m.group("mane", (0, 22, 10), "neck")
+    m.group("head", (0, 36, 16), "neck")
+    m.group("tail", (0, 13, -11), "body")
+    for s, x in (("R", 5), ("L", -5)):
+        m.group("legF" + s, (x, 10, 6), "body")
+        m.group("legB" + s, (x, 10, -7), "body")
+    # pillar legs with glowing rune bands
+    for z0, z1, g in ((4, 8, "legF#"), (-9, -5, "legB#")):
+        m.sym(3, 7, 0, 10, z0, z1, "t", g)
+        m.sym(3, 7, 0, 0, z0, z1 + 1, "cream", g)
+        m.sym(7, 7, 4, 5, z0 + 1, z1 - 1, "aur", g)
+    # a huge rounded body
+    m.ellipsoid(0, 15, -1, 7.5, 6.5, 11.5, "t")
+    m.box(-6, 6, 9, 9, -9, 7, "cream")
+    m.recolor(-8, 8, 19, 22, -12, 10, "td", only="t")
+    # S-curved neck: forward, up, then forward again
+    segs = [(16, 20, 8, 11, 3), (19, 24, 10, 12, 3), (23, 28, 11, 13, 2), (27, 32, 12, 14, 2), (31, 35, 13, 16, 2)]
+    for (y0, y1, z0, z1, r) in segs:
+        m.box(-r, r, y0, y1, z0, z1, "t", "neck")
+        m.box(-r + 1, r - 1, y0, y1, z1 + 1, z1 + 1, "cream", "neck")
+    # small gentle head
+    m.box(-2, 2, 34, 38, 14, 20, "t", "head")
+    m.box(-1, 1, 34, 36, 21, 21, "t", "head")
+    m.box(-1, 1, 34, 34, 19, 21, "mouth", "head")
+    eyes(m, 2, 36, 37, 17, 18, 18, (37, 37))
+    m.box(-1, 1, 39, 39, 16, 18, "crown", "head")  # crown of light
+    m.box(0, 0, 40, 42, 17, 17, "aur", "head")
+    m.sym(2, 2, 40, 41, 16, 16, "aur2", "head")
+    # aurora sails floating along the neck (mane) and the back
+    for i, (y, z) in enumerate(((21, 9), (25, 10), (29, 11), (33, 12))):
+        key = "sail" if i % 2 == 0 else "sail2"
+        m.box(0, 0, y + 2, y + 6, z - 3, z - 1, key, "mane")
+        m.box(0, 0, y + 7, y + 7, z - 2, z - 2, "aur" if i % 2 == 0 else "aur2", "mane")
+    for z, h in ((5, 4), (1, 6), (-3, 7), (-7, 5)):
+        m.box(0, 0, 22, 21 + h, z - 1, z + 1, "sail" if z % 2 else "sail2")
+        m.box(0, 0, 22 + h, 22 + h, z, z, "aur")
+    # long whip tail with a glowing tip
+    m.box(-4, 4, 11, 16, -15, -11, "t", "tail")
+    m.box(-3, 3, 11, 14, -20, -16, "t", "tail")
+    m.box(-2, 2, 11, 13, -25, -21, "t", "tail")
+    m.box(-1, 1, 11, 12, -31, -26, "t", "tail")
+    m.box(0, 0, 11, 11, -35, -32, "t", "tail")
+    m.box(-1, 1, 11, 12, -36, -36, "aur", "tail")
+    for z in (-14, -19, -24, -29):
+        m.recolor(0, 0, 16, 16, z, z, "aur2")
+        m.recolor(0, 0, 14, 14, z, z, "aur")
     return m
 
 

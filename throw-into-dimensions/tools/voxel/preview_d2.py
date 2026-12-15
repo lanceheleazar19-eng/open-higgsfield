@@ -57,3 +57,30 @@ def main(out):
 
 if __name__ == "__main__":
     main(sys.argv[1] if len(sys.argv) > 1 else "previews/d2-buccaneer-creatures.png")
+
+
+def side(m, cell=380, from_right=True):
+    """Orthographic side view (z horizontal, y up): the silhouette that reads at a distance."""
+    vox = m.colored()
+    xs = [p[0] for p in vox]
+    ys = [p[1] for p in vox]
+    zs = [p[2] for p in vox]
+    span = max(max(ys) - min(ys), max(zs) - min(zs)) + 1
+    s = max(2, int(cell * 0.85 / span))
+    img = Image.new("RGB", (cell, cell), (196, 200, 208))
+    d = ImageDraw.Draw(img)
+    zc, y0 = (max(zs) + min(zs)) / 2, min(ys)
+    nearest = {}
+    for p in vox:
+        key = (p[1], p[2])
+        depth = p[0] if from_right else -p[0]
+        if key not in nearest or depth > nearest[key][0]:
+            nearest[key] = (depth, p)
+    xr = max(xs) - min(xs) + 1
+    for (y, z), (depth, p) in nearest.items():
+        rgb, _ = m.color_of(vox[p][0])
+        k = 0.7 + 0.3 * (depth - min(xs)) / xr
+        px = cell / 2 + (z - zc) * s
+        py = cell * 0.92 - (y - y0 + 1) * s
+        d.rectangle([px, py, px + s - 1, py + s - 1], fill=tuple(int(v * k) for v in rgb))
+    return img

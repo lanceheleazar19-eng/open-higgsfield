@@ -14,6 +14,7 @@ type Entry = {
 	model: Model,
 	motors: { [string]: Motor6D },
 	archetype: string,
+	species: string,
 	phase: number,
 	mode: string, -- "idle" | "roar" | "walk" | "hop"
 	ghosts: { Model }?,
@@ -50,6 +51,7 @@ function Creatures.register(model: Model, mode: string?)
 		model = model,
 		motors = motorsOf(model),
 		archetype = if def then def.archetype else "Capsule",
+		species = species or "",
 		phase = math.random() * 10,
 		mode = mode or "idle",
 	}
@@ -257,6 +259,95 @@ local function rot(x, y, z)
 	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
 end
 
+-- 0 -> 1 -> 0 bump over [a, b] of a repeating cycle (smooth in and out)
+local function bump(x: number, a: number, b: number): number
+	if x <= a or x >= b then
+		return 0
+	end
+	return math.sin((x - a) / (b - a) * math.pi) ^ 2
+end
+
+-- Per-species personality for the big creatures: shape and motion, not only colour.
+-- Positive pitch lifts the front of a part; runs after the generic rig and overrides it.
+local function personality(e: Entry, m: { [string]: Motor6D }, tt: number, roar: boolean, walk: boolean)
+	local sp = e.species
+	local idle = not roar and not walk
+	if sp == "Thunderhorn" then
+		-- protector: the shield-frill crackles; every few seconds it lowers its head and flares the frill
+		local guard = if idle then bump(tt % 7, 4.2, 6.4) else 0
+		if m.frill then
+			local flare = if roar then 16 + math.sin(tt * 22) * 4 else guard * 14
+			m.frill.Transform = rot(flare + math.sin(tt * 3.1) * 1.5, 0, math.sin(tt * 17) * guard * 2)
+		end
+		if guard > 0 then
+			if m.head then
+				m.head.Transform = rot(-18 * guard, math.sin(tt * 0.9) * 10 * (1 - guard), 0)
+			end
+			if m.body then
+				m.body.Transform = m.body.Transform * CFrame.new(0, -0.03 * guard * ((e.model:GetAttribute("Height") :: number?) or 3), 0)
+			end
+			for _, s in { "R", "L" } do
+				if m["legF" .. s] then
+					m["legF" .. s].Transform = rot(-10 * guard, 0, 0)
+				end
+			end
+		end
+	elseif sp == "Prismaback" then
+		-- shy: now and then it ducks its head and peeks out from behind its plates, which shimmer and rise
+		local hide = if idle then bump(tt % 9, 5, 8.4) else 0
+		local peek = math.sin(tt * 2.6) * hide
+		if m.head then
+			m.head.Transform = rot(-24 * hide + math.sin(tt * 1.3) * 4 * (1 - hide), 28 * peek, 0)
+		end
+		if m.plates then
+			local h = (e.model:GetAttribute("Height") :: number?) or 3
+			m.plates.Transform = CFrame.new(0, h * 0.04 * hide, 0) * rot(0, 0, math.sin(tt * 1.7) * (2 + 3 * hide))
+		end
+		if m.tail and hide > 0 then
+			m.tail.Transform = rot(0, math.sin(tt * 1.2) * 6 + 18 * hide, 0)
+		end
+	elseif sp == "Volcanorex" then
+		-- proud: chest out, a slow head toss and a ground-shaking stomp
+		local toss = if idle then bump(tt % 8, 4.5, 6.5) else 0
+		local stomp = if idle then bump(tt % 8, 6.6, 7.6) else 0
+		if toss > 0 or stomp > 0 then
+			local h = (e.model:GetAttribute("Height") :: number?) or 3
+			if m.body then
+				m.body.Transform = CFrame.new(0, -stomp * 0.03 * h, 0) * rot(7 * toss, 0, 0)
+			end
+			if m.head then
+				m.head.Transform = rot(14 * toss, math.sin((tt % 8 - 4.5) * math.pi) * 22 * toss, 0)
+			end
+			if m.jaw then
+				m.jaw.Transform = rot(-14 * toss, 0, 0)
+			end
+			if m.legR then
+				m.legR.Transform = rot(-28 * stomp, 0, 0)
+			end
+			for _, s in { "R", "L" } do
+				if m["arm" .. s] then
+					m["arm" .. s].Transform = rot(-20 * toss, 0, 0)
+				end
+			end
+		end
+	elseif sp == "Brontowhisper" then
+		-- serene: slow wide neck sway, the head stays level, the aurora mane waves like a curtain
+		local slow = tt * 0.45
+		if m.neck and not roar then
+			m.neck.Transform = rot(math.sin(slow * 0.7) * 5, math.sin(slow) * 14, math.sin(slow) * -3)
+		end
+		if m.head and not roar then
+			m.head.Transform = rot(math.sin(slow * 0.7 + 1) * -4, math.sin(slow - 0.6) * -8, 0)
+		end
+		if m.mane then
+			m.mane.Transform = rot(0, 0, math.sin(tt * 1.3) * 6 + math.sin(tt * 2.9) * 2)
+		end
+		if m.tail and idle then
+			m.tail.Transform = rot(math.sin(slow * 1.3) * 3, math.sin(slow * 1.1 + 2) * 16, 0)
+		end
+	end
+end
+
 local function animate(e: Entry, t: number)
 	local m = e.motors
 	local p = e.phase
@@ -328,6 +419,7 @@ local function animate(e: Entry, t: number)
 			eye.Transform = CFrame.Angles(math.rad(a), 0, 0)
 		end
 	end
+	personality(e, m, tt, roar, walk)
 	local al = e.auraLight
 	if al then
 		al.Brightness = (if roar then 3 else 1.4) + math.sin(tt * 2) * 0.4
