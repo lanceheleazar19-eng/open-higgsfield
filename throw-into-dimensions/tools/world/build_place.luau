@@ -257,7 +257,8 @@ for _, m in scene.markers do
 end
 
 -- ------------------------------------------------------------------ effects
-local fxFolder = folder("Effects")
+local baseFx = folder("Effects")
+local fxFolder = baseFx
 
 local function seq(a, b)
 	return NumberSequence.new({ NumberSequenceKeypoint.new(0, a), NumberSequenceKeypoint.new(1, b) })
@@ -354,10 +355,166 @@ local function waterfall(f)
 	})
 end
 
+-- Buccaneer Seas: the whirlpool is four rings of foam and water sloping into a dark eye; the client
+-- spins each ring at its own speed (WorldFx). Rings are Models so one PivotTo turns a whole ring.
+local function whirlpool(f)
+	local x, y, z = f.pos[1], f.pos[2], f.pos[3]
+	local R = f.radius or 130
+	local holder = Instance.new("Model")
+	holder.Name = "Whirlpool"
+	for k = 1, 4 do
+		local ring = Instance.new("Model")
+		ring.Name = "Ring" .. k
+		local r = R * (k / 4)
+		local n = 10 + k * 4
+		local drop = (4 - k) * 3.2
+		local slope = math.atan2(3.2, R / 4)
+		for i = 1, n do
+			local a = i / n * math.pi * 2
+			local len = 2 * math.pi * r / n + 1
+			local foam = (i + k) % 3 == 0
+			local seg = part({
+				Name = "Swirl",
+				Size = Vector3.new(len, 0.6, R / 4 + 2),
+				CFrame = CFrame.new(x + math.cos(a) * r, y - drop, z + math.sin(a) * r)
+					* CFrame.Angles(0, -a + math.pi / 2, 0)
+					* CFrame.Angles(-slope, 0, 0),
+				Color = if foam then Color3.fromRGB(235, 252, 255) else Color3.fromRGB(30, 140, 175):Lerp(Color3.fromRGB(10, 40, 70), (4 - k) / 4),
+				Material = if foam then Enum.Material.Neon else Enum.Material.Glass,
+				Transparency = if foam then 0.45 else 0.3,
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			})
+			seg.Parent = ring
+		end
+		ring.Parent = holder
+	end
+	local eye = part({
+		Name = "Eye",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1, R * 0.4, R * 0.4),
+		CFrame = CFrame.new(x, y - 13, z) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = Color3.fromRGB(8, 22, 44),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	})
+	eye.Parent = holder
+	local spray = anchor("WhirlSpray", Vector3.new(x, y + 1, z), Vector3.new(R * 1.6, 1, R * 1.6))
+	spray.Parent = holder
+	emitter(spray, {
+		Rate = 14,
+		Lifetime = NumberRange.new(2, 3.5),
+		Speed = NumberRange.new(3, 7),
+		SpreadAngle = Vector2.new(30, 30),
+		Size = seq(3, 9),
+		Transparency = seq(0.4, 1),
+		Color = ColorSequence.new(Color3.fromRGB(240, 252, 255)),
+		Acceleration = Vector3.new(0, -3, 0),
+	})
+	holder.Parent = fxFolder
+end
+
+local function waterspout(f)
+	local x, y, z = f.pos[1], f.pos[2], f.pos[3]
+	local h = f.height or 140
+	local holder = Instance.new("Model")
+	holder.Name = "Waterspout"
+	for i, d in { 16, 9 } do
+		local c = part({
+			Name = if i == 1 then "Spout" else "Core",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(h, d, d),
+			CFrame = CFrame.new(x, y + h / 2, z) * CFrame.Angles(0, 0, math.pi / 2),
+			Color = if i == 1 then Color3.fromRGB(120, 210, 230) else Color3.fromRGB(225, 250, 255),
+			Material = if i == 1 then Enum.Material.Glass else Enum.Material.Neon,
+			Transparency = if i == 1 then 0.45 else 0.7,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		})
+		c.Parent = holder
+	end
+	local base = anchor("SpoutBase", Vector3.new(x, y + 1, z), Vector3.new(22, 1, 22))
+	base.Parent = holder
+	emitter(base, {
+		Rate = 18,
+		Lifetime = NumberRange.new(1.5, 2.5),
+		Speed = NumberRange.new(8, 16),
+		SpreadAngle = Vector2.new(70, 70),
+		Size = seq(4, 10),
+		Transparency = seq(0.35, 1),
+		Color = ColorSequence.new(Color3.fromRGB(240, 252, 255)),
+		Acceleration = Vector3.new(0, -10, 0),
+		RotSpeed = NumberRange.new(-90, 90),
+	})
+	holder.Parent = fxFolder
+end
+
 for _, f in scene.fx do
 	local pos = Vector3.new(f.pos[1], f.pos[2], f.pos[3])
 	local k = f.kind
-	if k == "waterfall" then
+	fxFolder = if f.group then folder(f.group) else baseFx
+	if k == "whirlpool" then
+		whirlpool(f)
+	elseif k == "waterspout" then
+		waterspout(f)
+	elseif k == "storm" then
+		local sz = f.size or 500
+		local a = anchor("Storm", pos, Vector3.new(sz, 4, sz))
+		emitter(a, {
+			Rate = 5,
+			Lifetime = NumberRange.new(14, 20),
+			Speed = NumberRange.new(1, 3),
+			SpreadAngle = Vector2.new(8, 8),
+			Size = seq(60, 110),
+			Transparency = seq(0.25, 1),
+			Color = ColorSequence.new(Color3.fromRGB(56, 62, 82), Color3.fromRGB(92, 98, 120)),
+			RotSpeed = NumberRange.new(-6, 6),
+		})
+		emitter(a, {
+			Name = "Rain",
+			Rate = 60,
+			Lifetime = NumberRange.new(2.5, 3.2),
+			Speed = NumberRange.new(60, 70),
+			EmissionDirection = Enum.NormalId.Bottom,
+			SpreadAngle = Vector2.new(4, 4),
+			Size = seq(0.35, 0.3),
+			Transparency = seq(0.35, 0.6),
+			Color = ColorSequence.new(Color3.fromRGB(200, 225, 255)),
+			Orientation = Enum.ParticleOrientation.VelocityParallel,
+			Squash = NumberSequence.new(4),
+		})
+		local l = light(a, Color3.fromRGB(200, 220, 255), 400, 0)
+		l.Name = "Lightning"
+	elseif k == "fog_bank" then
+		local sz = f.size or 400
+		local a = anchor("FogBank", pos, Vector3.new(sz, 10, sz))
+		emitter(a, {
+			Rate = 6,
+			Lifetime = NumberRange.new(12, 18),
+			Speed = NumberRange.new(0.5, 2),
+			SpreadAngle = Vector2.new(20, 20),
+			Size = seq(40, 70),
+			Transparency = seq(0.55, 1),
+			Color = ColorSequence.new(Color3.fromRGB(190, 200, 215)),
+			RotSpeed = NumberRange.new(-4, 4),
+		})
+	elseif k == "ghost_light" then
+		local a = anchor("GhostLight", pos)
+		light(a, Color3.fromRGB(150, 255, 140), 26, 1.6)
+		emitter(a, {
+			Rate = 3,
+			Lifetime = NumberRange.new(2, 4),
+			Speed = NumberRange.new(0.5, 1.5),
+			SpreadAngle = Vector2.new(180, 180),
+			Size = seq(0.6, 0),
+			LightEmission = 1,
+			Color = ColorSequence.new(Color3.fromRGB(170, 255, 160)),
+		})
+	elseif k == "waterfall" then
 		waterfall(f)
 	elseif k == "fall_small" then
 		waterfall({ pos = f.pos, height = f.height, width = 3, yaw = 90 })
@@ -463,7 +620,8 @@ end
 
 -- Barrier at 1000 m (ForceField wall with a faint neon grid)
 for _, m in scene.markers do
-	if m.name == "Barrier" then
+	if m.name == "Barrier" or m.name == "SeasBarrier" then
+		local barrierFolder = if m.name == "SeasBarrier" then "Seas/Barrier" else "Course/Barrier"
 		local wall = part({
 			Name = "BarrierWall",
 			Size = Vector3.new(m.attrs.width, m.attrs.height, 2),
@@ -474,7 +632,7 @@ for _, m in scene.markers do
 			CanQuery = false,
 			CastShadow = false,
 		})
-		wall.Parent = folder("Course/Barrier")
+		wall.Parent = folder(barrierFolder)
 		local grid = part({
 			Name = "BarrierGrid",
 			Size = Vector3.new(m.attrs.width, m.attrs.height, 0.3),
@@ -486,7 +644,7 @@ for _, m in scene.markers do
 			CanQuery = false,
 			CastShadow = false,
 		})
-		grid.Parent = folder("Course/Barrier")
+		grid.Parent = folder(barrierFolder)
 	end
 end
 

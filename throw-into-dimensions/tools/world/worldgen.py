@@ -28,6 +28,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "voxel"))
 
 from vox import coarse, hex_rgb  # noqa: E402
 import worldprops  # noqa: E402
+import seaprops  # noqa: E402
+import seas  # noqa: E402
 
 C = 4  # horizontal cell size (studs)
 S = 2  # vertical step (studs)
@@ -1272,7 +1274,7 @@ def flight_profile():
 
 # distance level of detail for course props: trees and boulders far from the flight line use a coarse
 # copy (voxels twice as big, about half the Parts). The ones near the line keep full detail.
-LOD_PROPS = {"Palm14", "Palm17", "Palm11", "Broadleaf1", "Broadleaf2", "Broadleaf3", "Jungle14a", "TreeFern8",
+LOD_PROPS = {"Palm14", "Palm17", "Palm11", "FortTower", "Seaweed16", "CoralBrainYellow", "CoralBrainOrange", "StormRock30", "Broadleaf1", "Broadleaf2", "Broadleaf3", "Jungle14a", "TreeFern8",
              "TreeFern11", "Mossy5", "Mossy3", "Cycad1", "Bush1", "Bush2", "Bush3"}
 LOD_PROP_DIST = 60
 
@@ -1281,7 +1283,10 @@ def lod_props():
     n = 0
     for p in SC.props:
         name, x, z, gi = p[0], p[1], p[3], p[6]
-        if name in LOD_PROPS and SC.groups[gi].startswith("Course/") and abs(x - path_x(-z)) > LOD_PROP_DIST:
+        grp = SC.groups[gi]
+        far = (grp.startswith("Course/") and abs(x - path_x(-z)) > LOD_PROP_DIST) or \
+            (grp.startswith("Seas/") and abs(x - seas.line_x(-z)) > LOD_PROP_DIST + 20)
+        if name in LOD_PROPS and far:
             p[0] = name + "Far"
             n += 1
     return n
@@ -1335,6 +1340,13 @@ def main():
     nterr = greedy(vox, C, S, C, X0, 0, Z0)
     nfar = far_mountains()
     dress_lobby()
+    # dimension 2, the Buccaneer Seas, beside the Primordial Isle course
+    PAL.update(seas.PAL)
+    worldprops.PROPS.update(seaprops.PROPS)
+    sea = seas.Seas(SC, fbm)
+    nsea = sea.build()
+    SC.water.extend(sea.water())
+    print("seas terrain boxes:", nsea)
     print("far props:", lod_props())
     used = sorted({p[0] for p in SC.props})
     models, palette = export(used)
@@ -1355,6 +1367,11 @@ def main():
         f"\tseaLevel = {SEA},\n\tlobbyY = {LOBBY_Y},\n\tbarrierZ = {-BARRIER_M},\n",
         "\tprofile = {" + ",".join("{%d,%s,%s,%s,%d}" % (m, x, g, l, w) for (m, x, g, l, w) in prof) + "},\n",
         "\twater = {" + ",".join("{%s}" % ",".join(str(round(v, 2)) for v in wv) for wv in SC.water) + "},\n",
+        "\t-- dimension 2: its course runs beside this one at x = courseX (1 stud = 5 m)\n",
+        "\tseas = {\n",
+        f"\t\tcourseX = {seas.SX},\n\t\tbarrierZ = {-seas.LENGTH},\n",
+        "\t\tprofile = {" + ",".join("{%d,%s,%s,%s,%d}" % row for row in sea.profile()) + "},\n",
+        "\t},\n",
         "}\n",
     ]
     with open(os.path.join(ROOT, "src", "shared", "Generated", "CourseData.luau"), "w") as f:

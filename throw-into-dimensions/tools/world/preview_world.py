@@ -29,6 +29,14 @@ SHOTS = {
     "volcano": ((-120, 90, -560), (220, 90, -760), 22),
     "crater": ((0, 90, -780), (0, 0, -930), 24),
     "top": ((0, 1600, -480), (0, 0, -479), 30),
+    # Buccaneer Seas (dimension 2), x = 1400
+    "seas_portal": ((1400, 60, 90), (1400, 20, -160), 26),
+    "seas_reef": ((1480, 70, -20), (1380, -6, -200), 24),
+    "seas_cove": ((1340, 70, -200), (1220, 20, -310), 22),
+    "seas_wrecks": ((1460, 60, -390), (1390, 0, -530), 24),
+    "seas_fog": ((1400, 50, -600), (1420, 10, -760), 24),
+    "seas_eye": ((1400, 150, -700), (1400, 0, -930), 24),
+    "seas_top": ((1400, 1700, -480), (1400, 0, -479), 30),
 }
 
 
@@ -81,6 +89,8 @@ def build(scene):
     sea = bpy.context.object
     sea.data.materials.append(water_material())
     for (cx, cy, cz, sx, sy, sz) in scene["water"]:
+        if sy > 40:
+            continue  # the deep sea of dimension 2: the plane above already shows its surface
         bpy.ops.mesh.primitive_cube_add(size=1, location=rb((cx, cy, cz)))
         w = bpy.context.object
         w.scale = (sx, sz, sy)
