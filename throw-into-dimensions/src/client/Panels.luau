@@ -1268,11 +1268,11 @@ local function quests()
 	local _, body = openWindow("quests", "quests_title", Vector2.new(980, 640))
 	local pr = profile().progress
 	-- tabs
-	for i, tab in { "quests", "ach" } do
+	for i, tab in { "quests", "ach", "records" } do
 		UI.button(body, {
-			text = T(if tab == "quests" then "quests_tab_quests" else "quests_tab_ach"),
-			size = UDim2.new(0.5, -8, 0, 52),
-			pos = UDim2.new((i - 1) * 0.5, 4, 0, 0),
+			text = T("quests_tab_" .. tab),
+			size = UDim2.new(1 / 3, -8, 0, 52),
+			pos = UDim2.new((i - 1) / 3, 4, 0, 0),
 			color = if questTab == tab then UI.THEME.quests else GREY,
 			z = 12,
 			max = 26,
@@ -1292,6 +1292,45 @@ local function quests()
 		order += 1
 		local h = label(list, text, UDim2.new(1, -12, 0, 36), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 26, font = UI.TITLE, color = color or UI.GOLD })
 		h.LayoutOrder = order
+	end
+	if questTab == "records" then
+		-- personal records: skill, collection and luck, each with its own number to beat
+		local p = profile()
+		local rec = p.records or {}
+		local biggest, bigSpecies = 0, nil
+		for species, e in p.bestiary or {} do
+			if (e.bestMetres or 0) > biggest then
+				biggest, bigSpecies = e.bestMetres, species
+			end
+		end
+		local rarest, rareC = 0, nil
+		for _, c in p.creatures or {} do
+			if (c.oneIn or 0) > rarest then
+				rarest, rareC = c.oneIn, c
+			end
+		end
+		local rows = {
+			{ "distance", "rec_distance", T("metres", { v = Loc.group(math.floor(p.bestDistance or 0)) }) },
+			{ "streak", "rec_streak", "×" .. (rec.bestStreak or 0) },
+			{ "star", "rec_perfects", Loc.group(p.perfects or 0) },
+			{ "launch", "rec_bullseyes", Loc.group(rec.bullseyes or 0) .. "  ·  " .. T("rec_best_streak", { n = rec.bestBullseyeStreak or 0 }) },
+			{ "gym", "rec_combo", "×" .. (rec.bestCombo or 0) .. "  ·  " .. T("rec_frenzies", { n = rec.frenzies or 0 }) },
+			{ "sanctuary", "rec_biggest", if bigSpecies then bigSpecies .. " · " .. T("metres", { v = Loc.decimal(biggest, 1) }) else "—" },
+			{ "luck", "rec_rarest", if rareC then rareC.species .. " · " .. T("rarity_" .. rareC.rarity) .. " · 1/" .. Loc.group(rarest) else "—" },
+			{ "bestiary", "rec_entries", Progress.metric({ bestiary = p.bestiary }, "entries") .. "/" .. Progress.entriesMax },
+			{ "ether", "rec_ether", Loc.short(rec.etherEarned or 0) },
+			{ "launch", "rec_launches", Loc.group(p.launches or 0) },
+		}
+		header(T("rec_title"))
+		for _, r in rows do
+			order += 1
+			local row = UI.frame(list, { size = UDim2.new(1, -12, 0, 58), color = CARD, radius = 14, strokeSize = 3, z = 12 })
+			row.LayoutOrder = order
+			UI.icon(row, r[1], { size = UDim2.fromOffset(42, 42), pos = UDim2.new(0, 10, 0.5, 0), anchor = Vector2.new(0, 0.5), z = 13 })
+			label(row, T(r[2]), UDim2.new(0.5, -60, 1, -12), UDim2.fromOffset(62, 6), { alignX = Enum.TextXAlignment.Left, max = 22, z = 13 })
+			label(row, r[3], UDim2.new(0.5, -16, 1, -12), UDim2.new(0.5, 0, 0, 6), { alignX = Enum.TextXAlignment.Right, max = 24, font = UI.TITLE, color = UI.GOLD, z = 13 })
+		end
+		return
 	end
 	if questTab == "quests" then
 		local tv = pr.tutorial
