@@ -33,7 +33,6 @@ local scrollKeep: { [string]: Vector2 } = {}
 local GREEN = Color3.fromRGB(70, 200, 100)
 local GREY = Color3.fromRGB(105, 105, 125)
 local CARD = Color3.fromRGB(56, 48, 96)
-local CARD_DARK = Color3.fromRGB(38, 33, 66)
 
 local function profile()
 	return State.profile or {}
@@ -363,95 +362,6 @@ local function lab()
 	end
 end
 
--- ---------------------------------------------------------------- Sanctuary list (GDD 8.2)
-local function sanctuary()
-	local _, body = openWindow("sanctuary", "sanct_title", Vector2.new(980, 620))
-	local p = profile()
-	local list = table.clone(p.creatures or {})
-	table.sort(list, function(a, b)
-		if (a.placed == true) ~= (b.placed == true) then
-			return a.placed == true
-		end
-		return (a.income or 0) > (b.income or 0)
-	end)
-	local placed = 0
-	for _, c in list do
-		if c.placed then
-			placed += 1
-		end
-	end
-	local slots = p.slots or Config.Sanctuary.slotsStart
-	label(body, T("sanct_slots", { n = placed, max = slots }) .. "   ·   " .. T("sanct_income", { v = Loc.short(p.perSec or 0) }) .. "   ·   " .. T("sanct_stored", { n = #list - placed, max = Config.Sanctuary.storage }), UDim2.new(1, 0, 0, 30), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 22 })
-	local auto = (p.settings or {}).autoPlace ~= false
-	local function top(i: number, text: string, color: Color3, fn)
-		UI.button(body, {
-			text = text,
-			size = UDim2.fromOffset(228, 48),
-			pos = UDim2.fromOffset((i - 1) * 238, 38),
-			color = color,
-			max = 19,
-			z = 13,
-			onClick = fn,
-		})
-	end
-	top(1, T("sanct_auto_arrange"), UI.BRAND, function()
-		Net.get("Sanctuary"):InvokeServer("auto")
-	end)
-	top(2, T("sanct_autoplace", { v = if auto then T("on") else T("off") }), if auto then GREEN else GREY, function()
-		Net.get("Sanctuary"):InvokeServer("autoToggle")
-	end)
-	if slots < Config.Sanctuary.slotsMax then
-		local cost = Formulas.slotCost(slots)
-		top(3, T("sanct_buy_slot", { cost = Loc.short(cost) }), if (p.ether or 0) >= cost then GREEN else GREY, function()
-			shop("slot")
-		end)
-	else
-		top(3, T("maxed"), GREY, nil)
-	end
-	top(4, T("go_plot_short"), Color3.fromRGB(60, 150, 200), function()
-		Panels.close()
-		Hud.callbacks.travel("plot")
-	end)
-	if #list == 0 then
-		label(body, T("sanct_empty"), UDim2.new(1, 0, 0, 60), UDim2.fromOffset(0, 140), { max = 26 })
-		return
-	end
-	local s = scroller(body, "sanctuary", UDim2.fromOffset(0, 98), UDim2.new(1, 0, 1, -98), 6)
-	for i, c in list do
-		local rc = rarityColor(c.rarity)
-		local row = UI.frame(s, {
-			size = UDim2.new(1, -14, 0, 54),
-			color = if c.placed then CARD else CARD_DARK,
-			radius = 14,
-			strokeSize = 2,
-			strokeColor = if c.placed then rc else Color3.fromRGB(60, 60, 80),
-			z = 12,
-		})
-		row.LayoutOrder = i
-		-- rarity gem: a small diamond in the rarity colour (no font glyphs)
-		local gem = UI.frame(row, { size = UDim2.fromOffset(24, 24), pos = UDim2.fromOffset(28, 27), anchor = Vector2.new(0.5, 0.5), color = rc, radius = 5, strokeSize = 3, z = 13 })
-		gem.Rotation = 45
-		label(row, c.species, UDim2.fromOffset(200, 30), UDim2.fromOffset(52, 4), { font = UI.TITLE, alignX = Enum.TextXAlignment.Left, max = 24 })
-		local tags = T("rarity_" .. c.rarity) .. " · " .. T("size_" .. (c.size or "Normal")) .. (if c.mutation and c.mutation ~= "None" then " · " .. T("mut_" .. c.mutation) else "")
-		label(row, tags, UDim2.fromOffset(330, 20), UDim2.fromOffset(52, 32), { alignX = Enum.TextXAlignment.Left, color = rc, max = 16 })
-		label(row, T("height", { v = Loc.decimal(c.metres or 0, 1) }), UDim2.fromOffset(150, 30), UDim2.fromOffset(390, 12), { max = 18 })
-		label(row, T("income_card", { v = Loc.short(c.income or 0) }), UDim2.fromOffset(150, 30), UDim2.fromOffset(545, 12), { color = Color3.fromRGB(190, 160, 255), max = 22 })
-		UI.button(row, {
-			text = if c.placed then T("sanct_store") else T("sanct_place"),
-			size = UDim2.fromOffset(170, 42),
-			pos = UDim2.new(1, -8, 0.5, 0),
-			anchor = Vector2.new(1, 0.5),
-			color = if c.placed then Color3.fromRGB(200, 110, 60) else GREEN,
-			max = 19,
-			z = 14,
-			onClick = function()
-				Net.get("Sanctuary"):InvokeServer(if c.placed then "store" else "place", c.uid)
-			end,
-		})
-	end
-end
-
--- ---------------------------------------------------------------- Gym shop (GDD 8.1)
 -- store look: equipment and dimensions are coloured product cards in a 3-column grid
 local EQ_COLOR = {
 	PullupBar = Color3.fromRGB(255, 120, 40),
@@ -495,6 +405,97 @@ local function cardButton(card: GuiObject, props)
 	})
 end
 
+-- ---------------------------------------------------------------- Sanctuary list (GDD 8.2)
+local function sanctuary()
+	local _, body = openWindow("sanctuary", "sanct_title", Vector2.new(980, 620))
+	local p = profile()
+	local list = table.clone(p.creatures or {})
+	table.sort(list, function(a, b)
+		if (a.placed == true) ~= (b.placed == true) then
+			return a.placed == true
+		end
+		return (a.income or 0) > (b.income or 0)
+	end)
+	local placed = 0
+	for _, c in list do
+		if c.placed then
+			placed += 1
+		end
+	end
+	local slots = p.slots or Config.Sanctuary.slotsStart
+	label(body, T("sanct_slots", { n = placed, max = slots }) .. "   ·   " .. T("sanct_income", { v = Loc.short(p.perSec or 0) }) .. "   ·   " .. T("sanct_stored", { n = #list - placed, max = Config.Sanctuary.storage }), UDim2.new(1, 0, 0, 30), UDim2.new(), { alignX = Enum.TextXAlignment.Left, max = 22 })
+	local auto = (p.settings or {}).autoPlace ~= false
+	local function top(i: number, text: string, color: Color3, fn)
+		UI.button(body, {
+			text = text,
+			size = UDim2.new(0.25, -10, 0, 52),
+			pos = UDim2.new((i - 1) * 0.25, 0, 0, 38),
+			color = color,
+			max = 19,
+			z = 13,
+			onClick = fn,
+		})
+	end
+	top(1, T("sanct_auto_arrange"), UI.BRAND, function()
+		Net.get("Sanctuary"):InvokeServer("auto")
+	end)
+	top(2, T("sanct_autoplace", { v = if auto then T("on") else T("off") }), if auto then GREEN else GREY, function()
+		Net.get("Sanctuary"):InvokeServer("autoToggle")
+	end)
+	if slots < Config.Sanctuary.slotsMax then
+		local cost = Formulas.slotCost(slots)
+		top(3, T("sanct_buy_slot", { cost = Loc.short(cost) }), if (p.ether or 0) >= cost then GREEN else GREY, function()
+			shop("slot")
+		end)
+	else
+		top(3, T("maxed"), GREY, nil)
+	end
+	top(4, T("go_plot_short"), Color3.fromRGB(60, 150, 200), function()
+		Panels.close()
+		Hud.callbacks.travel("plot")
+	end)
+	if #list == 0 then
+		label(body, T("sanct_empty"), UDim2.new(1, 0, 0, 60), UDim2.fromOffset(0, 140), { max = 26 })
+		return
+	end
+	-- store look: each creature is a card in its rarity colour (3D preview for the first ones)
+	local list2 = cardGrid(body, "sanctuary", 98, #list, Vector2.new(214, 318))
+	local cols = 4
+	list2.CanvasSize = UDim2.fromOffset(0, math.ceil(#list / cols) * 336 + 24)
+	for i, c in list do
+		local rc = rarityColor(c.rarity)
+		local card, art = UI.productCard(list2, {
+			color = if c.placed then rc:Lerp(Color3.fromRGB(40, 30, 70), 0.2) else rc:Lerp(Color3.fromRGB(60, 56, 90), 0.55),
+			title = c.species,
+			sub = T("rarity_" .. c.rarity) .. (if c.size and c.size ~= "Normal" then " · " .. T("size_" .. c.size) else ""),
+			subColor = Color3.new(1, 1, 1),
+			artHeight = 118,
+			highlight = c.placed == true,
+			tag = if c.mutation and c.mutation ~= "None" then T("mut_" .. c.mutation) else nil,
+			tagWidth = 130,
+			z = 12,
+			name = "Pet" .. i,
+		})
+		card.LayoutOrder = i
+		if i <= 16 then
+			viewport(art, c.species, false, UDim2.new(1, -6, 1, -6), UDim2.fromOffset(3, 3), 14)
+		else
+			UI.icon(art, "sanctuary", { size = UDim2.fromOffset(80, 80), pos = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), z = 15 })
+		end
+		label(card, T("income_card", { v = Loc.short(c.income or 0) }), UDim2.new(1, -12, 0, 26), UDim2.fromOffset(6, 192), { max = 24, font = UI.TITLE, color = Color3.fromRGB(150, 255, 140), z = 14 })
+		label(card, T("height", { v = Loc.decimal(c.metres or 0, 1) }), UDim2.new(1, -12, 0, 20), UDim2.fromOffset(6, 216), { max = 17, z = 14 })
+		cardButton(card, {
+			text = if c.placed then T("sanct_store") else T("sanct_place"),
+			color = if c.placed then Color3.fromRGB(220, 120, 60) else GREEN,
+			max = 24,
+			onClick = function()
+				Net.get("Sanctuary"):InvokeServer(if c.placed then "store" else "place", c.uid)
+			end,
+		})
+	end
+end
+
+-- ---------------------------------------------------------------- Gym shop (GDD 8.1)
 local function gym()
 	local _, body = openWindow("gym", "gym_title", Vector2.new(1040, 640))
 	local p = profile()

@@ -27,7 +27,14 @@ local Config = Env.require("src/shared/Config")
 local profile = {
 	ether = 1284500, perSec = 3420, strength = 52800, reach = 460, pump = 7, streak = 3,
 	tracks = { Power = 12, Range = 8, Stability = 5, Luck = 4 }, target = 380, targetTol = 10,
-	creatures = {}, discovered = {}, quests = {}, settings = {}, level = 1,
+	creatures = {
+		{ uid = "a", species = "Chomplet", rarity = "Common", size = "Normal", mutation = "None", metres = 1.2, income = 12, placed = true },
+		{ uid = "b", species = "Ptero-Pip", rarity = "Rare", size = "Big", mutation = "None", metres = 2.8, income = 340, placed = true },
+		{ uid = "c", species = "Volcanorex", rarity = "Legendary", size = "Normal", mutation = "Aureate", metres = 9.4, income = 24000, placed = true },
+		{ uid = "d", species = "Mossback", rarity = "Uncommon", size = "Tiny", mutation = "None", metres = 0.6, income = 30, placed = false },
+		{ uid = "e", species = "Trikoko", rarity = "Uncommon", size = "Normal", mutation = "None", metres = 1.9, income = 45, placed = false },
+	},
+	slots = 6, discovered = {}, quests = {}, settings = {}, level = 1,
 	progress = {
 		tutorial = { id = "t_reps", step = 3, total = 12, progress = 9, target = 15, done = false, reward = { ether = 150, strength = 1500 } },
 		daily = {
